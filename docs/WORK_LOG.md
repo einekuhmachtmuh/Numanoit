@@ -14,7 +14,7 @@
 ### Research completed
 
 - Read Humanoit repository tree and principal manifests/entrypoints.
-- Inspected package.json: 20 direct production dependencies and 7 direct development dependencies. The full package-lock transitive closure remains unaudited.
+- Inspected package.json: 20 direct production dependencies and 7 direct development dependencies. Parsed package-lock v3: 182 package instances, 178 unique names, 21 production-marked entries (including transitive scheduler), 161 dev-marked entries and 53 optional entries (overlapping with dev flags). Per-package consumer/source attribution remains pending.
 - Inspected representative Three.js stage/figure, project storage/archive validation, browser folder/file adapters, MediaPipe detector, meshoptimizer call sites, BVH call sites, MCP server/bridge, Companion entry and service integrations.
 - Read Humanoit license summary and Companion documentation to identify third-party, model/data and external tool boundaries.
 - Read Silk D3D_11_1_OPT_GUIDE and sampled its README, Makefile, implementation plan/detail, work status/log/report and naming conventions as engineering/document structure references.
