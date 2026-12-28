@@ -1,6 +1,6 @@
 # Humanoit → Numanoit 功能範圍取捨建議
 
-文件狀態：**研究建議，尚未由使用者選定最終功能範圍。** 本文件不授權刪除 Humanoit 核心功能，也不把任何 deferred feature 視為已移植。
+文件狀態：**Option B 已由使用者於 2026-12-28 核准。** Hair grooming 與 Clothing pattern/sewing 明確保留為長期必要核心功能，但排在第一個可驗證 body/editor milestone 之後。本文件不把 deferred feature 視為已移植。
 
 查核基準：
 - Humanoit source：main，commit b802c2a8429c640fa871c23e3491e76a5778f9f4（Humanoit 1.4.0）。
@@ -144,7 +144,7 @@ Hair 与 Clothing 都是 Humanoit 的核心工作流，將整個子系統刪除�
 
 代價：Three.js/GLSL material rewrite、髮絲資料／渲染、pattern/sewing、cloth solver、rig/animation、project migration 都需要原生重做；NeDO/Python/WASM 不得作為核心 runtime 依賴。這是最大的可行 scope，並非第一個 native milestone。
 
-### Option B — 建議：分階段保留核心，先做可用的 native character editor
+### Option B — 已核准：分階段保留核心，先做可用的 native character editor
 
 第一個可用 milestone：
 - Win32 shell + D3D11.1 renderer + camera/picking。
@@ -153,14 +153,14 @@ Hair 与 Clothing 都是 Humanoit 的核心工作流，將整個子系統刪除�
 - 能載入與展示授權的 static hair/garment assets，提供基本 placement/material。
 - Basic static pose，必要時先匯入既有 GLB rig/animation，不先承諾完整 rig authoring。
 
-後續 feature slices：
-1. Hair groom authoring（先 static lock/strand geometry editing，再加 advanced dynamics）。
-2. Clothing 2D patterns/sewing（先 cut/panel/seam data，再做 fit 與 drape）。
-3. Native C cloth simulation（先 CPU reference，再選擇性移部分 pass 到 D3D11.1 compute）。
+後續 feature slices（均保留為產品核心／核准 roadmap，不是 optional deletion）：
+1. Hair grooming：先 static lock/strand geometry、groom data、brush/selection/edit operations，再做動態與高階渲染。
+2. Clothing pattern/sewing：先 2D pattern、panel、seam graph、sewing constraints，再做 fit、surface contact 與 drape。
+3. Native C cloth simulation：先 CPU reference，再選擇性將經測試的 pass 移到 D3D11.1 compute。
 4. Rigging/animation editor、IK、contact、advanced skin/facial deformation。
 5. Advanced export、measurements、game-ready optimization。
 
-第一 milestone 暫時損失：無 strand-level hair editing、無 pattern sewing、無 live cloth drape、無 full animation/rig authoring。這些是暫時延後，不應直接從長期計畫刪除。
+第一 milestone 暫時不提供 strand-level hair grooming authoring、pattern/sewing editing、live cloth drape、full animation/rig authoring；這些明確排定在後續 phase，不能因此把 Hair 或 Clothing 從長期產品核心刪除。
 
 優點：先驗證平台、renderer、data model、project persistence 與 standalone packaging，降低同時移植多個複雜 solver 的風險；仍有回到 Option A 的路徑。
 
@@ -198,9 +198,9 @@ Humanoit README 的 local preview 首次需要約 83 MB character data；docs/lo
 
 若讀入舊 .humanoit，project.json 的參數值不保證在沒有相應 model/rig/material maps/attachments 時可還原原外觀。Importer 必須回報 missing asset IDs、unsupported rig versions、unknown materials、legacy migration status；不能只驗證 ZIP 成功解壓就宣稱 project compatible。
 
-## 7. 我的建議
+## 7. 已採用的執行策略
 
-建議採 **Option B** 作為工程執行策略，但將 Option A 留作長期產品目標。這不是替使用者刪除功能，而是把高成本部分延後到核心 native data/render/storage 經過驗收後再做。
+Option B 已核准。Hair grooming 與 Clothing pattern/sewing 是目標產品的必要核心，僅在實作順序上延後至第一個 body/editor milestone 後。這不是把 Option A 留作未知選項，也不是將 Hair／Clothing 降為 optional。
 
 第一個 milestone 不建議做：
 - Browser/website/Companion/MCP/AI Wizard/voice/cloud generation。
@@ -213,7 +213,7 @@ Humanoit README 的 local preview 首次需要約 83 MB character data；docs/lo
 - 原生 viewport/render core、基本 body/face shaping、camera/picking、project persistence、GLB/OBJ subset、可替換的 user-supplied assets。
 - Data model 須先為 hair groom、garment pattern/sewing、rig/animation 留出可版本化的擴充邊界，即使第一個 milestone 尚未實作它們。
 
-如果使用者最重視 Humanoit 原有「hair grooming」或「pattern sewing/drape」，應把相應子系統提前到第一個功能 slice；這會直接改變 Phase 5–8 的順序與成本，不宜先假設可以最後再補而不影響資料模型。
+雖然上述兩項排在第一個 milestone 之後，資料模型從 Phase 0 起就必須為 groom/strand、pattern/panel/seam/sewing graph 和 versioned assets 留出明確擴充點；不得先建立只能容納 static meshes 的封閉格式，再把後續 grooming/sewing 當成事後外挂。
 
 ## 8. Source references (pinned Humanoit 1.4.0 snapshot)
 
@@ -242,4 +242,4 @@ Humanoit README 的 local preview 首次需要約 83 MB character data；docs/lo
 - [services/character-tools/archive.mjs — pako usage](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/services/character-tools/archive.mjs)
 - [mcp/server.mjs — MCP SDK/Zod consumer](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/mcp/server.mjs)
 
-本文件中的 Option B 是工程建議，不是已批准的 scope；使用者尚未選定 Option A/B/C 或上述單項取捨。
+本文件中的 Option B 已由使用者選定。仍未決的獨立問題包括 .humanoit 相容層級、Momentum/Epic 首發 engine 選擇、MHR 資產取得與再散布、GLB/OBJ 支援子集、cloth/hair solver 範圍及 Rig/Animation parity；不得把 Option B 選擇誤讀為這些問題也已獲批准。
