@@ -1,0 +1,73 @@
+# Numanoit Working Rules
+
+**狀態：專案強制規則。** 所有後續研究、程式碼、shader、build、test、文件與資產變更均適用。
+
+## 1. 先確認工作狀態
+
+1. 新工作先讀本文件、`docs/WORK_PROMPT.txt`、`docs/WORK_STATUS.md`、`docs/IMPLEMENT_PLAN.md)，再讀該工作涉及的 `TRANSLATE.md)、`IMPLEMENT_DETAIL.md)、`WORK_LOG.md) 與原始碼。
+2. 以 repository 當前 HEAD 為唯一 source of truth。舊報告、舊 log、其他 branch 或外部對話中的描述不能代表目前 source 狀態。
+3. 不得只因文件寫了某個函式、模組或功能，就聲稱它已存在。文件中的介面若尚未實作，必須標示 proposed。
+4. 修改前確認目標檔案、分支、既有內容、呼叫點、資料 owner、build inputs 與測試；不能以猜測覆寫既有檔案。
+
+## 2. 不可變更的技術限制
+
+- Numanoit runtime 以 C11 撰寫；禁止 C++ source、C++ wrapper、C++ runtime dependency 及以 C++ 編譯器間接產生 runtime 功能。
+- 使用 Win32 API；不移植瀏覽器 DOM、WebGL、JavaScript engine 或 Node.js 作為 Numanoit 核心 runtime。
+- Graphics API 固定為 Direct3D 11.1，最低要求 Feature Level 11_1；shader 使用 SM5.0。不得無聲降級為 D3D11.0、SM5.1、SM6、D3D12 或 Vulkan。
+- MSYS2 UCRT64 只作 build host。交付 PE 不得 import MSYS2、Cygwin 或 MinGW runtime DLL；每次 Release 都須檢查完整 PE import table。
+- 不得把「`-static` 已加入 linker flags」當作沒有 runtime dependency 的證明。以最終 EXE 和所有交付 DLL 的實際 import table／乾淨 Windows 環境測試為準。
+- D3D11 immediate context 只由 renderer owner thread 操作。CPU workers 不得呼叫 immediate-context API。
+- GPU optimization 必須以功能正確、數值正確、同步正確及可重複量測為前提；不得將理論、API 可用性或單次測試寫成普遍效能保證。
+
+## 3. 研究與證據
+
+1. 每項重要結論都要回到實際 Humanoit source、Microsoft 官方 API 文件、library upstream 或可核實的 license text。
+2. 外部來源須記錄 URL、頁面／文件標題、作者或發布者及查核日期。沒有個人作者的官方文件標示「未標示個人作者；發布者：Microsoft」。
+3. 學術研究只用於其研究範圍所支持的主張；不得只憑論文標題或摘要推導硬體通用結論。
+4. performance、thread-safety、format compatibility、numerical parity、license permission 不能以直覺假設。未核實項目標示 TODO／UNKNOWN／BLOCKED。
+5. 不引用未確認存在的文件，不杜撰原文、作者、版本、benchmark 或測試結果。
+
+## 4. 遞迴影響檢查
+
+每次修改既有 source 或文件前，先辨識並檢查：
+
+- 所有 direct／indirect call sites、include／import、function pointer、callback 及 worker entry；
+- data layout、serialization、file format、ABI、alignment、ownership、lifetime 與 cleanup order；
+- CPU／GPU 資料流、resource binding、hazard、thread synchronization 及 device-loss／resize 路徑；
+- build graph、compiler flags、link libraries、runtime imports、packaging 與 test fixtures；
+- 專案保存、舊版相容、匯入／匯出、library migration、asset licensing 及安全驗證；
+- 對應的回歸測試及其未覆蓋部分。
+
+檢查必須沿著受影響依賴遞迴到邊界；若無法完成，明確列出未檢查項目，不可宣稱「完全無影響」。
+
+## 5. C 與資源管理
+
+- 所有 heap allocation、COM interface、Win32 handle、D3D object、file handle、thread、query、mapping 與 external process 都必須有明確 owner、成功／失敗路徑及單一釋放責任。
+- 公開函式定義輸入限制、輸出與 ownership、錯誤回傳、部分成功與 cleanup contract。
+- 檔案寫入先寫暫存檔、flush／close 並檢查錯誤，再以同磁碟原子替換策略更新；不可讓失敗寫入破壞上一份有效 project。
+- 所有外部檔案、網路資料、shader bytecode、asset package 與 IPC 訊息都必須驗證大小、版本、範圍、hash、格式及路徑。
+- 不在 WindowProc、render critical section 或 immediate-context submission 中執行長時間阻塞工作。
+
+## 6. 測試與效能聲明
+
+- 先建立可驗證的 reference／golden fixtures，再修改演算法。
+- 測試需分離資料格式、數值演算法、平台 API、渲染、互動、package／PE audit 與實機 acceptance。
+- Debug 與 Release 都要 build；不能用 Debug PASS 代替 Release。
+- 每筆效能數據記錄 GPU、driver、Windows、build type、scene、resolution、shader revision、warm-up、sample count、分位數與測量範圍。
+- GPU timestamp query 的 disjoint／frequency／未 ready／dropped/error 狀態須正確處理；GPU pass time 不等同 end-to-end frame time。
+- 沒有修改後測試證據，必須標示 pending；修改前 log 不能當作修改後驗收。
+
+## 7. 資產與授權
+
+- 不得因 Humanoit repository 的 MIT code license 而假設其中所有 models、textures、data、artwork、weights、WASM、font 或第三方程式都可再散布。
+- 每項要複製、轉換、烘焙或打包的資產均需追溯來源、版本、license／terms、notice、限制和 derivative 規則。
+- 未明確允許再散布的資產不得加入 Numanoit source、test fixture、build output 或 release package。
+- 原始專案的 private、noncommercial、publisher-gated 或 distribution-pending assets 一律視為不得再散布，直到取得明確授權證據。
+
+## 8. 文件規範
+
+- `TRANSLATE.md` 負責原始 source／依賴與平台轉換分析；`IMPLEMENT_PLAN.md` 負責階段與 gates；`IMPLEMENT_DETAIL.md` 負責模組與契約；`WORK_STATUS.md` 負責 current state；`WORK_LOG.md` 負責歷史；`LAST_WORK_REPORT.md` 負責最近工作報告。
+- 修改應更新真正的權威文件，不複製整段內容到多份文件。
+- 文件中的完成狀態必須能由 commit、source、build log、test log 或 runtime evidence 支持。
+- 發現既有文件互相矛盾時，先記錄矛盾並查證，不得靜默選一份改寫成好像從未存在差異。
+
