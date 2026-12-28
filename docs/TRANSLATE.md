@@ -77,11 +77,11 @@ References: [README](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa
 | three@0.181.2 | WebGL scene graph、geometry、materials、camera、renderer；src/studio/stage.js、figure.js | C scene／mesh／material data model + D3D11 draw pipeline。不要複製 Three.js object hierarchy | **必須重寫** |
 | three-mesh-bvh@0.9.5 | BVH spatial queries、ray／triangle／nearest surface；例如 src/head/picking.js、src/posing/contact-pose.js、src/conform/scan-error.js | 自行實作 C BVH build/refit/traversal，保留 query semantics、tie-breaking、triangle identity 與 tolerance | **C port／重寫** |
 | meshoptimizer@0.25.0 | Mesh simplification、vertex/index remap、patch reduction；例如 src/rig/optimize.js、src/conform/scan.js、src/clothing/preview-patches.js | 選定必要算法，以 C 實作或採用經確認具有純 C implementation／API 的替代 library；不得以原 C++ library 編譯後稱純 C | **需要算法級研究** |
-| @mediapipe/tasks-vision@0.10.35 | FaceLandmarker／PoseLandmarker、segmentation、WASM runtime；src/app/auto-align/detect.js、performance-detector.js | D3D11 不會取代 inference。先把 Auto Align 標為 optional；另研究純 C inference runtime／模型格式／授權，否則不納入初期 feature parity | **高風險／獨立工作流** |
+| @mediapipe/tasks-vision@0.10.35 | FaceLandmarker／PoseLandmarker、segmentation、WASM runtime；src/app/auto-align/detect.js、src/app/performance-detector.js | D3D11 不會取代 inference。先把 Auto Align 與 video face performance tracking 標為 optional；手動 reference/face editing 可獨立存在。只有選定需要影像推論後才研究 native inference runtime／model format／license | **高風險／獨立工作流** |
 | fflate@0.8.4 | .humanoit ZIP project、archive、gzip／inflate；src/app/storage.js、src/platform/project-file.js 等 | 用純 C zlib/miniz 類 library 或自行實作經驗證的 ZIP/DEFLATE；優先保留既有 archive layout、CRC、compression method 與 resource limits | **需替代** |
 | pako@2.1.0 | Companion archive packing；services/character-tools/archive.mjs | Node-side zlib 的 C equivalent；只在保留 package service 時需要 | **選擇性替代** |
 | acorn@8.19.2 | src/platform/table.js 解析 generated JS literal tables；明確避免 import/eval 未信任 JS | 長期改為 JSON／明確二進位 schema；若短期須讀舊表格，建立受限一次性 migration tool，不在 runtime 執行 JS | **應消除格式依賴** |
-| zod@4.6.7 | src/automation/*-protocol.js、MCP tool schemas、JSON validation | C struct validators + bounds/type/enum validators；若保留 MCP，另建立 schema-to-JSON-Schema generator 或固定 schema manifest | **C validation layer** |
+| zod@4.6.7 | src/automation/*-protocol.js、MCP tool schemas；另有 src/content/accessories.js 用於 accessory package validation | C validators + bounds/type/enum validators；即使移除 MCP，若保留 accessory package import 仍需 native schema validation；若兩者皆刪除才可移除相應 validator layer | **C validation layer** |
 | react@19.2.7、react-dom@19.2.7 | Wizard React UI 與 NixieFX picker；例如 src/wizard/Wizard.jsx、src/app/nixie/picker.jsx | 原生 dialog／panel／widget state machine；不要移植 React runtime | **UI 重寫** |
 | scheduler@0.27.0（transitive） | React runtime 的排程相依；不是 package.json direct dependency | 不單獨移植；新 C UI/event loop 不應依賴 React scheduler | **隨 React 移除** |
 | lucide@^0.554.0 | Main UI icon components；src/app/ui.js | 採用可合法再散布的 SVG／資產，透過 WIC／Direct2D 或 owner-draw render；逐項檢查 license | **UI 資產替代** |
@@ -410,3 +410,58 @@ Required checks:
 - [README.md](https://github.com/einekuhmachtmuh/silk/blob/native-d3d11-stable-0.0/README.md)
 
 以上是已查閱 source 的索引。任何新增功能均須再讀該功能完整 module、所有 call sites、tests、asset manifest 及上游 license；本文件不是逐函式完整 source audit 的替代品。
+
+
+## 13. Source-level feature boundary audit (2026-12-28)
+
+本節依 README/editor guide、代表性 source imports/call sites、packages/companion docs 及 LICENSES.md 補足實際功能依賴。詳細取捨與 Option A/B/C 見 [FEATURE_SCOPE_OPTIONS.md](FEATURE_SCOPE_OPTIONS.md)。
+
+### 13.1 Core product workflows
+
+Humanoit README 明確列出 Body/Face、Hair、Clothing 三種創作工作流；其中 hair 和 clothing 不能在不改變產品定位的情況下視為純周邊功能。
+
+- Body/Face：src/app/editor.js、src/body/、src/head/、src/character/、src/portrait/、src/skin/。
+- Hair authoring/rendering：src/hair-studio/、src/portrait/、src/studio/figure.js。一般 groom/lock editing 和 SAFE-Hair portrait generation 是不同功能；SAFE-Hair 是可選外部模型流程，不等於整個 Hair Studio。
+- Clothing authoring：src/clothing/、src/wardrobe/、src/skirt/。Pattern draft/sew、static garment geometry、material editing 與 optional cloth-bake backend 必須分開處理。
+- Rig/Pose/Animation：src/rig/、src/posing/、src/motion/；Voice、prompted motion、face performance tracking 不等同一般 skeletal clip playback。
+
+### 13.2 High-confidence detachable systems
+
+- Browser hosting/launch/static deployment、DOM/CSS、Origin/CORS、service worker、IndexedDB folder-handle persistence 都是 web platform implementation；native app 應用 Win32/COM/filesystem replacement，而不是保留 browser APIs。
+- MCP/assistant integration 位於 mcp/、src/automation/、Companion bridge。它是可選 automation plane，並非 viewport 或 geometry core。
+- AI Wizard、Google/Tripo/Meshy integrations 位於 src/wizard/、services/wizard.mjs、services/gcloud.mjs 等；涉及 external API、credential、data disclosure 和可能的 user charges。
+- Voice 需要獨立 speech models、face mapping、Python environment 和 publisher terms；可從基本 pose/animation scope 移除。
+- SAFE-Hair portrait generation 需要 separately installed research inputs，LICENSES.md 明確列出目前組合的 internal noncommercial research restriction；不得將 model/reference inputs 或 derived template 當作可再散布資產。
+- Footsie 2、BodyParts3D lower-leg/facial atlases、calf mechanics、arch/face research labs 是額外 anatomy/inspection workflows；packages/editor docs 說明部分 atlas 是 on-demand optional resource，缺少時仍有 procedural/ordinary controls。它們不應成為基本 project load 或 renderer startup 的硬依賴。
+
+### 13.3 Actual direct dependency consumers
+
+- three-mesh-bvh 的 source consumers 至少包含 src/head/picking.js、src/posing/inspect-contact.js、src/conform/scan-error.js、src/extremities/finger-nail-overlap.js、src/extremities/leg-witness.js。若保留 picking/contact/nearest-surface/overlap 功能，native C BVH 或等價 spatial acceleration 是實際替代工作，不是單純刪 package。
+- meshoptimizer 的已確認 consumers 包含 src/rig/optimize.js（game mesh simplification）、src/conform/scan.js（scan reduction）、src/clothing/preview-patches.js（garment patch simplification）。可延後對應輸出與 scan feature；不能只刪 dependency 而仍宣稱三者 parity。
+- @mediapipe/tasks-vision 在 src/app/auto-align/detect.js 和 src/app/performance-detector.js；移除它會失去 image-based auto landmark detection 與 video face performance tracking，不會自動移除手動 reference fitting 或普通 face controls。
+- React/react-dom 直接使用者是 src/wizard/*.jsx 與 src/app/nixie/picker.jsx；後者可用 native color dialog/widget 替代，前者整個 AI Wizard 可排除。scheduler 是 react-dom 的 transitive dependency。
+- lucide-react 是 Wizard JSX icon set；lucide 用於 src/app/ui.js、src/clothing/draft.js 等 native-style UI 需重寫的圖標呈現。可換成合法 SVG/native drawing，不需要 port React icon runtime。
+- clsx/tailwind-merge consumer 已確認於 src/app/nixie/vfx-editor/lib/utils.ts；若不移植 NixieFX React picker，這兩個包可一起排除。
+- pako 的已確認 source use 是 services/character-tools/archive.mjs，屬 Companion archive path；不保留 Companion 就不需要 app runtime replacement。
+- acorn 的 app use 是 src/platform/table.js：以 parser 將受限制的 generated JS literal tables 轉成資料。可將 table source format 改為 JSON/explicit binary data，不需要在 native runtime 內帶 JS parser。
+- zod 除 MCP/protocol 外，也用於 src/content/accessories.js。移除 MCP 不代表可無條件刪除所有 validation；若支援 accessory imports，需有 C schema validator。
+- fflate 在 src/app/storage.js、src/platform/project-file.js 用於 .humanoit project archive。移除 browser IndexedDB 不會消除 ZIP project compatibility 的需要。
+
+### 13.4 Solver boundaries
+
+- Hair mesh-to-groom adapter：src/hair-studio/mesh-solve.js 建立 worker，載入 public/hair-solver/solver-worker.js（AnyHair v1.3.0），再由 src/hair-studio/import.js 呼叫。這是 imported mesh-to-groom operation，不等於基本的 authored groom/lock editing；可以延後，但要明確失去該 import conversion workflow。
+- Clothing cloth backend：src/clothing/cloth-host.js 透過 Companion backend selection 管理 metal/cuda/cpu backend；src/clothing/nedo.js 呼叫 bake request；docs/companion.md 指出 Windows x64 可使用 Warp CUDA 或 Warp CPU，並有可選 CUDA graph/PyTorch learned update。若 Numanoit 堅持完整純 C runtime，不能把 Python/NeDO subprocess 當成已完成 native port。可先保留 pattern/garment data、static geometry 與 sew workflow，將 native C cloth solver 獨立成後續演算法工作。
+- Advanced cloth/hair solvers 不是 Direct3D renderer 的必要組件；compute shader 是否加速，須等 CPU reference 和數值測試先完成。
+
+### 13.5 Project compatibility boundary
+
+Current source 有兩層保存：
+1. IndexedDB forma.library 保存 browser projects/assets records；IndexedDB humanoit.folders 保存 browser directory handles。
+2. 使用者選定的 Projects folder 保存 .humanoit files。Project ZIP 包含 project.json，並可包含 faces.json、lips.json、wardrobe.json、thumbnail.jpg 及 assets/<sha256>。Archive read limit 為 256 MB，expanded aggregate limit 為 350 MB，並有 entry count、per-entry size、hash/attachment validation。
+
+Native 不必模仿 IndexedDB/folder handles，但若要讀舊 project，必須保留 archive/security/schema/attachment validation。可考慮 read-only .humanoit importer + versioned native project format；這是 scope choice，不是自動相容。
+
+### 13.6 Render/shader migration scope
+
+stage.js 使用 WebGLRenderer、OrbitControls 和 requestAnimationFrame；figure.js 組裝眾多 feature geometry/materials。ShaderMaterial sources 出現在 studio/floor.js、studio/bake.js、portrait/anime.js、clothing/shader.js、precision/scatter.js、portrait/anime-eyes.js 等，vertexShader/fragmentShader 片段內嵌 JavaScript modules。這意味著 GLSL→HLSL 工作必須逐 material/pass inventory，並不是只轉換幾個外部 shader files。
+
