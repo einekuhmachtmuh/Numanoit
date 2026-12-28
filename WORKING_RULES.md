@@ -4,7 +4,7 @@
 
 ## 1. 先確認工作狀態
 
-1. 新工作先讀本文件、`docs/WORK_PROMPT.txt`、`docs/WORK_STATUS.md`、`docs/IMPLEMENT_PLAN.md`，再讀 `docs/FEATURE_SCOPE_OPTIONS.md` 與本次工作涉及的 `docs/TRANSLATE.md`、`docs/IMPLEMENT_DETAIL.md`、`docs/WORK_LOG.md` 及原始碼。
+1. 新工作先讀本文件、`docs/WORK_PROMPT.txt`、`docs/WORK_STATUS.md`、`docs/IMPLEMENT_PLAN.md`，再讀 `docs/FEATURE_SCOPE_OPTIONS.md`；若工作涉及底層演算法、Momentum、Three.js 或外部 C library，必讀 `docs/SOURCE_LOWER_LAYER_AUDIT.md`；接著讀本次涉及的 `docs/TRANSLATE.md`、`docs/IMPLEMENT_DETAIL.md`、`docs/WORK_LOG.md` 及原始碼。
 2. 以 repository 當前 HEAD 為唯一 source of truth。舊報告、舊 log、其他 branch 或外部對話中的描述不能代表目前 source 狀態。
 3. 不得只因文件寫了某個函式、模組或功能，就聲稱它已存在。文件中的介面若尚未實作，必須標示 proposed。
 4. 修改前確認目標檔案、分支、既有內容、呼叫點、資料 owner、build inputs 與測試；不能以猜測覆寫既有檔案。
@@ -45,6 +45,9 @@
 
 - 所有 heap allocation、COM interface、Win32 handle、D3D object、file handle、thread、query、mapping 與 external process 都必須有明確 owner、成功／失敗路徑及單一釋放責任。
 - 公開函式定義輸入限制、輸出與 ownership、錯誤回傳、部分成功與 cleanup contract。
+- C 沒有 exceptions；以 `NmResult`／typed status、caller-owned error record 與明確 cleanup path 表達錯誤。多步驟初始化採單一 `goto cleanup` unwind；destroy 必須可安全處理 zero／partial initialization。
+- Debug/Release 的外部輸入驗證必須一致。`assert` 只檢查通過驗證後的 programmer invariants，不得代替檔案、網路、project、shader 或模型資料的 runtime validation。
+- `NM_DEBUG` 只控制額外診斷（assert、debug log、資源 label／計數）；不得把有 side effects 的 initialization、validation、release、file I/O 或 D3D calls 放進 debug-only macro。`build.sh debug`／`build.sh release` 的旗標與輸出必須可追溯；script 建立前均屬 proposed。
 - 檔案寫入先寫暫存檔、flush／close 並檢查錯誤，再以同磁碟原子替換策略更新；不可讓失敗寫入破壞上一份有效 project。
 - 所有外部檔案、網路資料、shader bytecode、asset package 與 IPC 訊息都必須驗證大小、版本、範圍、hash、格式及路徑。
 - 不在 WindowProc、render critical section 或 immediate-context submission 中執行長時間阻塞工作。
