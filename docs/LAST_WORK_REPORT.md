@@ -25,19 +25,36 @@
 
 ## 變更
 
-首次檢查時 Numanoit 是空 repository，所以所有下列檔案均為新建，沒有既有文件被修改或覆寫：
+### 首次 repository scaffold（前一輪）
+
+首次檢查時 Numanoit 是空 repository；以下十份檔案在前一輪首次建立，沒有覆寫既有檔案：
 
 1. README.md — 專案目標與文件導覽。
 2. WORKING_RULES.md — 純 C、Win32、D3D11.1、UCRT64 standalone、遞迴影響檢查、授權與驗證規則。
-3. docs/TRANSLATE.md — 原始 source／NPM dependencies／Three.js／browser I/O／project storage／archive／Companion/MCP／license／D3D11.1 初步移植分析。
+3. docs/TRANSLATE.md — 原始 source／依賴／browser I/O／project storage／archive／Companion/MCP／license／D3D11.1 初步分析。
 4. docs/IMPLEMENT_PLAN.md — 分階段目標、架構、驗收 gates、優化政策。
 5. docs/IMPLEMENT_DETAIL.md — proposed C modules/API、resource ownership、Win32/file/archive/geometry/renderer/threading/shader contracts。
-6. docs/WORK_STATUS.md — 當前 source audit 與實作狀態。
+6. docs/WORK_STATUS.md — 工作狀態。
 7. docs/NAMING_CONVENTIONS.md — C/HLSL 命名規範。
-8. docs/WORK_PROMPT.txt — 後續工作啟動與驗證流程。
+8. docs/WORK_PROMPT.txt — 工作啟動流程。
 9. docs/WORK_LOG.md — 日期化研究紀錄。
-10. docs/LAST_WORK_REPORT.md — 本報告。
-11. docs/FEATURE_SCOPE_OPTIONS.md — 本輪新增的功能範圍取捨研究。
+10. docs/LAST_WORK_REPORT.md — 工作報告。
+
+### 本輪新建與更新（2026-12-28）
+
+**新建：**
+- docs/FEATURE_SCOPE_OPTIONS.md — 不移植／延後／保留功能矩陣、Option A/B/C、依賴移除條件、project compatibility 與 asset distribution decisions。
+
+**更新：**
+- WORKING_RULES.md — 修正工作流程文件的 Markdown backticks，並將 feature-scope 文件加入讀取順序。
+- README.md — 加入 FEATURE_SCOPE_OPTIONS.md 導覽。
+- docs/WORK_PROMPT.txt — 加入功能範圍決策時必讀 FEATURE_SCOPE_OPTIONS.md。
+- docs/TRANSLATE.md — 加入實際 dependency consumer、solver、project compatibility、shader migration 與可分離功能的 source-level audit。
+- docs/IMPLEMENT_PLAN.md — 加入正式 scope-decision gate，避免未定範圍前大規模建立 renderer/solver/schema。
+- docs/WORK_STATUS.md — 記錄 source/feature-scope research expanded、native implementation 尚未開始與 user decision pending。
+- docs/WORK_LOG.md — 記錄本輪 source audit、建議及驗證界線。
+- docs/LAST_WORK_REPORT.md — 整理本輪研究與驗證狀態。
+
 
 ## 原始碼觀察所得的關鍵結論
 
@@ -52,9 +69,10 @@
 
 ## 驗證結果
 
-- GitHub create-file API 對上述新檔案均回傳成功與 commit SHA；其後已將十個 repository files 從 main branch 全數 fetch 回讀。TRANSLATE.md 的直接依賴數量更正及 source reference index 擴充亦已成功更新並 read-back。
+- 本輪已從 main branch 回讀本次新增／更新的 README、WORKING_RULES、WORK_PROMPT、WORK_STATUS、WORK_LOG、LAST_WORK_REPORT、FEATURE_SCOPE_OPTIONS、TRANSLATE 及 IMPLEMENT_PLAN；Recursive Git tree 不截斷，文件路徑均存在。
 - 已核實 Microsoft Learn official pages 的標題／發布者／核心 API 說明，並將 URL 列入 TRANSLATE.md；特別記錄 D3D11CreateDevice 對 FL 11_1 的明確 feature-level request 要求。
 - 本輪沒有修改 Humanoit 或 Silk repository。
+- 本輪沒有修改 Humanoit 或 Silk repository；僅修改 Numanoit 文件。
 - 本輪沒有執行 Numanoit build/test，也沒有 Windows/D3D11 runtime 或 PE import audit。
 - 已解析 npm lockfile closure 的 package count，但尚未完成 transitive dependency consumer mapping、全部 imported call-site inventory、所有 shaders/material pass、localStorage key/IndexedDB migration audit、asset-by-asset redistribution clearance。
 
