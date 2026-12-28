@@ -55,7 +55,16 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 
 完整純 C parity 的界線：遠端 provider API 可透過 native HTTP/TLS client 呼叫；本機核心演算法、服務與協定實作必須是 C。若仍以 Node/Python/Blender/WASM interpreter subprocess 提供功能，該項只能列為 optional external integration，不能標示為完整純 C port。
 
-### 3.3 Initial release exclusion
+### 3.3 Feature scope decision gate
+
+最終產品範圍由 [FEATURE_SCOPE_OPTIONS.md](FEATURE_SCOPE_OPTIONS.md) 列出的 Option A/B/C 及單項決策共同決定。這些選項目前皆為 proposal，尚未視為使用者批准。
+
+- P0 必須凍結：Hair grooming 是否屬於第一個產品 milestone、Clothing pattern/sewing 是否屬於第一個產品 milestone、cloth solver 時程、Rig/Animation parity、.humanoit compatibility level、base character asset acquisition/distribution policy。
+- 不需要等待範圍決策即可先完成：source inventory、license/provenance audit、synthetic fixtures、格式文件與 API research。
+- 未選定產品範圍前，不應大規模建立 renderer feature modules、hair/cloth solver 或 project schema，以免在尚未決定的功能上形成架構負擔。
+- 建議工程策略為 Option B：先建立可用 native character editor，保留 Hair/Clothing 長期擴充邊界；browser hosting、Companion/MCP、AI Wizard/cloud providers、voice、SAFE-Hair 與研究型 anatomy UI 暫不納入。
+
+### 3.4 Initial release exclusion
 
 除非有獨立批准與 license/security gate，初期不實作：
 - Cloud API keys/provider workflows、voice generation、MCP automation、Companion server。
@@ -88,6 +97,7 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 ### Phase 0 — Source/data contract freeze
 
 Deliverables:
+- 與使用者確認 FEATURE_SCOPE_OPTIONS.md 中的產品範圍與單項決策；未決項目維持 UNKNOWN，不得默認採用最大 scope。
 - 完成 dependency closure（package.json + package-lock）、import/call-site index、Web API usage index。
 - 完成 initial feature scope，license/provenance register。
 - 對 .humanoit、GLB、OBJ、rig/animation、asset hash、project library 建立 format notes。
