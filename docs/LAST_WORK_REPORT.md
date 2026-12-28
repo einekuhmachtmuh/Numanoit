@@ -1,82 +1,44 @@
-# 本輪工作報告（2026-12-28：Humanoit 深化 source audit 與功能範圍取捨）
-
-## 本輪新增研究（續）
-
-本輪依 Numanoit 的 WORKING_RULES.md 與 WORK_PROMPT.txt 繼續查核 Humanoit 1.4.0 的實際功能與依賴 consumers，並新增 [FEATURE_SCOPE_OPTIONS.md](FEATURE_SCOPE_OPTIONS.md)。
-
-**主要產品邊界：** Humanoit README 明確定位的三個創作工作流是 Body/Face、Hair、Clothing；完全刪除 Hair grooming 或 Clothing pattern/sewing 會改變產品定位。相對地，browser hosting、Companion/MCP、AI Wizard/cloud providers、voice、SAFE-Hair、MediaPipe inference、Footsie/BodyParts3D anatomy studies 等可作為周邊系統獨立排除或延後。
-
-**建議但未批准的工程策略：Option B。** 先完成 Win32/D3D11.1 shell、body/face 基礎編輯、project persistence、GLB/OBJ subset 與 static asset display；保留 Hair/Clothing 的資料模型擴充邊界，後續再分階段實作 hair grooming、pattern/sewing、native C cloth solver 及 rig/animation。AI/cloud/voice/Companion/MCP/研究型 inspectors 不阻擋第一個 native milestone。
-
-本輪也確認：
-- `three-mesh-bvh` 有 picking/contact/nearest-surface/overlap consumers；若保留這些功能，需要 C BVH 或等價 spatial acceleration。
-- `meshoptimizer` 用於 game mesh simplification、scan reduction 與 garment preview patch simplification，可按相應功能 deferred。
-- `fflate` 是 .humanoit ZIP read/write 的依賴；移除 browser/IndexedDB 不會消除舊 project archive compatibility 的工作。
-- `pako` 的已確認用途位於 Companion archive path；不保留 Companion 時可不移植。
-- `zod` 除 MCP/protocol 外也驗證 accessory packages；不能只因刪掉 MCP 就認定所有 validation 可刪。
-- `React` 僅在 Wizard 與 NixieFX picker 等區域使用；可按功能取捨，不需移植 React runtime。
-- project I/O 應分開考慮 .humanoit archive 與 browser IndexedDB library/folder handles；後者可由 Win32 filesystem/COM 替代，前者是否支援需另作決策。
+# 本輪工作報告（2026-12-28：Option B 核准與 Humanoit 底層 source audit）
 
 ## 結論
 
-已建立 Numanoit 的第一版工作文件，並完成 Humanoit 1.4.0 的第一輪結構、20 個 direct production dependencies、7 個 direct devDependencies、182 個 lockfile package instances／178 個 unique names（21 production-marked、161 dev-marked）、代表性 source call sites、browser I/O、project archive、Companion/MCP、asset licensing 與 Silk D3D11.1 工程文件研究。
+已按使用者決策將 Option B 設為核准執行範圍。Hair grooming 與 Clothing pattern/sewing 明確保留為長期必要核心功能，但移至第一個 body/editor milestone 之後；不得從 roadmap 刪除、也不得改標成 optional。
 
-這是 planning/source audit checkpoint，不是 Humanoit 完整 source audit，也不是 Numanoit native implementation。
+本輪最大成果是把第一個 Body/Face 研究路徑由 Three.js/editor wrapper 往下追至 Momentum 的 FMR data、joint solver、corrective network、skinning、mesh topology 和 renderer handoff，並將結果寫入獨立文件。這是一份 source-level design audit，不是 native implementation。
 
-## 變更
+## 重要 source findings
 
-### 首次 repository scaffold（前一輪）
+1. Humanoit 有 Epic 與 Momentum 兩條 body engine 路徑。Epic character package decoder（character arrays/bind/student/face patches）與 Momentum FMR loader/solver 不是同一格式。本輪把 Momentum 作為第一個底層演算法研究基線；這不等於已承諾 Epic Face parity。
+2. Momentum source 有 FMR1 gzip container，header 描述 typed numeric arrays；solver 使用 45 identity coefficients、204 rig parameter channels、127 joints、750 pose features、3,000 hidden units、corrective vector spans、3×4 affine palette 和最多 8 influences 的 linear blend skinning。
+3. Body evaluation 還包括 bind-space anatomical sculpt、region masks、forefoot correction、crease fairing、height/floor normalization、weighted normals 和 welded-to-UV-split mesh expansion。它們不是 Three.js Renderer 的功能。
+4. Three.js BufferGeometry/BufferAttribute 是 mesh attributes/index 的管理抽象；Mesh/Group/Scene 是 object hierarchy；WebGLRenderer 是 WebGL state/resource submission。Numanoit 應使用 plain C arrays、data descriptors、preallocated solver workspaces 和 explicit draw packets，不複製 JS class/OOP 結構。
+5. Humanoit public/body tracked tree 只有 LICENSE.txt 和 NOTICE.txt，未見 momentum.fmr；scripts/body/pack.py 讀取使用者本機 MHR input archives。真實 MHR data acquisition、hash 和 redistribution gate 尚未完成，先用 synthetic fixture，不能宣稱模型 parity。
+6. 已核查 fflate 0.8.4 是 TypeScript；zlib 1.3.1、yyjson、cgltf 1.15 是可行的純 C/C99 候選 source；miniz header 明示 zlib-style API 不支援 gzip headers，故不當作直接 FMR gzip 替代。候選尚未 vendored/build/link。
 
-首次檢查時 Numanoit 是空 repository；以下十份檔案在前一輪首次建立，沒有覆寫既有檔案：
+## 文件變更
 
-1. README.md — 專案目標與文件導覽。
-2. WORKING_RULES.md — 純 C、Win32、D3D11.1、UCRT64 standalone、遞迴影響檢查、授權與驗證規則。
-3. docs/TRANSLATE.md — 原始 source／依賴／browser I/O／project storage／archive／Companion/MCP／license／D3D11.1 初步分析。
-4. docs/IMPLEMENT_PLAN.md — 分階段目標、架構、驗收 gates、優化政策。
-5. docs/IMPLEMENT_DETAIL.md — proposed C modules/API、resource ownership、Win32/file/archive/geometry/renderer/threading/shader contracts。
-6. docs/WORK_STATUS.md — 工作狀態。
-7. docs/NAMING_CONVENTIONS.md — C/HLSL 命名規範。
-8. docs/WORK_PROMPT.txt — 工作啟動流程。
-9. docs/WORK_LOG.md — 日期化研究紀錄。
-10. docs/LAST_WORK_REPORT.md — 工作報告。
+**新增**
+- docs/SOURCE_LOWER_LAYER_AUDIT.md：Momentum source call graph、FMR1 格式、底層演算法次序、C data-oriented architecture、D3D11 renderer boundary、external package audit、debug/error policy、tests/blockers/source references。
 
-### 本輪新建與更新（2026-12-28）
+**更新**
+- FEATURE_SCOPE_OPTIONS.md：Option B 已核准；Hair grooming 與 Clothing pattern/sewing required-later。
+- IMPLEMENT_PLAN.md：重排為 Phase 0–12；第一 milestone 在 Phase 6 結束；Phase 8 正式實作必要 Hair/Clothing authoring。
+- IMPLEMENT_DETAIL.md：增加結構化錯誤與 NM_DEBUG、Momentum FMR/solver data contract、第一階段 draw-packet renderer。
+- TRANSLATE.md：增加底層 source audit 摘要、C dependencies 與限制。
+- WORKING_RULES.md：增加 Debug/Release validation 與 debug macro 原則。
+- README.md、WORK_PROMPT.txt：更新文件導覽與低階 source audit read-order。
+- WORK_STATUS.md、WORK_LOG.md：更新核准範圍、研究成果、阻塞和下一步。
+- LAST_WORK_REPORT.md：本文件改為本輪最新報告。
 
-**新建：**
-- docs/FEATURE_SCOPE_OPTIONS.md — 不移植／延後／保留功能矩陣、Option A/B/C、依賴移除條件、project compatibility 與 asset distribution decisions。
+## 下一個實作順序
 
-**更新：**
-- WORKING_RULES.md — 修正工作流程文件的 Markdown backticks，並將 feature-scope 文件加入讀取順序。
-- README.md — 加入 FEATURE_SCOPE_OPTIONS.md 導覽。
-- docs/WORK_PROMPT.txt — 加入功能範圍決策時必讀 FEATURE_SCOPE_OPTIONS.md。
-- docs/TRANSLATE.md — 加入實際 dependency consumer、solver、project compatibility、shader migration 與可分離功能的 source-level audit。
-- docs/IMPLEMENT_PLAN.md — 加入正式 scope-decision gate，避免未定範圍前大規模建立 renderer/solver/schema。
-- docs/WORK_STATUS.md — 記錄 source/feature-scope research expanded、native implementation 尚未開始與 user decision pending。
-- docs/WORK_LOG.md — 記錄本輪 source audit、建議及驗證界線。
-- docs/LAST_WORK_REPORT.md — 整理本輪研究與驗證狀態。
+P1 應先建置 build.sh debug/release、NmResult/NmError/logging、Win32 shell 和 D3D11.1 static-mesh smoke renderer，再做 synthetic mesh/math tests。其後接 FMR1 parser 與 Momentum solver；只有在 MHR asset supply/rights verified 後，才做真實模型 parity。Hair grooming 與 Clothing pattern/sewing 保持 required scope，排在 body/editor milestone 後。
 
+## 驗證範圍與限制
 
-## 原始碼觀察所得的關鍵結論
-
-- Humanoit 是大型 browser/editor application，Three.js WebGL renderer 只是其中一個 graphics subsystem。
-- 原始 project I/O 同時用 IndexedDB library、IndexedDB folder handles 與 File System Access API；三者用途不同。
-- .humanoit project 是 ZIP archive，有 entry count、aggregate expanded size、recognized entry names、asset naming、per-entry size 與 GLB validation checks；native port 必須保留安全邊界。
-- MediaPipe, meshoptimizer, BVH, fflate, pako, acorn, zod, React, lucide, MCP/WS、Vite/build stack 的角色不同，不能統稱為 Three.js dependencies。
-- Companion 提供 HTTP/local package/native process/cloud service integration；不是 renderer dependency。
-- Humanoit license summary 明確排除或限制多類模型、資料、圖像、第三方程式與私有資產；不得整包複製 public assets 作為 Numanoit resources。
-- Silk 的 D3D11.1 guide 可作 API feature/optimization reference，但每項功能仍須 capability check、ownership analysis 與實機 profiling。
-- 補充查核 Microsoft Win32：D3D11CreateDevice 的 pFeatureLevels=NULL 預設清單不含 FL 11_1；若要 FL 11_1 必須明確提供 array。另核實 SHGetKnownFolderPath、QueryPerformanceCounter、BCryptOpenAlgorithmProvider/CreateHash/HashData/FinishHash/CloseAlgorithmProvider、BCryptGenRandom 的官方文件與 handle lifecycle。
-
-## 驗證結果
-
-- 本輪已從 main branch 回讀本次新增／更新的 README、WORKING_RULES、WORK_PROMPT、WORK_STATUS、WORK_LOG、LAST_WORK_REPORT、FEATURE_SCOPE_OPTIONS、TRANSLATE 及 IMPLEMENT_PLAN；Recursive Git tree 不截斷，文件路徑均存在。
-- 已核實 Microsoft Learn official pages 的標題／發布者／核心 API 說明，並將 URL 列入 TRANSLATE.md；特別記錄 D3D11CreateDevice 對 FL 11_1 的明確 feature-level request 要求。
-- 本輪沒有修改 Humanoit 或 Silk repository。
-- 本輪沒有修改 Humanoit 或 Silk repository；僅修改 Numanoit 文件。
-- 本輪沒有執行 Numanoit build/test，也沒有 Windows/D3D11 runtime 或 PE import audit。
-- 已解析 npm lockfile closure 的 package count，但尚未完成 transitive dependency consumer mapping、全部 imported call-site inventory、所有 shaders/material pass、localStorage key/IndexedDB migration audit、asset-by-asset redistribution clearance。
-
-## 下一個工作項目
-
-P0 — 使用者選定 Option A/B/C 或單項 scope；同時繼續完成 transitive consumer mapping、project migration、GLSL/HLSL pass inventory 與 asset rights register。
-
+- Numanoit main 起始 HEAD 已確認為 a726d4dab7c8f1f0dfeb763206438c61d35aa751；recursive tree 12 entries、not truncated。新增 source audit 後的各文件更新仍須 read-back。
+- Humanoit source pinned 至 b802c2a8429c640fa871c23e3491e76a5778f9f4，Three.js source 參考 r181；C candidate versions/commits 均列於 SOURCE_LOWER_LAYER_AUDIT.md。
+- 本輪只改 Numanoit 文件；沒有修改 Humanoit 或 Silk。
+- 沒有建立任何 Numanoit C/HLSL/build/test source、沒有編譯、沒有執行 unit tests、沒有 Windows/D3D11.1 runtime、沒有 PE import audit、clean VM run 或 performance benchmark。
+- 本輪只深入 Momentum 第一 body path，未完成所有 Humanoit feature modules、全部 hair grooming internals、pattern/sewing solver、shader passes、storage migrations、每一 dependency consumer 和 asset rights 的完整審核。
+- Option B 選擇不等於 .humanoit compatibility、Epic engine scope、MHR data redistribution、GLB extension set 或 Rig/Animation parity 已獲批准。
