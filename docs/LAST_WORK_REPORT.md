@@ -1,57 +1,52 @@
-# 本輪工作報告（2026-12-28：深入 consumer inventory 與低階 primitive source audit）
+# 本輪工作報告（2026-12-29：primitive source trace 與文件權威收斂）
 
 ## 結論
 
-已依指定順序重讀 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md，並按文件路由檢查 native plan、MHR source trace、Humanoit lower-layer audit、implementation plan/detail、work log 和既有報告。
+已依序閱讀 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md，檢查 Numanoit 起始 HEAD/tree，並直接讀取 pinned MHR、Momentum 與 Humanoit 的關鍵 primitive source。已更新上游 source trace、native plan、downstream audit、文件索引及交接狀態，移除主要重複內容。
 
-本輪延續 no-asset source algorithm reimplementation。主要工作不是開始寫 native solver，而是把 source wrapper 逐層拆到可獨立定義的 array operations，並把下游 consumers 分類。source inspection 仍為 PARTIAL；Numanoit 的 C/HLSL/build/test implementation 仍未開始。
+本輪開始時 main HEAD：eab5041a49c57eb754788f2ea91834889b830198。起始 tree 有 15 個 tracked blobs，沒有 Numanoit C/HLSL/build/test source。工作僅涉及研究與文件，不代表 native implementation 已開始。
 
-## 重要 source 修正
+## 新確認的底層 source facts
 
-1. **MHR pure-Torch 身分**：MHR _torch_rig.py 的 module docstring 將 TorchCharacter 定義為 pure-PyTorch adapter，並註明 MHR runtime 尚未使用它。mhr/mhr.py production-facing MHR subclass 從 PyMomentum geometry Character 建立 pymomentum.torch.character.Character backend。parity test 對照兩條路徑且受 MHR_TEST_ASSETS gate；本輪沒有執行該測試。
-2. **Euler product**：MHR pure-Torch Euler expansion、Momentum joint_state.cpp 的 Z/Y/X quaternion right-multiplication，以及 Humanoit rig.js 的 Euler/mulQ 公式，source algebra 初步一致為 qpre * qz * qy * qx。原先把 Momentum reverse-axis comment 當成可能不同順序的風險，已修正為公式初步對齊、numeric fixtures 尚待建立／執行。
-3. **Transform primitive**：Momentum TransformT 的基本 state 是 quaternion + translation + uniform scale；composition 為 t1 + R(q1)(s1*t2)、q1*q2、s1*s2。JointStateT local build 使用 translationOffset、pre-rotation、qz*qy*qx 和 exp2(log2Scale)。
-4. **Parameter mapping**：Momentum ParameterTransformT::apply(ModelParameters) 是 sparse matrix-vector multiply 加 offsets；header 中 offsets 已標 deprecated。CharacterParameters 另有可選 offsets；MHR pure-Torch parameter map 與 per-joint translation offsets 必須分層處理。
-5. **FK ordering**：Momentum SkeletonStateT 以 joint order 做 single pass 並要求 parent precedes child；MHR pure-Torch 使用 precomputed FK level schedule；Humanoit body rig loop 依 joint array 遞進。root、非拓樸順序與精度差異仍需要數值 fixtures。
-6. **Skin influence boundary**：Momentum SkinWeights 固定 8 欄；setter 不 enforce normalization，超過 8 欄會靜默丟棄，LBS 按第一個 zero slot 結束。Humanoit body/rig.js 支援 ragged offsets 或 fixed 8 slots，fixed slots 以 weight <= 1e-5 終止。Humanoit applySkin4 取前 4 個 influence 並重正規化，僅供 rig/GLTF export，不能當成 CPU body solver 的限制。
-7. **Normals**：Momentum normal mesh path 的線性 3×3 transform 對 non-uniform scale 不是 inverse-transpose；Humanoit body finish 則在 canonical topology 上重新累加 triangle cross products 再 normalize。Numanoit 需要自訂且測試明確的 normal contract。
-8. **Manual pose translation / physics**：translatePose 是 parent-frame delta propagation，會同步更新 joints、skin matrices 和按 weights 傳播的 vertex positions；bodyMomentum.js 是 Humanoit 自有的 body-link mechanics，不是 Meta Momentum skeletal solver。
+1. Momentum TransformT<T> 本質上保存 quaternion、translation、uniform scalar scale；composition 是 t1 + q1.rotate(s1*t2)、q1*q2、s1*s2。Quaternion unit length 由 caller 負責，該 struct 不強制 normalize。
+2. Eigen Quaternion coeffs storage 為 [x,y,z,w]，constructor 則採 (w,x,y,z)。Numanoit 的 C/HLSL/serialization layout 必須自行明訂。
+3. Momentum joint parameter channels 是 [tx,ty,tz,rx,ry,rz,sc]。JointStateT::set 形成 local translation、pre-rotation、Euler axis product、exp2(log2Scale)，再 compose parent。
+4. **Source discrepancy**：Momentum joint_state.cpp 的 loop 從 Z、Y、X 順序右乘，實際 code product 是 qpre*qz*qy*qx；同一段 inline comment 卻寫 Rpre*Rx*Ry*Rz。未有 non-commuting numeric fixtures 前，rotation semantics 仍 PENDING。
+5. Momentum SkeletonT constructor enforce parent-before-child；SkeletonStateT::set 因而使用 single forward pass。MHR pure-Torch uses pmi level schedule；Humanoit JS uses parent-index traversal。
+6. Parameter mapping 各自不同：Momentum row-major sparse A*p + offsets；MHR reference dense einsum mapping，joint offsets另處理；Humanoit 以 param row/column/data arrays 累加。
+7. Skinning 也不同：MHR 選 weight > 1e-5；Momentum 固定 8-slot、exact-zero break、setter 靜默 truncate 且不 normalize；Humanoit fixed-slot 用 <=1e-5 break 並另有 ragged offsets path。這些都不是 Numanoit core 應沿用的 contract。
+8. Momentum mesh normal path 用 3×3 linear transform 並註記 non-uniform-scale 下非正確 inverse-transpose。Numanoit native plan 保留 canonical-topology normal recomputation 作首版策略。
 
-## N0 consumer 分類進展
+精確 source details 和 evaluator 差異已集中於 MHR_SOURCE_TRACE_PLAN.md。
 
-| 分類 | 已確認範圍 | native direction |
-|---|---|---|
-| REIMPLEMENT | body evaluation、parameter/shape mapping、FK/correctives/LBS、regions/fairing/forefoot、manual pose translation | C data kernels + profile data + workspaces |
-| NATIVE UI / projection replacement | auto-align landmarks/controls、skeleton overlay、control-region picker、measurement report | stable semantic IDs + typed records + projection/UI code |
-| NATIVE RENDERER / data bridge | fabric vertex fields、figure/stage geometry/render flow | CPU fields + HLSL + D3D11 renderer；不搬 Three.js object tree |
-| SEPARATE PHYSICS FEATURE | bodyMomentum / support audit | 獨立 whole-body mechanics scope，不與 Meta Momentum 混淆 |
-| EXPORT-ONLY | 4-influence GLTF skin attribute conversion | explicit export adapter，不限制 core skin bindings |
+## 文件收斂
 
-此 inventory 仍是 PARTIAL；尚未逐一關閉 repository 所有 entry points、auto-align subfeatures、studio material passes、garment/hair bridges、Epic branches、persistence effects 和所有 function-level dependencies。
+已修改：
+- WORKING_RULES.md、docs/WORK_PROMPT.txt
+- docs/MHR_SOURCE_TRACE_PLAN.md
+- docs/SOURCE_LOWER_LAYER_AUDIT.md
+- docs/NATIVE_REIMPLEMENTATION_PLAN.md
+- docs/TRANSLATE.md
+- docs/IMPLEMENT_PLAN.md
+- docs/DOCUMENT_MAP.md
+- docs/WORK_STATUS.md
+- docs/WORK_LOG.md
+- docs/LAST_WORK_REPORT.md
 
-## Numanoit 文件變更
+新的權威分工：
+- SOURCE_LOWER_LAYER_AUDIT：Humanoit downstream callers、feature consumers、legacy layout 和 Three.js responsibilities。
+- MHR_SOURCE_TRACE_PLAN：MHR/PyMomentum/Momentum primitive 的 upstream source semantics 和 cross-backend differences。
+- NATIVE_REIMPLEMENTATION_PLAN：Numanoit C11 data layout、kernel contracts、workspace、CPU/GPU boundary、N0–N8。
+- TRANSLATE：全 repository 功能／依賴／platform／license overview。
+- IMPLEMENT_PLAN：產品整體 phase；body solver 詳細 gates 委派 native plan。
 
-- 更新 docs/NATIVE_REIMPLEMENTATION_PLAN.md：新增具體 consumer/primitive boundary 表；修正 pure-Torch 身分與 Euler product 說明；詳列 TransformT、ParameterTransform、skin influence 和 manual translation。
-- 更新 docs/MHR_SOURCE_TRACE_PLAN.md：重寫兩條 MHR evaluator path 的定位；補上 Momentum transform、parameter map、LBS influence 和 normal caveats；更新 Euler/fixture 狀態。
-- 更新 docs/SOURCE_LOWER_LAYER_AUDIT.md：新增第 14 節，列出 downstream feature boundary、primitive source facts 和未完成範圍。
-- 更新 docs/WORK_STATUS.md：同步 source findings、N0 分類和下一個 N0/N1 工作項目。
-- 追加 docs/WORK_LOG.md：記錄 source refs、讀取範圍、發現、文件修改與驗證界線。
-- 重寫 docs/LAST_WORK_REPORT.md：提供本輪交接摘要。
+## 驗證與限制
 
-## 驗證結果與界線
-
-- 本輪深入查核開始時 Numanoit main HEAD：b4cdbf6f1244c3e72e35d9350588c19aac005f46。文件更新已透過 GitHub contents API 寫入 main；本報告寫入前的 main HEAD 為 7faefef99aacdb798ba19a73dfc72e98e14eaf64。
-- 已重新從 pinned external source 讀取上述函式與 consumers；這是 source reading，不是執行期 parity evidence。
-- 沒有下載 MHR assets、沒有新增 model data 或 runtime dependency。
-- 沒有建立 Numanoit C/HLSL/build/test source；沒有執行 MHR parity test、C unit test、MSYS2 UCRT64 build、Windows/D3D11 runtime、PE import audit 或 benchmark。
-- 不宣稱 Numanoit solver 已實作、不宣稱 MHR/Humanoit real-model parity、不把 source algebra 初步對應說成 test pass。
+- 已讀取並比較 pinned source files；source inspection 不是 executable parity test。
+- 本輪沒有 C/HLSL implementation、build script 或 tests 可供執行；沒有執行 UCRT64 build、Windows/D3D11.1 runtime、PE import audit、unit tests 或 benchmark。
+- 沒有下載 MHR assets、沒有加入模型資料，也沒有新增 runtime dependency。
+- 本報告建立時文件修改後的最終 main HEAD 尚待 GitHub ref/read-back 驗證；不得在取得 GitHub 回傳 SHA 前宣稱 commit sequence 或文件 read-back 已完成。
 
 ## 下一步
 
-繼續 P0 — N0/N1：
-
-1. 對 runtime/editor entry points、auto-align branches、studio material passes、garment/hair bridges、Epic branches、persistence effects 完成 caller/callee/data-flow audit，為每項標示 REIMPLEMENT / NATIVE UI REPLACEMENT / OPTIONAL / EXCLUDE。
-2. 建立可手算且能實際執行的 fixtures：1/2/4/7-joint hierarchies、root initialization、parent-order permutations、單軸/雙軸/三軸非交換 rotations、pre-rotation、uniform scale、coordinate/unit conversion、inverse-bind palette、ragged/zero/invalid skin influences、normal transforms、Float32/Float64 tolerance。
-3. 再將已核對的 primitive contract 映射到 C11 API、flat arrays/CSR/SoA 和 preallocated workspace；先建立 CPU reference，不提早引入 D3D compute shader。
-
-此階段仍不得以 MHR asset download、FMR1 parser/packer 或 private model package 作為 gate。
+優先建立 N1 手算與 executable fixtures：非交換旋轉、pre-rotation、parent composition、root、多 root、parent-order permutations、quaternion normalization、precision、inverse-bind palette、skin threshold/zero-gap/CSR rows、normal transforms 和 coordinate/unit rules。並繼續補齊 N0 downstream consumer call graph。只有 fixtures 通過後，才凍結 joint/FK native API 並開始 N2 scalar/math kernels。
