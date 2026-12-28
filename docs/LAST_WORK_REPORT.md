@@ -29,7 +29,7 @@ Phase 0 現在要求先通過 MHR-TRACE-READY 才能凍結 Momentum C solver/dat
 
 ## 驗證界線
 
-- 文件新增/更新使用 GitHub repository write 成功回應；read-back verification 將逐項檢查實際 main branch 內容。
+- 文件新增/更新均收到 GitHub repository write 成功回應。已從 main 重新 fetch 全部 14 份文件；recursive tree 未截斷（15 個 entries，含 docs directory），預期路徑齊全，inline-code delimiter scan 未發現未配對 backticks。
 - MHR common ZIP 的 release metadata：241,332 bytes，SHA-256 e8fa874ccdaa12a87ee830d5aac84581c68bde6dceb919836d75c39671c05724。
 - MHR LOD0 ZIP 的 release metadata：105,456,872 bytes，SHA-256 9fb40c41bb2a629c670c2133bde36341546ee37a08ed0128ea2cbe3eb8fb9183。
 - 上述是 GitHub Release metadata；本輪未下載 archive bytes、未本地重算 hash、未檢查 ZIP members 或 embedded LICENSE。
