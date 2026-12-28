@@ -41,7 +41,8 @@
 |---|---|---|
 | 產品範圍、功能取捨、是否移植某 workflow | `FEATURE_SCOPE_OPTIONS.md`、`IMPLEMENT_PLAN.md` | `TRANSLATE.md`、實際 UI/call sites、license |
 | Humanoit 入口、模組、package、browser API、平台替換 | `TRANSLATE.md` | `SOURCE_LOWER_LAYER_AUDIT.md`、完整 source/call sites、`IMPLEMENT_DETAIL.md` |
-| MHR/PyMomentum 演算法與 source differences | `MHR_SOURCE_TRACE_PLAN.md`、`NATIVE_REIMPLEMENTATION_PLAN.md`、`SOURCE_LOWER_LAYER_AUDIT.md` | pinned Meta/Humanoit source、`IMPLEMENT_DETAIL.md`、數學 fixtures |\n| native C kernel/data-oriented body solver | `NATIVE_REIMPLEMENTATION_PLAN.md`、`IMPLEMENT_PLAN.md`、`IMPLEMENT_DETAIL.md` | `NAMING_CONVENTIONS.md`、pinned source、tests/build graph |
+| MHR/PyMomentum 演算法與 source differences | `MHR_SOURCE_TRACE_PLAN.md`、`NATIVE_REIMPLEMENTATION_PLAN.md`、`SOURCE_LOWER_LAYER_AUDIT.md` | pinned Meta/Humanoit source、`IMPLEMENT_DETAIL.md`、數學 fixtures |
+| native C kernel/data-oriented body solver | `NATIVE_REIMPLEMENTATION_PLAN.md`、`IMPLEMENT_PLAN.md`、`IMPLEMENT_DETAIL.md` | `NAMING_CONVENTIONS.md`、pinned source、tests/build graph |
 | 模組／API／資料結構／ownership／錯誤處理 | `IMPLEMENT_DETAIL.md`、`NAMING_CONVENTIONS.md` | `IMPLEMENT_PLAN.md`、相關 source/header、全部 call sites 和 tests |
 | Win32/D3D11.1/renderer/shader/optimization | `IMPLEMENT_PLAN.md`、`IMPLEMENT_DETAIL.md`、`TRANSLATE.md` 的 D3D11.1/build 章節 | Silk 對應文件、Microsoft 官方 API 文件、shader/build/tests |
 | archive/project/GLB/OBJ/file format/migration | `IMPLEMENT_DETAIL.md`、`IMPLEMENT_PLAN.md` | `TRANSLATE.md`、source parser/writer、fixtures、license/security |
