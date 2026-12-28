@@ -72,7 +72,7 @@ FMR1 是 Humanoit repack，不是 Meta MHR canonical schema，也不是 Numanoit
 | Pose features | _model.py, utils.py | no assumption of identical backend path | rig.js features buffer | rotation matrix → 6D features |
 | Pose corrective network | io.py, _model.py | not assumed to be Momentum BlendShape | rig.js sparse hidden → ReLU → packed pose vectors | generic sparse layer + activation + output projection |
 | Skin palette | _torch_rig.py | linear_skinning.cpp | rig.js palette() | world × inverse-bind affine transforms |
-| LBS | _torch_rig.py | linear_skinning.cpp | rig.js skin() | weighted transforms over validated variable influences |
+| LBS | _torch_rig.py | linear_skinning.cpp | rig.js skin() | weighted transforms; each source path has its own influence-row contract |
 | Surface normals | separate mesh path | linear_skinning.cpp has a normal-transform caveat | body/index.js normals() | canonical topology face accumulation and safe normalization |
 | Body sculpt/fairing | not MHR core | not assumed | shape.js / creases.js / forefoot.js | separate Humanoit-derived geometry kernels |
 
@@ -101,7 +101,7 @@ FMR1 是 Humanoit repack，不是 Meta MHR canonical schema，也不是 Numanoit
 | Parameter map | dense einsum(A,p)，不在該 operation 加 matrix bias；joint offset 另加 | row-major sparse A*p + offsets；另一 overload 可加 character offsets | paramData/paramRow/paramCol 逐項累加到 local channels；joint translation offset 另加 |
 | Quaternion normalization | state composition / vector rotation 會 normalize 輸入 quaternion | TransformT 不強制 unit quaternion；caller 維持 invariant | mulQ 對每次輸出 quaternion normalization |
 | FK | 按 pmi level schedule 做 batched parent/child gather，計算區段使用 double 再 cast 回輸入 dtype | 依已排序 joint array 單 pass；constructor enforce parent-before-child | joint array 單迴圈，依 parent index 讀先前 state |
-| Skin influence termination | 以 weight > 1e-5 建 active flattened entries，再 scatter-add | 固定 8 slots，第一個 exact zero weight break | 固定 8-slot path 以 weight <= 1e-5 break；另有 offsets/ragged binding path |
+| Skin influence termination | 以 weight > 1e-5 篩選 flattened entries，再 scatter-add | 固定 8 slots，第一個 exact zero weight break | Momentum body rig 固定 8 slots，以 weight <= 1e-5 break；另有 translatePose optional offsets，但它是 pose-edit，不是 LBS |
 | Output and precision | Torch tensor/autograd semantics；FK temporary double | template scalar 可為 float/double；Eigen storage and operations | joint/palette/features scratch Float64，mesh output Float32 |
 | Normals | 該 evaluator path 的主要 LinearBlendSkinning 以 point path 為核心，不能由此推定 Humanoit finish normals | direct matrix normal path 有 non-uniform-scale caveat | body finish 另在 canonical topology 重算 normals |
 
@@ -128,7 +128,11 @@ FMR1 是 Humanoit repack，不是 Meta MHR canonical schema，也不是 Numanoit
 - [mhr/_model.py](https://github.com/facebookresearch/MHR/blob/137525d1f27011afe65e475b9b3071518d43f954/mhr/_model.py) — high-level MHR forward path。
 
 **Humanoit 1.4.0 — commit b802c2a8429c640fa871c23e3491e76a5778f9f4**
-- [src/body/rig.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/rig.js) — array-oriented JS FK、packed data、correctives、palette and LBS。
+- [src/body/archive.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/archive.js) — FMR1 body-array descriptors and fixed eight-slot weight dimension.
+- [scripts/body/pack.py](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/scripts/body/pack.py) — legacy body archive writer and source array names.
+- [src/body/rig.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/rig.js) — array-oriented JS FK、packed data、correctives、palette and fixed-slot LBS.
+- [src/posing/translate.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/translate.js) — separate parent-frame joint-offset propagation and weighted vertex-delta kernel.
+- [src/math/mesh.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/math/mesh.js) — topology, normal accumulation and four-influence export conversion.
 
 上述 URLs 指向實際讀取的 pinned files；未列出的 helper、indirect callers、tests 和其他 model branches 仍不在此輪完整 audit 範圍。
 ## 5. 必須逐項解決的 source differences
@@ -139,7 +143,7 @@ FMR1 是 Humanoit repack，不是 Meta MHR canonical schema，也不是 Numanoit
 4. **Root joint**：Humanoit special-cases parent < 0; MHR Torch and Momentum state constructor semantics must be compared on root offset/rotation/scale.
 5. **Scale**：MHR/Humanoit channels store log2 scale and apply exp2; confirm composition semantics and reject non-finite/out-of-range values.
 6. **Coordinate/units**：MHR tests document right-handed axes (+X character-left, +Y up, +Z forward); Humanoit solver stores raw model geometry in centimetres before conversion to metres; verify every boundary rather than copying constants.
-7. **LBS influences**：Humanoit rig.js 讀 skin.offsets 的 ragged range，若沒有 offsets 則讀固定 8 slots，並在固定槽路徑以 weight <= 1e-5 終止。Momentum SkinWeights 固定 8 欄，setter 對超過 8 的資料靜默截斷且不負責 normalization；applySSD 以第一個 zero weight 停止。Humanoit applySkin4/studio/rig-export.js::skinSurface 只在 GLTF/rig export 時產生 4-influence attributes，保留前四項並重新正規化，不能當成 CPU solver 規格。Native core uses validated variable-length influences。
+7. **LBS influences**：Humanoit Momentum body archive 由 `scripts/body/pack.py` 寫出固定 8 欄 `weights` 與 `jointIds`；`src/body/archive.js` 驗證 `weights.length === 73639 * 8`，`src/body/rig.js::skin()` 每個 vertex 固定讀 8 slots，遇 `weight <= 1e-5` 即停止，沒有 `skin.offsets` 分支。`src/posing/translate.js` 是另一個 pose-edit kernel，接受 optional `skin.offsets` CSR rows；Body archive 的 `offset`（單數）是 joint translation offsets，並非 skin row offsets，而 Body/Epic callers 可共用此 helper。Momentum SkinWeights 固定 8 欄，setter 對超過 8 的資料靜默截斷且不負責 normalization；applySSD 以第一個 exact-zero weight 停止。Humanoit `applySkin4` / `studio/rig-export.js::skinSurface` 只在 GLTF/rig export 時取前四項並重新正規化，不能當成 CPU solver 規格。Native core uses validated variable-length influences。
 8. **Normals**：Momentum C++ source explicitly notes top-left matrix normal transform is not inverse-transpose for non-uniform scale. Humanoit recomputes vertex normals from posed triangles; Numanoit should define its own correct normal method.
 9. **Precision/order**：MHR Torch computes skeleton state in double and casts back; Humanoit uses Float64 scratch for rig and Float32 geometry; accumulation order can differ. Define precision and tolerance per kernel.
 10. **Corrective network**：MHR network structure is inspectable; trained weights and corrective shape vectors are data and cannot be recreated from source code alone.
