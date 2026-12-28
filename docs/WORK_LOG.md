@@ -289,3 +289,11 @@
 - 沒有新增 C/HLSL/build/test source，沒有取得或加入 MHR model assets，沒有新增第三方 runtime dependency。
 - 文件修改後仍須逐檔 read-back，檢查標題層級、relative links、跨文件狀態與最新 main HEAD；尚未完成該 read-back 前不得稱文件驗證完成。
 - 下一步優先是 N1 numeric fixtures 和 N0 downstream consumer coverage；source algebra preliminary check 不能替代 executable evidence。
+
+### Final read-back verification
+
+- 本輪修改的 11 份文件均由 main 重新 fetch/read back；GitHub 回傳的 blob SHA 與各檔內容已重新確認。
+- recursive tree 檢查得到 16 entries / 15 tracked blobs；tracked file list 與本輪起始 15 個檔案相同，沒有意外新增／刪除 repository files。
+- Markdown relative-link scan：0 broken relative links；heading-level scan：0 level jumps。
+- MHR_SOURCE_TRACE_PLAN.md 加入的 Momentum、MHR、Humanoit pinned file URLs 對應本輪實際 fetch/read 的 source paths 和固定 commit。
+- 這些是文件／source read-back checks，不是 C build、unit test、numeric fixture execution、D3D runtime 或 parity test。
