@@ -53,19 +53,19 @@
 
 ## 5. 文件權威與工作路由
 
-- `README.md)：專案入口和固定技術目標。
-- `WORKING_RULES.md)：工程限制、證據、授權與 no-MHR-asset 強制規則。
-- `docs/WORK_PROMPT.txt)：每次工作程序。
-- `docs/DOCUMENT_MAP.md)：文件職責、權威界線和任務路由。
-- `docs/FEATURE_SCOPE_OPTIONS.md)：Option B 和產品功能範圍。
-- `docs/TRANSLATE.md)：Humanoit 全 repo 結構、依賴、browser/platform replacement 和 license。
-- `docs/SOURCE_LOWER_LAYER_AUDIT.md)：Humanoit downstream source consumers、legacy evaluator 和低階拆解。
-- `docs/MHR_SOURCE_TRACE_PLAN.md)：Meta MHR/PyMomentum source semantics 和 implementation differences；source-only，不下載 assets。
-- `docs/NATIVE_REIMPLEMENTATION_PLAN.md)：no-asset C11 data-oriented kernels、consumer inventory、model-data boundary、D3D strategy、N0–N8 plan。
-- `docs/IMPLEMENT_PLAN.md)：phase、依賴、acceptance gates。
-- `docs/IMPLEMENT_DETAIL.md)：proposed API/data layout/ownership/lifetime/error/thread/shader contracts。
-- `docs/WORK_LOG.md)：append-only 工作歷史。
-- `docs/LAST_WORK_REPORT.md)：最近一輪完整交接。
+- `README.md`：專案入口和固定技術目標。
+- `WORKING_RULES.md`：工程限制、證據、授權與 no-MHR-asset 強制規則。
+- `docs/WORK_PROMPT.txt`：每次工作程序。
+- `docs/DOCUMENT_MAP.md`：文件職責、權威界線和任務路由。
+- `docs/FEATURE_SCOPE_OPTIONS.md`：Option B 和產品功能範圍。
+- `docs/TRANSLATE.md`：Humanoit 全 repo 結構、依賴、browser/platform replacement 和 license。
+- `docs/SOURCE_LOWER_LAYER_AUDIT.md`：Humanoit downstream source consumers、legacy evaluator 和低階拆解。
+- `docs/MHR_SOURCE_TRACE_PLAN.md`：Meta MHR/PyMomentum source semantics 和 implementation differences；source-only，不下載 assets。
+- `docs/NATIVE_REIMPLEMENTATION_PLAN.md`：no-asset C11 data-oriented kernels、consumer inventory、model-data boundary、D3D strategy、N0–N8 plan。
+- `docs/IMPLEMENT_PLAN.md`：phase、依賴、acceptance gates。
+- `docs/IMPLEMENT_DETAIL.md`：proposed API/data layout/ownership/lifetime/error/thread/shader contracts。
+- `docs/WORK_LOG.md`：append-only 工作歷史。
+- `docs/LAST_WORK_REPORT.md`：最近一輪完整交接。
 
 ## 6. 下一個工作項目
 
