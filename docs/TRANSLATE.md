@@ -86,7 +86,7 @@ References: [README](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa
 | scheduler@0.27.0（transitive） | React runtime 的排程相依；不是 package.json direct dependency | 不單獨移植；新 C UI/event loop 不應依賴 React scheduler | **隨 React 移除** |
 | lucide@^0.554.0 | Main UI icon components；src/app/ui.js | 採用可合法再散布的 SVG／資產，透過 WIC／Direct2D 或 owner-draw render；逐項檢查 license | **UI 資產替代** |
 | lucide-react@1.18.0 | React wizard icons | 與上列合併，使用 native icon resources | **UI 資產替代** |
-| @fontsource-* 6 組 | Web fonts／CSS presentation | 優先使用 DirectWrite 系統字體；需要相同字體才封裝核准可再散布的字型，附 OFL notices | **可選** |
+| @fontsource-variable/geist@5.3.1、@fontsource-variable/manrope@5.3.2、@fontsource/ibm-plex-mono@5.3.2、@fontsource/ibm-plex-sans@5.3.0、@fontsource/jetbrains-mono@5.3.0、@fontsource/michroma@5.3.0 | Web fonts／CSS presentation；以上為 lockfile resolved versions | 優先使用 DirectWrite 系統字體；需要相同字體才封裝核准可再散布的字型，附 OFL notices | **可選** |
 | clsx@2.1.1 | Class-name utility；目前 source search 未確認具體 runtime import | native UI style 不需要；確認無 direct usage 後從新 project dependency list 排除 | **待 call-site 確認** |
 | tailwind-merge@3.6.0 | CSS class conflict merge utility；目前 source search 未確認具體 runtime import | native UI 不採 Tailwind class model；排除 | **待 call-site 確認** |
 
@@ -234,7 +234,7 @@ Numanoit 不應把 ZIP 解壓到使用者提供的任意路徑。應先在 memor
 | ws | paired editor↔MCP WebSocket | Winsock WebSocket framing/protocol implementation；若只本機使用，可先考慮 named pipes/stdio 的較小 protocol |
 | MCP SDK + zod | stdio MCP tools/resources、schema validation | optional feature；C JSON-RPC/MCP subset、UTF-8 framing、input/output limits、command permissions。先定義要保留的 tool subset |
 | crypto.subtle／Node crypto | SHA-256、random IDs、auth/signing | BCrypt CNG；安全 random 使用 BCryptGenRandom；不得以弱 PRNG 替代 credentials |
-| Node child_process | NeDO、Python、speech/hair tools | 不當作 core dependency；可用 CreateProcessW 做明確 optional process adapter，需 quote arguments、限制 env、timeout、cancel、exit code 和 working directory |
+| Node child_process | NeDO、Python、speech/hair tools | CreateProcessW 可以啟動外部程式，但這只是 interop adapter，不等於純 C 移植。嚴格純 C 完整版必須把必要本機演算法移成 C；Python/Node/Blender subprocess 只能列為非 parity optional tool，不能計入 core feature completion |
 
 **MCP／Companion 的 parity 不在第一個可執行版本內。** 但若最終聲稱完整取代 Humanoit，則需另立功能 gate、威脅模型與相容協定文件。
 
