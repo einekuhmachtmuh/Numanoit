@@ -36,7 +36,7 @@ P1 應先建置 build.sh debug/release、NmResult/NmError/logging、Win32 shell 
 
 ## 驗證範圍與限制
 
-- Numanoit main 起始 HEAD 已確認為 a726d4dab7c8f1f0dfeb763206438c61d35aa751；recursive tree 12 entries、not truncated。新增 source audit 後的各文件更新仍須 read-back。
+- Numanoit main 起始 HEAD 已確認為 a726d4dab7c8f1f0dfeb763206438c61d35aa751；recursive tree 12 entries、not truncated。新增 source audit 後本輪變更的 11 個文件均已從 main read-back；索引、Option B、Phase 0–12、錯誤/debug 規則與無 native implementation 狀態核對通過。
 - Humanoit source pinned 至 b802c2a8429c640fa871c23e3491e76a5778f9f4，Three.js source 參考 r181；C candidate versions/commits 均列於 SOURCE_LOWER_LAYER_AUDIT.md。
 - 本輪只改 Numanoit 文件；沒有修改 Humanoit 或 Silk。
 - 沒有建立任何 Numanoit C/HLSL/build/test source、沒有編譯、沒有執行 unit tests、沒有 Windows/D3D11.1 runtime、沒有 PE import audit、clean VM run 或 performance benchmark。
