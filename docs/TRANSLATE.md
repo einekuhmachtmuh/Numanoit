@@ -30,7 +30,7 @@ Humanoit 不是單純 Three.js viewer。其主要功能包括角色建立與編�
 
 ### 1.2 必須修正的前提
 
-1. **Three.js 不是唯一外部 library。** package.json 有 21 個 production dependencies 與 7 個 devDependencies；另有 repository 內的 WASM、Python scripts、Companion native tools、外部模型及內容 packages。
+1. **Three.js 不是唯一外部 library。** package.json 有 20 個 production dependencies 與 7 個 devDependencies；另有 repository 內的 WASM、Python scripts、Companion native tools、外部模型及內容 packages。
 2. **不應移植所有 3,097 個 tree entries。** 該 tree 同時包含 source、QA scripts、研究工具、private/local content、models、fonts、docs、browser pages 與 optional backends。必須按功能與授權劃定 scope。
 3. **不能把所有外部依賴都「改成 Win32」。** Win32 適合 window、input、filesystem、threads、HTTP、crypto、dialogs；幾何、compression、mesh optimization、ML inference 各有自己的演算法／library 問題。
 4. **純 C 不等於所有第三方演算法都要從零發明。** 可使用有清楚 C API、授權與 runtime 相容性的 C library；但不能直接把 C++ upstream library 當成純 C dependency。
