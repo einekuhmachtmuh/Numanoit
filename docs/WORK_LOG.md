@@ -164,3 +164,45 @@
 - 沒有建立 Numanoit C/HLSL/build/test source，沒有 UCRT64 build、Windows/D3D11 runtime、PE audit 或 benchmark。
 - MHR_SOURCE_TRACE_PLAN 是準備規劃，不是完整低階 source audit；PyMomentum 的 C++/binding/Torch/Triton 呼叫鏈及全部數值語意仍待逐步追蹤。
 - MHR code license、PyMomentum code license、model-data embedded license 和 generated asset redistribution rights 沒有合併判定；模型散布仍 pending。
+
+## 2026-12-28 — No-asset native MHR reimplementation direction and source decomposition
+
+### 起始與查核基準
+
+- Numanoit main HEAD at task start: e7a7aae1a54beeeaeea193a0b4bdc72f0314eb0e.
+- Meta MHR v1.2.2: 137525d1f27011afe65e475b9b3071518d43f954.
+- Meta Momentum/PyMomentum v0.1.114: d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6.
+- Humanoit 1.4.0: b802c2a8429c640fa871c23e3491e76a5778f9f4.
+- 依使用者指定順序讀取 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md；確認 main branch。
+
+### Source investigation
+
+- 讀取 MHR pure-Torch: mhr/_torch_rig.py、mhr/_model.py、mhr/utils.py、mhr/io.py、mhr/_rig_schema.py、scripts/convert_assets.py、scripts/tests/test_torch_rig_parity.py、tests/test_coordinate_system.py。
+- 讀取 MHR PyMomentum-backed entry mhr/mhr.py；確認其透過 pymomentum.geometry.Character.load_fbx 和 pymomentum.torch.character.Character 建立另一條 evaluator。
+- 讀取 Momentum C++ joint_state.cpp、skeleton_state.cpp、linear_skinning.cpp；先前已抽樣 parameter_transform.cpp、blend_shape.cpp。
+- 確認 MHR pose-corrective predictor 在 mhr/io.py 是 sparse linear → ReLU → dense projection；input 是 125×6、hidden 是 125×24、output 對應 vertices xyz。其 learned weights/corrective vectors 是 model data。
+- 確認 MHR schema/converter 需要 joints、FK schedule、inverse bind、mesh topology、skin arrays、shape vectors 等 arrays。source code 不包含可單憑公式還原的完整模型資料。
+- 讀取 Humanoit body/rig/archive/parameters、shape/regions/creases/forefoot、body pack/parity/poses scripts，及 auto-align、overlay、control regions、fabric、posing translate、body dynamics、studio figure 等 consumers。
+- 找到 editor uses MHR joint semantics outside body evaluator；將 body-link dynamics module 識別為 Humanoit physics code，不等於 Meta Momentum C++ solver。
+- 分清 character-head、character-dna、character-body、Epic engine paths；不按 Momentum virtualenv 名稱推定為 MHR runtime。
+- 發現 Euler rotation ordering、root handling、FK schedule、coordinate/unit、precision、LBS influence count 和 normal transform 都有需建立 fixtures 的語意差異，不能先假設純 Torch/C++/JS 三路完全相同。
+
+### 方向修正與規劃
+
+- 明確採 no-MHR-asset route：不下載 MHR NPZ/FBX/release bundles，不引入 FMR1，不建立 MHR/FMR parser/packer，不把 MHR real model parity 設為 implementation gate。
+- 新增 docs/NATIVE_REIMPLEMENTATION_PLAN.md：將 source consumers、算法/data boundary、flat arrays/CSR/SoA/workspaces、primitive kernels、CPU/GPU分工、N0–N8 stages、synthetic acceptance fixtures 和 model-data limitation 寫成權威計畫。
+- 重寫 docs/MHR_SOURCE_TRACE_PLAN.md 為 source-only investigation；清除舊 M1/M2 asset download 和 MHR-TRACE-READY gate。
+- 更新 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md，防止後續 agent 回到 asset acquisition。
+- 更新 docs/IMPLEMENT_PLAN.md：Phase 0 改為 source behavior extraction；Phase 4 改為自有 model profile 的 native body evaluation；去除 FMR1 parser 和 MHR asset gates。
+- 更新 docs/IMPLEMENT_DETAIL.md：以 NmBodyProfile、NmRigWorkspace、NmSkinBinding、NmMeshView、NmBodyResult 定義 proposed native data contracts。
+- 更新 docs/SOURCE_LOWER_LAYER_AUDIT.md：將 FMR1/NPZ 降為 legacy reference data；改正 asset-blocker 說法；擴大 downstream consumers inventory。
+- 更新 docs/TRANSLATE.md、README.md、docs/WORK_STATUS.md；工作報告會記錄最終 HEAD 和 read-back 檢查結果。
+- MHR real model output cannot be reconstructed without base mesh/topology/morph/skin/inverse-bind/trained corrective data. Initial model must be Numanoit-owned procedural/synthetic or separately user-provided and licensed; no claim of MHR parity.
+
+### Validation and limitations
+
+- GitHub document writes returned success; final commit/readback checks will be recorded in LAST_WORK_REPORT.md and this log.
+- 本輪沒有下載 MHR assets；此為依使用者明確方向，不是工具下載失敗。
+- 沒有建立 C/HLSL/build/test source，沒有 UCRT64 build、C tests、Windows/D3D11 runtime、PE audit 或 benchmark。
+- Source trace 和 consumer inventory 是 PARTIAL；本輪讀取了關鍵函式和 consumer samples，仍需完成完整 call-site inventory 和 fixtures。
+- 沒有做 MHR real-asset numerical/visual parity，且該項在目前 no-asset direction 下 OUT OF SCOPE。
