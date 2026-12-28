@@ -2,8 +2,8 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪文件收斂開始時 main HEAD：eab5041a49c57eb754788f2ea91834889b830198
-目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 已確立；上游 primitive trace 已深入至資料表示與實際 loop，但 cross-backend numerical fixtures 仍 PENDING；Humanoit downstream consumer inventory 仍 PARTIAL；Numanoit C/HLSL/native implementation 尚未開始。**
+本輪開始時 main HEAD：af1d8aca5e5269ee3f3285fcc7e2349635af9365；本輪新增 N1 fixture manifest 後 main HEAD：eae04b919f0d3cfec18ac0174fadfa4fdcf095e3
+目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 已確立；上游 primitive trace 已深入至資料表示與實際 loop；N1 已新增可手算 fixture manifest，但尚無 executable test source／PASS；Humanoit downstream consumer inventory 仍 PARTIAL；Numanoit C/HLSL/native implementation 尚未開始。**
 
 ## 1. Repository baseline
 
@@ -64,7 +64,7 @@
 
 **P0 — N0/N1：finish consumer inventory and executable convention fixtures**
 
-1. 先建立 C-independent hand-calculable fixtures：identity、single-axis、two-axis、three-axis non-commuting rotations；加入 pre-rotation、parent composition、rotated basis vectors、quaternion layout/normalization。
+1. 依 NATIVE_REIMPLEMENTATION_PLAN.md §7 N1.1 的 fixture manifest，建立 C-independent hand-calculable fixtures；目前已規格化 Q-ABI、non-commuting rotation、TRS、FK、CSR、morph、LBS、normal、coordinate/unit 和 precision 測項，仍須產生獨立 oracle 與 executable tests。
 2. 為 root、multiple roots、parent index permutations、topological and level-wise FK schedules、invalid parent/cycle 建立小 skeleton fixtures。
 3. 對 skinning 建立 active influence rows、zero-gap rows、threshold boundary、non-normalized weights、out-of-range joint index、ragged CSR rows 的 fixtures；明確對比三種 source path，不把 8-slot 或 threshold 當作核心 contract。
 4. 補上 precision/accumulation order、inverse-bind palette、normal transformation 和 coordinate/unit fixtures；source comments 與程式不一致之處不得以註解作為唯一依據。
@@ -75,8 +75,8 @@
 
 - Option B：已核准並記錄。
 - No-MHR-asset native direction：已固定；MHR assets、NPZ/FBX/FMR1 parser/packer 不是 implementation gate。
-- MHR/Momentum upstream source inspection：PARTIAL；本輪已直接讀 primitive headers/implementation 並記錄 source comment/code inconsistency；numeric fixtures 未建立或執行。
+- MHR/Momentum upstream source inspection：PARTIAL；已直接讀 primitive headers/implementation 並記錄 source comment/code inconsistency；N1 fixture manifest 已寫入規劃文件，但 executable fixtures 尚未建立或執行。
 - Humanoit downstream consumer inventory：PARTIAL；仍未閉合全 repository call graph、所有 feature/UI consumers、Epic branches 和 project persistence dependencies。
-- Numanoit C/HLSL/build/test implementation：NOT STARTED。
+- Numanoit C/HLSL/build/test implementation：NOT STARTED；N1 fixture manifest 屬規格，不是 test source。
 - MHR real-model vertex/visual parity：在 no-asset route 下 OUT OF SCOPE。
 - 本輪沒有執行 UCRT64 build、C tests、Windows/D3D11 runtime、PE audit 或 benchmark；沒有下載 MHR bundles、加入 model assets 或新增 runtime dependency。
