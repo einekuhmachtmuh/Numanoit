@@ -1,0 +1,375 @@
+# Humanoit → Numanoit 移植研究與初步規劃
+
+文件狀態：**source audit 初稿完成；native design 尚待逐模組驗證；尚無 Numanoit runtime 實作或 build 證據。**
+
+查核基準：
+- Humanoit：azakhary/humanoit，main snapshot commit b802c2a8429c640fa871c23e3491e76a5778f9f4（Humanoit 1.4.0，2026-12-27）。
+- D3D11.1 工程參考：einekuhmachtmuh/silk 的 native-d3d11-stable-0.0 branch，查核時 HEAD 為 40c08efaf926e120814f2e01ca3693ae4b16982b。
+- 本文件描述已讀取的原始碼與檔案；不等於已完成完整逐行 source audit、license opinion、binary audit 或 native build。
+
+## 1. 結論與移植邊界
+
+Humanoit 不是單純 Three.js viewer。其主要功能包括角色建立與編輯、身體及臉部形狀、hair grooming、clothing/pattern/sewing、cloth preview／simulation、pose／rig／animation、材質與皮膚、project/library、GLB／OBJ 匯入匯出、照片與量測工具、package installation，以及 Companion／MCP automation。README 描述數種主要創作工作流，程式碼範圍遠超過 renderer。
+
+因此，本案應採取 **native application reimplementation with behavioral/data compatibility**，而非逐檔逐行翻譯 JavaScript。目標是移植明確選定的功能契約、核心資料模型、幾何演算法與使用者可見行為；HTML／DOM／Three.js 內部 object graph 不應成為 Numanoit 的架構依賴。
+
+### 1.1 固定目標
+
+| 項目 | Numanoit 目標 |
+|---|---|
+| Runtime language | C11；runtime、工具與測試原則上均以 C 實作。不得以 C++ wrapper 將 C++ library 包成 C API。 |
+| Window／UI | Win32 API；COM Common Item Dialog；必要時使用 Direct2D／DirectWrite／WIC。 |
+| Renderer | Direct3D 11.1；最低 Feature Level 11_1；SM5.0（vs_5_0、ps_5_0、cs_5_0）。 |
+| Build host | MSYS2 UCRT64 GCC／GNU Make；MSYS2 只作編譯環境，不是執行環境。 |
+| Delivery | Windows PE executable + 明確列出的資產；禁止依賴 MSYS2／Cygwin runtime DLL。 |
+| Rendering ownership | 單一 renderer owner thread 操作 immediate context；worker 僅做 CPU 工作。 |
+| Data compatibility | 對 .humanoit、GLB 2.0、OBJ、現有 JSON/archive 與已核實的 asset metadata 定義明確讀寫契約。 |
+| Scope control | 雲端、MCP、AI detection、髮型／布料外部 solver、publisher packages 分階段處理，不假裝是 D3D11 renderer 的一部分。 |
+
+**D3D11.1 只替代圖形 API，不會替代 JavaScript engine、React、DOM、filesystem、ZIP、ML inference、HTTP、MCP、Node.js、Python 或外部工具。** 每一項都要分別處理。
+
+### 1.2 必須修正的前提
+
+1. **Three.js 不是唯一外部 library。** package.json 有 21 個 production dependencies 與 7 個 devDependencies；另有 repository 內的 WASM、Python scripts、Companion native tools、外部模型及內容 packages。
+2. **不應移植所有 3,097 個 tree entries。** 該 tree 同時包含 source、QA scripts、研究工具、private/local content、models、fonts、docs、browser pages 與 optional backends。必須按功能與授權劃定 scope。
+3. **不能把所有外部依賴都「改成 Win32」。** Win32 適合 window、input、filesystem、threads、HTTP、crypto、dialogs；幾何、compression、mesh optimization、ML inference 各有自己的演算法／library 問題。
+4. **純 C 不等於所有第三方演算法都要從零發明。** 可使用有清楚 C API、授權與 runtime 相容性的 C library；但不能直接把 C++ upstream library 當成純 C dependency。
+5. **不能以相同畫面作為唯一等價標準。** 數值、資料格式、project migration、rig／animation、geometry、interaction、材質、效能及錯誤處理須各有 acceptance gate。
+6. **Humanoit 的 MIT code license 不涵蓋所有內容。** 必須逐項核對 models、textures、datasets、weights、font、WASM、第三方 source 與 derived assets。
+
+## 2. 原始 repository 結構與功能切分
+
+查核的 recursive Git tree 有 3,097 entries，GitHub tree response 未標示 truncated。主要目錄：
+
+| 路徑 | 已確認用途 | Native 移植方向 |
+|---|---|---|
+| src/app/ | Editor workflow、project、UI、settings、export、photo、storage | Win32 application/controller、project services、UI widgets；移除 DOM 依賴 |
+| src/studio/ | Three.js stage、figure、camera、materials、lighting、viewport | D3D11 renderer、scene graph／draw packets、camera、material |
+| src/character/、src/body/、src/head/、src/epic/ | Body/head data、shape、morph、identity、anatomy、fit | C data model、mesh pipeline、morph／deformation algorithms |
+| src/portrait/、src/skin/ | Eyes、lashes、makeup、skin、surface shading | Geometry／texture／material port；部分 rendering model 重寫 |
+| src/hair-studio/、src/hair/ | Strand/groom authoring、hair preview、import/export、solver integration | C curve/groom data、CPU/GPU geometry and rendering；WASM solver 另行處理 |
+| src/clothing/、src/wardrobe/、src/skirt/ | Garment patterns、seams、fit、fabric、knit、surface、cloth | C pattern/mesh/solver modules + D3D11 render |
+| src/posing/、src/rig/、src/motion/ | Rig、skinning、IK、poses、animations、external FBX/GLB | C skeleton/animation formats、CPU deformation、GPU skinning |
+| src/conform/、src/extremities/、src/math/ | Spatial fitting、BVH queries、mesh processing、math | C geometry/math/BVH modules |
+| src/platform/ | Browser host abstraction、project files、package reader、Companion、browser filesystem | Win32 platform layer + file/data services |
+| src/automation/、mcp/ | Tool schemas、editor session、MCP server/bridge | Optional native command protocol / stdio / Winsock |
+| services/、companion/ | Node HTTP service、package downloads、native subprocesses、provider APIs | Optional companion process or native service adapters; do not mix with renderer |
+| scripts/、tests/ | Build/QA/research/import/fit/export/testing scripts | Keep only reproducible, rights-cleared tests and C tooling relevant to Numanoit |
+| public/、skills/、docs/ | Models, images, fonts, WASM, guides, licenses, browser assets | Asset-by-asset license gate; never bulk-copy |
+
+原始 entry points：
+- index.html loads src/start.js.
+- src/start.js selects editor/body/lab/face entrypoints, initializes browser locale/workspace and local/web package paths.
+- src/app/editor.js is the principal editor application; its UI is largely imperative DOM rather than a single React application.
+- src/studio/stage.js explicitly creates THREE.WebGLRenderer and OrbitControls.
+- React is used in the wizard and NixieFX color-picker views, not as proof that the entire editor is React-based.
+
+References: [README](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/README.md), [package.json](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/package.json), [index.html](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/index.html), [src/start.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/start.js), [src/app/editor.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/app/editor.js), [src/studio/stage.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/studio/stage.js), [src/studio/figure.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/studio/figure.js).
+
+## 3. NPM direct dependencies 與替代方案
+
+以下版本取自查核 snapshot 的 package.json。這張表描述 direct dependencies；尚未逐一展開 lockfile 的全部 transitive packages，因此不能視為完整 SBOM。
+
+### 3.1 Production dependencies
+
+| Package / pinned version | 在 Humanoit 的用途與證據 | Numanoit 對應策略 | 初步判定 |
+|---|---|---|---|
+| three@0.181.2 | WebGL scene graph、geometry、materials、camera、renderer；src/studio/stage.js、figure.js | C scene／mesh／material data model + D3D11 draw pipeline。不要複製 Three.js object hierarchy | **必須重寫** |
+| three-mesh-bvh@0.9.5 | BVH spatial queries、ray／triangle／nearest surface；例如 src/head/picking.js、src/posing/contact-pose.js、src/conform/scan-error.js | 自行實作 C BVH build/refit/traversal，保留 query semantics、tie-breaking、triangle identity 與 tolerance | **C port／重寫** |
+| meshoptimizer@0.25.0 | Mesh simplification、vertex/index remap、patch reduction；例如 src/rig/optimize.js、src/conform/scan.js、src/clothing/preview-patches.js | 選定必要算法，以 C 實作或採用經確認具有純 C implementation／API 的替代 library；不得以原 C++ library 編譯後稱純 C | **需要算法級研究** |
+| @mediapipe/tasks-vision@0.10.35 | FaceLandmarker／PoseLandmarker、segmentation、WASM runtime；src/app/auto-align/detect.js、performance-detector.js | D3D11 不會取代 inference。先把 Auto Align 標為 optional；另研究純 C inference runtime／模型格式／授權，否則不納入初期 feature parity | **高風險／獨立工作流** |
+| fflate@0.8.4 | .humanoit ZIP project、archive、gzip／inflate；src/app/storage.js、src/platform/project-file.js 等 | 用純 C zlib/miniz 類 library 或自行實作經驗證的 ZIP/DEFLATE；優先保留既有 archive layout、CRC、compression method 與 resource limits | **需替代** |
+| pako@2.1.0 | Companion archive packing；services/character-tools/archive.mjs | Node-side zlib 的 C equivalent；只在保留 package service 時需要 | **選擇性替代** |
+| acorn@8.19.2 | src/platform/table.js 解析 generated JS literal tables；明確避免 import/eval 未信任 JS | 長期改為 JSON／明確二進位 schema；若短期須讀舊表格，建立受限一次性 migration tool，不在 runtime 執行 JS | **應消除格式依賴** |
+| zod@4.6.7 | src/automation/*-protocol.js、MCP tool schemas、JSON validation | C struct validators + bounds/type/enum validators；若保留 MCP，另建立 schema-to-JSON-Schema generator 或固定 schema manifest | **C validation layer** |
+| react@19.2.7、react-dom@19.2.7 | Wizard React UI 與 NixieFX picker；例如 src/wizard/Wizard.jsx、src/app/nixie/picker.jsx | 原生 dialog／panel／widget state machine；不要移植 React runtime | **UI 重寫** |
+| lucide@^0.554.0 | Main UI icon components；src/app/ui.js | 採用可合法再散布的 SVG／資產，透過 WIC／Direct2D 或 owner-draw render；逐項檢查 license | **UI 資產替代** |
+| lucide-react@1.18.0 | React wizard icons | 與上列合併，使用 native icon resources | **UI 資產替代** |
+| @fontsource-* 6 組 | Web fonts／CSS presentation | 優先使用 DirectWrite 系統字體；需要相同字體才封裝核准可再散布的字型，附 OFL notices | **可選** |
+| clsx@2.1.1 | Class-name utility；目前 source search 未確認具體 runtime import | native UI style 不需要；確認無 direct usage 後從新 project dependency list 排除 | **待 call-site 確認** |
+| tailwind-merge@3.6.0 | CSS class conflict merge utility；目前 source search 未確認具體 runtime import | native UI 不採 Tailwind class model；排除 | **待 call-site 確認** |
+
+### 3.2 Development／deployment dependencies
+
+| Package / version | 已確認用途 | Numanoit 處理 |
+|---|---|---|
+| vite@7.3.8 | Web development server／bundler | 不進 native runtime；以 Makefile／GCC |
+| rollup@4.70.2 | Web bundling | 不進 native runtime |
+| esbuild@0.28.2 | JS/TSX build／bundle | 不進 native runtime |
+| playwright-core@1.66.0 | Browser QA automation | Native acceptance 改 Win32 test harness／實機 test，不納入 EXE |
+| @modelcontextprotocol/sdk@1.32.2 | Node MCP server／stdio protocol | 若要保留 MCP，須自行實作 JSON-RPC/MCP subset、stdio transport 與 command authorization；可延後 |
+| ws@8.23.2 | Node WebSocket bridge | 若保留 paired editor bridge，改 Winsock WebSocket client/server 或另定 local IPC；不能假設純 Win32 有 WebSocket high-level API |
+| aws4fetch@1.0.20 | deploy/bucket.mjs release object-store request signing | deployment-only，排除 native app |
+
+### 3.3 Repository 內與 NPM 以外的 runtime dependency
+
+| 元件 | 證據／用途 | Native 方案與 gate |
+|---|---|---|
+| public/hair-solver/*.wasm、JS worker glue | Hair solver package；有 AnyHair v1.3.0 notice | 不可把 JS/WASM 當成 native C。須研究 solver algorithm、輸入輸出與 license，再決定 C port 或 optional backend |
+| public/hair-solver/mesh_to_groom*.wasm | Mesh-to-groom conversion | 建立可驗證的 C conversion pipeline；若算法依賴不可移植 model／binary，先標記 optional |
+| Python scripts | Cloth bake、body/head conversions、hair fitting、asset preparation、QA | 多數是 build/content authoring，不是必然 runtime dependency；逐 script classify，runtime required parts 改 C 或保留為外部 optional tool |
+| NeDO／Blender／Zig／PyTorch/CUDA | Cloth baking optional backend；README／license docs 指明另外安裝 | 不得混入 Numanoit core 或聲稱純 C；先確定是否保留外部 process integration |
+| Character／body／head model packs | 由 Companion/Publisher source separately downloaded | 只允許有明確再散布權的 sample/test assets；user-side package installation 必須檢查 publisher terms |
+| MediaPipe model files | Landmarker runtime inputs | 模型 license、weight redistribution 與 runtime 要獨立審核 |
+| Local/private inputs | SAFE-Hair、private DNA、After Hours materials 等 | 不複製、不打包、不拿來當 public test fixtures |
+
+Sources: [Humanoit package.json](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/package.json), [LICENSES.md](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/LICENSES.md), [hair solver notices](https://github.com/azakhary/humanoit/tree/b802c2a8429c640fa871c23e3491e76a5778f9f4/public/hair-solver), [MediaPipe notice](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/public/licenses/MediaPipe.txt), [Companion guide](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/docs/companion.md).
+
+## 4. Three.js 與 graphics pipeline 的替換
+
+### 4.1 Three.js responsibility map
+
+| Three.js / addon 功能 | Humanoit use | D3D11/C design |
+|---|---|---|
+| WebGLRenderer | viewport render、canvas、draw submission | C renderer: device/context/swapchain、RTV/DSV、viewport、pipeline states、draw list |
+| Scene／Group／Object3D | hierarchy、world/local transforms | compact scene nodes 或直接由 feature owners 建 draw packets；不複製大量動態 object allocation |
+| BufferGeometry／BufferAttribute | positions/normals/UV/index/custom attributes/morph | 明確 typed mesh arrays、attribute descriptors、stride/offset；CPU data 與 GPU resource 分開 ownership |
+| Mesh／SkinnedMesh | static/dynamic geometry、skin deformation | static/dynamic VB/IB、skin matrices、morph buffers；CPU reference 保留供 regression |
+| ShaderMaterial／RawShaderMaterial | custom GLSL material passes | HLSL SM5.0 VS/PS/CS；逐 pass 對照 input/output/blend/depth/rasterizer/sampler/constant buffers |
+| Texture／DataTexture／CanvasTexture | maps、procedural maps、render targets | D3D11 textures/SRV/RTV/UAV；WIC decode；procedural map 的 CPU/GPU generator |
+| OrbitControls | orbit/pan/zoom | 自行定義 Win32 input state machine + camera basis；不複製 DOM event model |
+| Raycaster／BVH addon | picking、surface queries | C ray-triangle/BVH traversal；必須固定 nearest-hit、backface、tie-break、coordinate transform 與 tolerance |
+| GLTFLoader／OBJLoader | model import | 原生 GLB/glTF 2.0 + OBJ parser；validate chunk/buffer/offset/URI/material/animation/skin |
+| GLTFExporter／OBJExporter | rigged/static model export | native GLB writer and OBJ writer；round-trip test、independent viewer read-back |
+| FBXLoader | external animation import | FBX scope 很大；先定義支援 subset 或 conversion tool；不能宣稱完整 FBX parity |
+| DRACOLoader／meshopt decoder | Vite prebundle entries; actual active call sites not established in this audit | 後續查清實際 input assets/extension usage；依 license/codec 決定 C decoder、offline decode 或 reject unsupported encoding |
+
+### 4.2 原生 renderer 模組候選
+
+- src/renderer_d3d11.c：D3D11 device/context/context1、DXGI swap chain、RTV/DSV、viewport、present、resize、device removal。
+- src/renderer_resources.c：VB/IB/constant buffer/texture/SRV/RTV/UAV、shader、input layout、sampler、state objects。
+- src/renderer_draw.c：draw packet sorting、pipeline state binding、instancing、indexed draw、pass boundaries。
+- src/renderer_upload.c：dynamic upload arena、ring allocator、resource lifetime/hazard。
+- src/shader_manifest.c：CSO path、entrypoint、input layout、constant-buffer contract、resource slots。
+- shaders/*.hlsl：SM5.0 source; build-time compile to .cso。Runtime 只載入 compiled bytecode，不 import D3DCompiler DLL。
+
+不得一次將全部 Three modules 直接翻譯。先從一個 static mesh、camera、depth、texture、lighting、transparent pass 建立可觀察 renderer baseline，再按功能導入。
+
+## 5. Browser API 與 I/O 對應
+
+### 5.1 UI／事件與 frame loop
+
+| Web API／pattern | Native replacement | 注意事項 |
+|---|---|---|
+| DOM tree、HTML templates、CSS layout | Win32 HWND child controls / custom owner-draw; 必要時 Direct2D | UI state 與 renderer scene 分離；高頻 geometry update 不觸發整個 UI rebuild |
+| React state/hooks | C application state + explicit event/action/update functions | 僅影響 wizard/picker，並非所有編輯器 UI 都是 React |
+| DOM event listeners | WndProc / subclass / command routing | WndProc 僅做短操作與 state transition |
+| Pointer capture / mouse events | SetCapture/ReleaseCapture、WM_MOUSEMOVE、WM_CAPTURECHANGED | 保留 press-scoped owner；focus loss/capture loss 必須清理 gesture |
+| Keyboard | WM_KEYDOWN/UP、TranslateMessage、accelerators | 明確處理 key repeat、focus、IME、shortcut conflicts |
+| requestAnimationFrame | PeekMessage loop + QPC clock + frame scheduler | idle rendering 可以 on-demand；固定 simulation timestep 與 render timestep 分開 |
+| browser canvas capture | WIC encoder / D3D staging readback + WIC | GPU readback 可能同步；放入 capture path，不可每 frame 阻塞 |
+| video/image preview | WIC；如需 camera/video 再研究 Media Foundation | MediaPipe/camera pipeline 是獨立 scope |
+
+### 5.2 Project storage 與 file dialogs
+
+已核實原始 project storage 有三個不同層次：
+
+1. src/app/project-library.js 使用 IndexedDB forma.library，stores 為 projects 與 assets。
+2. src/platform/web/handles.js 使用 IndexedDB humanoit.folders 保存 browser folder handles。
+3. src/platform/web/projects.js 使用 File System Access API 操作使用者所選 Projects folder；包含 exclusive writable stream、檔案 size limit 與 SHA-256 digest。
+
+Native 替換應分清楚：
+
+| 原功能 | Native 方式 | 資料／安全要求 |
+|---|---|---|
+| IndexedDB project records | file-backed library database 或目錄 + manifest | 定義 version、migration、atomic update、index rebuild；先選定簡單可靠格式，不要為模仿 IndexedDB 引入複雜資料庫 |
+| IndexedDB binary assets | content-addressed files，例如 assets/<sha256> | hash 對應、dedup、orphan cleanup、size limit、atomic installation |
+| Browser directory picker | IFileOpenDialog + FOS_PICKFOLDERS | 使用者明確選擇；記錄 project root，不把敏感絕對路徑無故輸出到 log |
+| Browser open/save picker | IFileOpenDialog／IFileSaveDialog | extension filter、Unicode path、overwrite prompt、cancel semantics |
+| FileSystemFileHandle.getFile() | CreateFileW + GetFileSizeEx + ReadFile | size limit、short read、sharing violation、reparse point/path traversal policy |
+| createWritable({mode:'exclusive'}) | CREATE_NEW temp file + WriteFile + FlushFileBuffers + MoveFileExW replace/move | 不允許未驗證資料覆蓋唯一有效 project；保留 collision/concurrency checks |
+| browser local preference | JSON config under %LOCALAPPDATA%\\Numanoit | atomic replace；schema version；可重建 defaults |
+| crypto.subtle.digest('SHA-256') | Windows CNG BCryptOpenAlgorithmProvider／BCryptHashData／BCryptFinishHash | test known-answer vectors，統一 hex lower-case encoding |
+
+建議目錄初稿（尚待使用者確認 data root policy）：
+
+- %LOCALAPPDATA%\\Numanoit\\settings.json
+- %LOCALAPPDATA%\\Numanoit\\library\\index.json
+- %LOCALAPPDATA%\\Numanoit\\library\\projects\\
+- %LOCALAPPDATA%\\Numanoit\\library\\assets\\<sha256>
+- %LOCALAPPDATA%\\Numanoit\\cache\\、logs\\、temp\\
+- <user-selected Projects folder>\\*.humanoit 與 exports\\
+
+不要將 project library、cache、private model packages 和使用者明確選擇的 project documents 混成一個可任意遞迴掃描的路徑。
+
+### 5.3 Project archive format
+
+source 的 src/platform/project-file.js 對 .humanoit 使用 ZIP decompression 與防護檢查。已見規則包括：
+- archive entry 數量上限 256；
+- aggregate uncompressed budget 350 MB；
+- 可辨識 project.json、faces.json、wardrobe.json、thumbnail.jpg；
+- 額外 asset path 僅允許符合 assets/[0-9a-f]{64} 的名稱；
+- project / face / wardrobe / thumbnail 有各自 size limits；
+- GLB import/export 另有 magic/version/length/chunk header 驗證；
+- legacy extensions 包含 .humanoit、.ultrahuman、.forma。
+
+Numanoit 不應把 ZIP 解壓到使用者提供的任意路徑。應先在 memory／private temp area 解碼並檢查 entry path、duplicate names、compression ratio、compressed/uncompressed lengths、CRC、integer overflow、file count、total size、schema、hash 與 asset references。所有路徑都必須由程式產生，不使用 archive entry 的 traversal path 作為直接檔案系統目的地。
+
+第一階段最低要求：可讀取並 round-trip 一份已授權的 synthetic project fixture；保留未知欄位或清楚拒絕未知 schema version，不可靜默遺失 user data。若無法保證向後相容，先使用 read-only importer，另存 Numanoit native format。
+
+## 6. Workers、compression、network、crypto 與 automation
+
+| Browser／Node service | 原始用途 | Native 對應 |
+|---|---|---|
+| Web Workers | Hair、fit、conform、cloth、project ZIP 工作 | Win32 thread pool / private job system；明確資料 ownership、cancel、join、failure propagation |
+| DecompressionStream('gzip') | gzip model archives | 純 C zlib-compatible inflate/gzip parser；固定 output limits |
+| fflate | ZIP + DEFLATE + gzip | 純 C ZIP/DEFLATE library；不能只替換 gzip 而忽略 ZIP central directory |
+| fetch | package/model/provider/local service requests | WinHTTP；TLS、host allow-list、timeouts、redirect policy、content-length/stream limit、hash verification |
+| Node http/net | Companion server/ports | 初期不需要；若保留 local service，用 Win32 HTTP Server API 或 Winsock，並限制 loopback、origin/token/authentication |
+| ws | paired editor↔MCP WebSocket | Winsock WebSocket framing/protocol implementation；若只本機使用，可先考慮 named pipes/stdio 的較小 protocol |
+| MCP SDK + zod | stdio MCP tools/resources、schema validation | optional feature；C JSON-RPC/MCP subset、UTF-8 framing、input/output limits、command permissions。先定義要保留的 tool subset |
+| crypto.subtle／Node crypto | SHA-256、random IDs、auth/signing | BCrypt CNG；安全 random 使用 BCryptGenRandom；不得以弱 PRNG 替代 credentials |
+| Node child_process | NeDO、Python、speech/hair tools | 不當作 core dependency；可用 CreateProcessW 做明確 optional process adapter，需 quote arguments、限制 env、timeout、cancel、exit code 和 working directory |
+
+**MCP／Companion 的 parity 不在第一個可執行版本內。** 但若最終聲稱完整取代 Humanoit，則需另立功能 gate、威脅模型與相容協定文件。
+
+## 7. License／asset redistribution gate
+
+Humanoit 的 LICENSES.md 明確區分 original code 與 models/data/artwork/media/third-party material。該 repo 的主要 code license 為 MIT，但不能把此授權擴大解讀成所有內容都可再散布。
+
+本次已查明的風險類型：
+- Unreal Engine publisher terms／OpenRigLogic 涵蓋部分 character model、rig、texture、DNA data。
+- SAFE-Hair model/reference data 限制在 internal noncommercial research。
+- BodyParts3D 有 CC BY 4.0 attribution requirement。
+- Hair solver 包含 AnyHair v1.3.0 Apache 2.0 code/notice。
+- MediaPipe Tasks Vision 與 WASM runtime 有獨立 Apache 2.0 notice；model files 另要確認來源與權利。
+- NixieFX MIT、GroomLab derivative Apache 2.0、Separable SSS 與 fonts 有各自 notice。
+- Stocking package 明示 distribution pending review。
+- Footsie 2 package、MetaHuman speech data、NeDO、PyTorch/CUDA、local private textile maps 均有獨立條件。
+
+操作規則：
+1. 初期使用自製 synthetic geometry、數學 fixture、明確可再散布的 sample data；不複製原 repo 全部 public/ 或 Addons/。
+2. 每個新 asset 建立 provenance record：原始 URL、作者／publisher、版本/hash、license URL、notice、可否修改／再散布、使用用途。
+3. 即使「只轉檔」也可能構成 derivative；轉成 mesh、texture、preview、baked data 或 test fixture 不會自動消除授權限制。
+4. 未取得允許證據的 assets 不放入 git、installer、release ZIP、CI artifact 或 screenshots。
+5. 若某 feature 只能靠受限資料才能工作，該 feature 標示為 optional／blocked，不得把使用者本機私有資產偷偷包入 release。
+
+Primary reference: [Humanoit LICENSES.md](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/LICENSES.md) and [Humanoit AGENTS.md](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/AGENTS.md).
+
+## 8. D3D11.1 aggressive optimization: constraints before tactics
+
+Silk 的 docs/D3D_11_1_OPT_GUIDE 可作為 feature/capability 與量測索引；Numanoit 必須重新驗證每項功能是否符合自身資料流與 GPU，不能整段複製成通用最速規則。
+
+### 8.1 Capability and shader level
+
+- 啟動時 request Feature Level 11_1；若 device creation 回傳 unsupported，顯示明確錯誤並記錄 adapter/driver；不要偷偷建立較低 feature level。
+- 檢查 ID3D11Device1、ID3D11DeviceContext1 availability，並對可選 feature 呼叫 CheckFeatureSupport。
+- HLSL 僅使用 SM5.0 profiles。FL 11_1 不表示可使用 D3D12、SM5.1 或 SM6 功能。
+- shader 使用離線 build tool 編譯；app 讀取已驗證的 CSO。執行檔不得因 build-time shader compiler 而引入 D3DCompiler runtime import。
+
+### 8.2 CPU／GPU uploads and buffers
+
+- WRITE_DISCARD：只適用整個 dynamic allocation 將重寫的情境；舊內容不可再依賴。
+- WRITE_NO_OVERWRITE：應用程式必須能證明寫入區間沒有覆蓋 GPU 尚在使用的 bytes；ring/arena allocator 必須以 frame/query/lifetime 管理區段。
+- D3D11.1 no-overwrite dynamic constant buffer／SRV path 需查詢獨立 capability，不能因 FL 11_1 就假設所有 map scenario 支援。
+- CopySubresourceRegion1／UpdateSubresource1 的 copy flags 與 Map flags 不同；不得混為一談。
+- Constant buffer range binding 的 offsets/counts 以 16-byte constant 為單位，需符合 256-byte 對齊規則；資料 layout 仍用 sizeof、offsetof、_Static_assert 和 shader reflection 驗證。
+- 分開 static geometry、dynamic geometry、transient upload、readback staging；不要對每次頂點修改都重新建立 buffer。
+
+### 8.3 Compute and parallelism
+
+- 不把所有 CPU loops 改成 compute shader。先測量 CPU cost、upload cost、dispatch overhead、GPU occupancy、register pressure、memory access 與 GPU contention。
+- SM5 compute thread group 總數不超過 1024；group shared memory 上限、dispatch dimension 及 shader resource limits 依官方規格。
+- Group barrier 只同步同一 thread group；沒有單一 Dispatch 內跨所有 groups 的一般 global barrier。跨 group producer/consumer phase 拆成多個 Dispatch。
+- CPU workers 不持有 immediate context。GPU command submission、query poll、present 和 resource hazard management 由 renderer thread 統一負責。
+- 適合先移 CPU→GPU 的工作：skin/morph/deformation、獨立 per-vertex transforms、部分布料／幾何更新；是否使用 CS 必須逐項確認演算法相依與同步成本。
+
+### 8.4 Diagnostics and performance claims
+
+- CPU：QPC scopes，記錄 p50/p95/p99、max、sample count、frame workload。
+- GPU：timestamp query ring；timestamp 必須位於 disjoint interval，使用 Frequency 換算；Disjoint 或 Frequency=0 丟棄該 sample；GetData 尚未 ready 時延後輪詢，不能 busy-wait。
+- GPU pass 不含 Present 時不得稱為 frame time；CPU+GPU scopes 也不可任意相加。
+- 每次優化先新增 baseline 與 regression，再比較相同 machine/driver/build/scene/camera/viewport/quality/input。不能因減少 source instructions 或採用 compute shader 就宣稱 faster。
+- D3D11.1 API guarantees 與 driver-specific performance hypotheses 必須分開寫。
+
+### 8.5 Verified official references
+
+以下文件標題和發布者已查核；頁面未標示個人作者者，作者欄為「未標示個人作者」，發布者為 Microsoft Learn。
+
+| 文件標題 | 用途 | URL |
+|---|---|---|
+| Direct3D 11.1 Features | FL/API capability、context1、constant-buffer range、new D3D11.1 functions | https://learn.microsoft.com/en-us/windows/win32/direct3d11/direct3d-11-1-features |
+| D3D11_FEATURE_DATA_D3D11_OPTIONS structure (d3d11.h) | options support query | https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ns-d3d11-d3d11_feature_data_d3d11_options |
+| D3D11_MAP enumeration (d3d11.h) | Map modes | https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ne-d3d11-d3d11_map |
+| How to: Use dynamic resources | dynamic buffer update patterns | https://learn.microsoft.com/en-us/windows/win32/direct3d11/how-to--use-dynamic-resources |
+| ID3D11DeviceContext1::VSSetConstantBuffers1 method | cbuffer range binding example | https://learn.microsoft.com/en-us/windows/win32/api/d3d11_1/nf-d3d11_1-id3d11devicecontext1-vssetconstantbuffers1 |
+| Registers - cs_5_0 | compute register/resource limits | https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/registers---cs-5-0 |
+| GroupMemoryBarrierWithGroupSync function | group synchronization semantics | https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/groupmemorybarrierwithgroupsync |
+| D3D11_QUERY enumeration (d3d11.h) | timestamp/disjoint query rules | https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ne-d3d11-d3d11_query |
+| D3D11_QUERY_DATA_TIMESTAMP_DISJOINT structure (d3d11.h) | Frequency/Disjoint | https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ns-d3d11-d3d11_query_data_timestamp_disjoint |
+| ID3D11DeviceContext::GetData method | asynchronous query readback | https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-getdata |
+| IFileOpenDialog interface | native common file dialog | https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-ifileopendialog |
+| WinHttpOpen function | Windows HTTP session | https://learn.microsoft.com/en-us/windows/win32/api/winhttp/nf-winhttp-winhttpopen |
+
+## 9. MSYS2 UCRT64 build and standalone distribution
+
+Silk 的 README／Makefile／PE audit 顯示一個可參考的 build pattern：UCRT64 GCC、explicit Win32/D3D import libraries、offline shader compilation、分離 build/dist 目錄與最後 PE import audit。這是工程參考，不能保證 Silk 的 exact flags 或 dependency list 對 Numanoit 也最佳。
+
+Required checks:
+1. Build only in UCRT64 shell; record GCC version, target triple, Windows SDK headers and linker versions.
+2. Keep source list, generated files and output paths deterministic.
+3. Use C11 strict warnings; enable -Wall -Wextra -Werror -Wstrict-prototypes after baseline compiler compatibility is established.
+4. Keep build-time shader compiler separate from application runtime.
+5. Avoid accidental pthread dependency; use Win32 thread APIs or a C layer proven not to pull libwinpthread.
+6. Link only explicit system import libraries and selected statically linked C dependencies.
+7. objdump -p inspect every final PE. Reject MSYS2/Cygwin runtime DLLs and unexpected MinGW support DLLs. Windows system DLLs (e.g. Kernel32/UCRT) must be distinguished from MSYS2 distribution DLLs.
+8. Run the release package in a clean Windows VM that has no MSYS2 installed; static import inspection alone does not detect all dynamic LoadLibrary paths.
+9. Verify offline startup with no source checkout, no node_modules, no PATH dependencies and no development server.
+10. Package only executable, CSO, approved assets and documented system prerequisites.
+
+## 10. Recommended implementation sequence
+
+1. **Source/data contract freeze** — identify initial features; record GLB, OBJ, project, geometry, rig and interaction contracts; inventory lockfile transitive dependencies and imported call sites.
+2. **Native shell** — WinMain, DPI-aware HWND, message pump, QPC, dialogs, logging, memory/handle ownership, error display.
+3. **D3D11.1 baseline** — device FL 11_1, context1, swap chain, resize/device-loss, depth, shaders, camera and one synthetic mesh.
+4. **Geometry/data foundation** — vector/matrix, mesh, BVH, morph/skin, binary readers, safe archive parsing; pure C tests without rendering.
+5. **Project/storage** — .humanoit read-only importer, native project library, atomic save, asset SHA-256, format round-trip and migration tests.
+6. **Rendering parity slices** — body/head static geometry; skin/materials; hair; clothing; transparent surfaces; shadow/post effects. Each slice includes visual and numeric regression.
+7. **Rig/pose/animation** — skeleton schema, skin weights, morph targets, IK, imported animation subset, GLB export/readback.
+8. **Dynamics** — hair dynamics, fabric/cloth simulation and contact. CPU reference first; then selected D3D11 CS passes.
+9. **Optional platform services** — MediaPipe alternative, hair conversion, cloud APIs, package installer, Companion/MCP; separately gated.
+10. **Optimization and release** — profiler-driven improvements, Debug/Release tests, shader compilation, PE import audit, clean Windows VM validation.
+
+## 11. Open decisions and unresolved research
+
+- The full direct dependency closure from package-lock.json has not yet been enumerated; this document covers direct dependencies and call sites found in the inspected source.
+- DRACOLoader and meshopt decoder appear in Vite prebundle configuration; active runtime usage was not established during this audit.
+- clsx and tailwind-merge are direct dependencies but their active runtime imports were not located in the sampled searches; verify full repository before declaring removable.
+- Need a complete inventory of actual GLB extensions used by built-in/package assets; determine Draco/meshopt compression and FBX subset.
+- Need a full list of localStorage keys, IndexedDB schemas, project/library migration versions, asset references and project autosave semantics.
+- Need exact CPU/GPU algorithm mapping for deformation, cloth/hair solvers, material shaders, shadow passes and all worker tasks.
+- Need identify all asset/data redistribution rights and external package download terms before selecting a deliverable feature set.
+- Need decide whether MCP/Companion, face/pose detection, cloud API services, voice, cloth baking and external solvers are in target parity or optional extensions.
+- Need decide supported Windows minimum version, GPU/driver baseline, display DPI, build architecture (x64/arm64) and WARP policy. The current target assumes Windows x64 until explicitly changed.
+- No peer-reviewed algorithm survey or quantitative performance study is included here. No performance claim is made.
+
+## 12. Source and engineering references
+
+### Humanoit source (pinned audit snapshot)
+
+- [Repository tree](https://github.com/azakhary/humanoit/tree/b802c2a8429c640fa871c23e3491e76a5778f9f4)
+- [package.json](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/package.json)
+- [README.md](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/README.md)
+- [AGENTS.md](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/AGENTS.md)
+- [vite.config.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/vite.config.js)
+- [project storage](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/app/storage.js)
+- [project archive validation](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/platform/project-file.js)
+- [browser filesystem adapter](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/platform/web/projects.js)
+- [MediaPipe detector](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/app/auto-align/detect.js)
+- [mesh simplification](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/rig/optimize.js)
+- [MCP server](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/mcp/server.mjs)
+- [Companion entry](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/companion/main.mjs)
+
+### Silk native D3D11.1 engineering pattern
+
+- [native-d3d11-stable-0.0 branch](https://github.com/einekuhmachtmuh/silk/tree/native-d3d11-stable-0.0)
+- [D3D_11_1_OPT_GUIDE](https://github.com/einekuhmachtmuh/silk/blob/native-d3d11-stable-0.0/docs/D3D_11_1_OPT_GUIDE)
+- [IMPLEMENT_PLAN.md](https://github.com/einekuhmachtmuh/silk/blob/native-d3d11-stable-0.0/docs/IMPLEMENT_PLAN.md)
+- [IMPLEMENT_DETAIL.md](https://github.com/einekuhmachtmuh/silk/blob/native-d3d11-stable-0.0/docs/IMPLEMENT_DETAIL.md)
+- [WORK_STATUS.md](https://github.com/einekuhmachtmuh/silk/blob/native-d3d11-stable-0.0/docs/WORK_STATUS.md)
+- [WORK_LOG.md](https://github.com/einekuhmachtmuh/silk/blob/native-d3d11-stable-0.0/docs/WORK_LOG.md)
+- [NAMING_CONVENTIONS.md](https://github.com/einekuhmachtmuh/silk/blob/native-d3d11-stable-0.0/docs/NAMING_CONVENTIONS.md)
+- [Makefile](https://github.com/einekuhmachtmuh/silk/blob/native-d3d11-stable-0.0/Makefile)
+- [README.md](https://github.com/einekuhmachtmuh/silk/blob/native-d3d11-stable-0.0/README.md)
+
+以上是已查閱 source 的索引。任何新增功能均須再讀該功能完整 module、所有 call sites、tests、asset manifest 及上游 license；本文件不是逐函式完整 source audit 的替代品。
