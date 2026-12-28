@@ -81,7 +81,7 @@ Pinned source baselines：
 **P0 — MHR trace M1/M2：**
 1. 在 Numanoit checkout 外的 private scratch 下載 Meta MHR v1.2.2 common + LOD0 bundles。
 2. 驗 ZIP 安全結構、release size/digest、本地 SHA-256、NPZ member inventory，並閱讀實際 embedded `LICENSE.txt`。
-3. 追 `mhr/_rig_schema.py`、`scripts/convert_assets.py)、Humanoit `scripts/body/pack.py`，建立第一版 `rig.npz`/`lod0.npz` → FMR1 array → JS consumer lineage table。
+3. 追 `mhr/_rig_schema.py`、`scripts/convert_assets.py`、Humanoit `scripts/body/pack.py`，建立第一版 `rig.npz`/`lod0.npz` → FMR1 array → JS consumer lineage table。
 4. 若工具無法下載或驗證，保留 PENDING/BLOCKED 並提供官方連結；不改用不同版 MHR assets。
 
 **可平行工作：**
