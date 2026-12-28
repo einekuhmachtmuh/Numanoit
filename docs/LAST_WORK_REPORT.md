@@ -2,7 +2,7 @@
 
 ## 結論
 
-已建立 Numanoit 的第一版工作文件，並完成 Humanoit 1.4.0 的第一輪結構、20 個 direct production dependencies、7 個 direct devDependencies、代表性 source call sites、browser I/O、project archive、Companion/MCP、asset licensing 與 Silk D3D11.1 工程文件研究。
+已建立 Numanoit 的第一版工作文件，並完成 Humanoit 1.4.0 的第一輪結構、20 個 direct production dependencies、7 個 direct devDependencies、182 個 lockfile package instances／178 個 unique names（21 production-marked、161 dev-marked）、代表性 source call sites、browser I/O、project archive、Companion/MCP、asset licensing 與 Silk D3D11.1 工程文件研究。
 
 這是 planning/source audit checkpoint，不是 Humanoit 完整 source audit，也不是 Numanoit native implementation。
 
@@ -37,7 +37,7 @@
 - 已核實 Microsoft Learn official pages 的標題／發布者／核心 API 說明，並將 URL 列入 TRANSLATE.md。
 - 本輪沒有修改 Humanoit 或 Silk repository。
 - 本輪沒有執行 Numanoit build/test，也沒有 Windows/D3D11 runtime 或 PE import audit。
-- 尚未完成 full npm lockfile closure、全部 imported call-site inventory、所有 shaders/material pass、localStorage key/IndexedDB migration audit、asset-by-asset redistribution clearance。
+- 已解析 npm lockfile closure 的 package count，但尚未完成 transitive dependency consumer mapping、全部 imported call-site inventory、所有 shaders/material pass、localStorage key/IndexedDB migration audit、asset-by-asset redistribution clearance。
 
 ## 下一個工作項目
 
