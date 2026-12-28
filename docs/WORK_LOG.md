@@ -214,3 +214,39 @@
 - Duplicate section headings in WORK_LOG are expected because the log is append-only and each dated work slice uses the same subsection labels.
 - GitHub compare from the task-start HEAD e7a7aae1a54beeeaeea193a0b4bdc72f0314eb0e to the verified HEAD showed 18 commits ahead, 0 behind, and 13 changed files (including one new plan document).
 - This is documentation/source-inspection verification only. It is not a C build, numerical unit test, Windows/D3D11 runtime test, model parity result or performance benchmark.
+
+
+## 2026-12-28：N0 深入 consumer inventory 與 primitive source audit
+
+### 查核基準與讀取範圍
+
+- Numanoit main 在本輪深入查核開始時 HEAD：b4cdbf6f1244c3e72e35d9350588c19aac005f46。依序重讀 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md，再讀 NATIVE_REIMPLEMENTATION_PLAN.md、MHR_SOURCE_TRACE_PLAN.md、SOURCE_LOWER_LAYER_AUDIT.md、IMPLEMENT_PLAN.md、IMPLEMENT_DETAIL.md、LAST_WORK_REPORT.md 和 WORK_LOG.md。
+- 使用固定 source pins：MHR 137525d1f27011afe65e475b9b3071518d43f954；Momentum d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6；Humanoit b802c2a8429c640fa871c23e3491e76a5778f9f4。以 GitHub recursive tree 核對三份 external repository trees，未使用 MHR assets。
+- 追讀 MHR mhr/mhr.py、_model.py、_torch_rig.py、utils.py、io.py、_rig_schema.py 和 parity test；Momentum parameter_transform.cpp/.h、joint_state.cpp/.h、skeleton_state.cpp、linear_skinning.cpp/.h、skin_weights.cpp/.h、math/transform.h/.cpp、character/types.h；Humanoit models.js、runtime.js、body/index.js、rig.js、parameters.js、shape.js、regions.js、creases.js、forefoot.js、rig-controls.js、pose-data.js、posing/translate.js、math/mesh.js、studio/rig-export.js、app/auto-align/features.js、auto-align/controls.js、app/overlay.js、control-regions.js、measurement-report.js、studio/fabric.js、figure.js、stage.js、dynamics/body-momentum.js、support-audit.js。
+
+### Source-level findings
+
+- MHR _torch_rig.py docstring 把 TorchCharacter 定位為 pure-PyTorch evaluation adapter，並註明 MHR runtime 尚未使用。production-facing mhr/mhr.py 載入 PyMomentum geometry Character，建立 pymomentum.torch.character.Character，再沿 _model.MHR forward。parity test 受 MHR_TEST_ASSETS gate；本輪只讀 code，未執行 parity test。
+- Momentum TransformT 不是一般 4×4 matrix wrapper；核心欄位為 quaternion、translation、uniform scale，composition 為 t1 + R(q1)(s1*t2)、q1*q2、s1*s2。JointStateT local channels 使用 translationOffset + XYZ translation、preRotation * qz * qy * qx 和 exp2(log2Scale)。
+- ParameterTransformT::apply(ModelParameters) 是 sparse transform * parameter vector + offsets；header 將 offsets 標 deprecated。CharacterParameters overload 可另外加 parameters.offsets。MHR pure-Torch matrix mapping 與 per-joint translation offsets 是不同層，不應在 C contract 混成同一欄。
+- MHR pure-Torch Euler formula、Momentum Z/Y/X right-multiplication、Humanoit rig.js Euler/mulQ 展開式，source algebra 初步對應 qpre * qz * qy * qx。先前文件把 Momentum reverse-axis comment 描述成可能的 order mismatch，已修正為公式初步一致、numeric fixtures pending。尚未執行旋轉矩陣比較。
+- Momentum SkeletonStateT 採 joint array single pass，要求 parents precede children；MHR uses precomputed FK level schedule；Humanoit body rig loop 亦以 joint array 遞進。仍需 fixture 驗證 root initialization、不同 tree ordering、precision/accumulation order。
+- Momentum SkinWeights 固定 8 columns，文件期望 normalized weights 但 setter 不 enforce normalization，並靜默丟棄超過 8 influences；LBS applySSD 在第一個 zero slot 結束。Humanoit body/rig.js 讀 offsets/ragged binding 或固定 8 slots，固定槽以 weight <= 1e-5 終止。Humanoit applySkin4 只為 rig/GLTF export 取前 4 influences 並重正規化；不能視作 CPU body evaluator 限制。
+- Momentum normal mesh path 對 normal 乘線性 3×3 block，source TODO 指出 non-uniform scale 不等於 inverse-transpose。Humanoit body finish 重算 canonical topology face normals，再 normalize。Numanoit normal contract 必須明確選定並測試。
+- translatePose 是獨立 pose-edit kernel：parent rotating frame offset → world delta → parent delta propagation → joint/palette updates → weighted vertex delta。bodyMomentum.js 是 Humanoit 以 joint markers/segment model/history 實作的獨立 whole-body mechanics，不是 Meta Momentum skeletal/skin pipeline。
+- 已建立較細的 N0 consumer 類別：body evaluation/geometry/manual pose edit 為 REIMPLEMENT；auto-align/overlay/control-region/measurement 為 NATIVE UI/projection replacement；bodyMomentum 為 separate physics feature；GLTF four-weight conversion 為 export-only。完整 call-site inventory 仍未完成。
+
+### 文件變更
+
+- 更新 docs/NATIVE_REIMPLEMENTATION_PLAN.md：新增 N0 consumer / primitive 詳細查核表；釐清 MHR pure-Torch 的 reference-only 身分；更正 Euler product；補充 Momentum TransformT、ParameterTransform、skin influences 和 manual translation 的 primitive semantics。
+- 更新 docs/MHR_SOURCE_TRACE_PLAN.md：分開 PyMomentum production-facing evaluator 與 pure-Torch adapter；補上 parameter offset、transform composition、8-slot skinning 和 normal source caveats；把 Euler mismatch 風險修正為 formula alignment pending numeric fixtures。
+- 更新 docs/SOURCE_LOWER_LAYER_AUDIT.md：新增 consumer/feature boundary 表及未完成範圍。
+- 更新 docs/WORK_STATUS.md：同步 source findings、主要分類和 N0/N1 下一步。
+- 本日後續更新 WORK_LOG.md 和 LAST_WORK_REPORT.md 作為交接。
+
+### 驗證界線與剩餘工作
+
+- 本輪是 pinned-source inspection 和 GitHub documents update；沒有下載 MHR model assets，沒有建立 Numanoit C/HLSL/build/test source，沒有執行 MHR parity test、C tests、UCRT64 build、Windows/D3D11 runtime、PE import audit 或 benchmark。
+- N0 consumer inventory 仍為 PARTIAL；尚須逐一關閉各 runtime/editor entry points、auto-align subfeatures、studio material fields、garment/hair bridges、Epic branches、persistence effects 和 native replacement decisions。
+- N1 fixtures 尚未建立或執行：1/2/4/7-joint parent-tree ordering、root local/world behavior、單軸/雙軸/三軸非交換 rotations、pre-rotation、uniform scale、coordinate/unit conversion、inverse-bind palette、ragged/zero/invalid influences、normal transforms、Float32/Float64 accumulation tolerance。
+- 不可把 source algebra comparison 寫成 executable pass；不得宣稱 Humanoit/MHR real-model parity。
