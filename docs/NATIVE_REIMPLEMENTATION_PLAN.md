@@ -261,6 +261,36 @@ D3D11 immediate context 僅 renderer owner thread 可操作。worker 可執行�
 - 為 rotation ordering、root、FK schedule、coordinate axes、unit、inverse bind、normal policy 建立獨立手算 fixtures。
 - Gate：每個 convention 有可驗算的數值測試；所有仍不同的 reference semantics 以 SOURCE-DIFF 標示。
 
+### N1.1 — Fixture manifest（先定義預期，再實作）
+
+以下是 N1 的最小可手算 fixture 規格。這些是**待建立的測試資料與 oracle**，不是已存在的 test source 或 PASS 結果。每個 fixture 應同時保存輸入陣列、預期輸出、容許誤差、測試目的及其對應 source path；不得只保存一張「看起來正確」的圖片。
+
+| ID | 最小輸入／條件 | 必須檢查的結果 | 要排除的錯誤 |
+|---|---|---|---|
+| Q-ABI-01 | identity quaternion 與 90° X/Y/Z axis quaternion；C boundary 固定 xyzw | identity=(0,0,0,1)；90° X=(√½,0,0,√½)，90° Y=(0,√½,0,√½)，90° Z=(0,0,√½,√½) | 將 Eigen constructor 的 wxyz 誤當成 memory layout；分量錯置 |
+| Q-ROT-02 | qx、qy 均為 +90°；分別計算 qy*qx 與 qx*qy，旋轉 basis vector ez=(0,0,1) | qy*qx 對 ez 得 (0,-1,0)；qx*qy 對 ez 得 (1,0,0) | 把乘法順序／Euler axis order 當成可交換；此 fixture 用於裁定實際 joint loop 的數值語意 |
+| Q-NORM-03 | q=(0,0,0,2)、zero quaternion、含 NaN/Inf 的 quaternion | 依最終 API policy 明確拒絕或 normalize；zero/非 finite 不得產生靜默 NaN | 把 Eigen 不自動 normalize 的 primitive 行為誤當成 Numanoit public contract |
+| TRS-04 | parent: Rz(+90°), t=(1,0,0), s=2；child local: identity, t=(1,0,0), s=1 | child world translation=(1,2,0)，world rotation=Rz(+90°)，world scale=2 | composition operand 反向、先平移後縮放次序錯誤 |
+| FK-05 | root 0；children 1/2；另有獨立 root 3；再提供 parent index permutation | parent-before-child schedule 與先拓樸排序後 schedule 對應相同 joint world states；多 root 各自從明訂 root transform 起算 | 把 Momentum 的 parent-before-child precondition 當成所有輸入自然成立；漏算第二 root |
+| FK-INVALID-06 | parent 越界、self-parent、cycle、schedule 重複／遺漏／非拓樸 | validator 明確回傳對應 error；不得讀取未計算 parent state | 以 assert 或未初始化 scratch 掩蓋 malformed profile |
+| CSR-07 | A=[[2,0,-1],[0,3,4]]，p=[5,2,1]，b=[7,-2] | A*p+b=[16,8]；同一輸入分別以 dense 與 CSR 得到相同數學結果 | row/column index 互換、offset 套用錯層、漏掉負係數 |
+| CSR-ORDER-08 | 同一 row 含大／小量級混合係數，分別執行 canonical scalar、Eigen two-accumulator reference | 記錄各自結果與誤差；Numanoit canonical scalar 結果可重現，不要求與 Eigen bitwise 相同 | 將數學等價誤認為 floating-point reduction order 相同 |
+| MORPH-09 | base vertex=(1,2,3)；兩個 shape delta=(2,0,-1)、(-1,4,0)；coefficients=(0.5,2) | output=(0,10,2.5) | shape stride、channel index、加權累加錯誤 |
+| LBS-10 | vertex=(1,0,0)；identity influence weight 0.25；translation (0,2,0) influence weight 0.75 | output=(1,1.5,0)；CSR row 長度 0/1/多項分開測試 | 固定 4/8 slots、zero-gap termination、錯誤 joint index |
+| LBS-EDGE-11 | weight row 含負值、NaN/Inf、sum=0、sum≠1、joint index 越界 | 每種情況依 profile weight policy 明確接受／拒絕；不得由 kernel 默默 truncate 或 normalize | 混淆資料驗證、policy normalization 與 LBS arithmetic |
+| NRM-12 | 單三角形 p0=(0,0,0), p1=(1,0,0), p2=(0,1,0) | face cross=(0,0,1)，三個頂點的 normalized normal 均為 +Z；degenerate triangle 另測 finite-safe policy | winding、cross operand 順序、除以零 |
+| SPACE-13 | 明確 RH/Y-up/+Z、長度單位及一個非對稱點／方向向量 | position、direction、normal、camera projection 各自套用正確轉換；normal 不可當 position 加 translation | 只用對稱模型導致軸向／handedness 錯誤未被發現 |
+| PREC-14 | 同一組資料分別以 Float32、Float64 執行；包含 cancellation 與累加次序敏感資料 | 記錄 absolute/relative error、RMS/max、固定 reduction order；不以單一 epsilon 涵蓋所有量級 | 無條件宣稱 cross-backend parity 或把 compiler fast-math 影響忽略 |
+
+**Q-ROT-02 的裁定規則：**必須把 Momentum source loop 的實際乘法順序、header/comment 文字、MHR pure-Torch 公式及 Humanoit JS 公式分欄記錄；以同一組非交換角度輸入計算各路徑輸出。若代數結果一致，結論只可升級為「公式一致」；只有獨立 executable fixture 實際通過後，才可標示該 fixture 的數值驗證完成。不得把 source comment 當作 oracle。
+
+**Fixture 執行契約：**
+- 每個數值 fixture 同時提供可手算的 reference expression 與 machine-readable input/output；測試程式不得從被測函式自身產生 expected value。
+- 先測 pure scalar reference，再測 C implementation；未來 SIMD／GPU implementation 必須另列 backend，沿用同一輸入並報告誤差，不覆寫 scalar oracle。
+- Exact integer/index/invariant checks 與 floating tolerance checks 分開；浮點測試至少記錄 absolute error、relative error、RMS error、maximum error。
+- 編譯器、optimization flags、floating-point contraction／fast-math policy 必須固定並記錄；否則不得將差異直接歸因於演算法。
+- 本節所有 fixture 在實際建立並執行前均為 **SPECIFIED / NOT EXECUTED**；不得更新為 PASS。
+
 ### N2 — C scalar/math kernels
 
 - C11 vectors、quaternions、matrices、finite-safe scalar functions、sparse/dense accumulation。
