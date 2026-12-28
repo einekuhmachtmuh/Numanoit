@@ -300,6 +300,8 @@ D3D11 immediate context 僅 renderer owner thread 可操作。worker 可執行�
 | SPACE-13 | 明確 RH/Y-up/+Z、長度單位及一個非對稱點／方向向量 | position、direction、normal、camera projection 各自套用正確轉換；normal 不可當 position 加 translation | 只用對稱模型導致軸向／handedness 錯誤未被發現 |
 | PREC-14 | 同一組資料分別以 Float32、Float64 執行；包含 cancellation 與累加次序敏感資料 | 記錄 absolute/relative error、RMS/max、固定 reduction order；不以單一 epsilon 涵蓋所有量級 | 無條件宣稱 cross-backend parity 或把 compiler fast-math 影響忽略 |
 
+**Machine-readable starter set：**[N1_CORE_FIXTURES.json](N1_CORE_FIXTURES.json) contains Q-ABI-01、Q-ROT-02、TRS-04、CSR-07、LBS-10、NRM-12 的 input/expected-output records。Expected values 已用獨立 scalar arithmetic 與手算交叉核對；這只表示 fixture oracle specification 已檢查，不表示對 Numanoit implementation 執行過測試。JSON 內 Float32/Float64 tolerances 是 proposed values，尚未 calibration。Q-NORM-03、FK-05、FK-INVALID-06、CSR-ORDER-08、MORPH-09、LBS-EDGE-11、SPACE-13、PREC-14 仍待轉為 machine-readable records。
+
 **Q-ROT-02 的裁定規則：**必須把 Momentum source loop 的實際乘法順序、header/comment 文字、MHR pure-Torch 公式及 Humanoit JS 公式分欄記錄；以同一組非交換角度輸入計算各路徑輸出。若代數結果一致，結論只可升級為「公式一致」；只有獨立 executable fixture 實際通過後，才可標示該 fixture 的數值驗證完成。不得把 source comment 當作 oracle。
 
 **Fixture 執行契約：**
@@ -387,7 +389,7 @@ D3D11 immediate context 僅 renderer owner thread 可操作。worker 可執行�
 - Source baseline pins: RECORDED.
 - First source implementation slices reviewed: PARTIAL.
 - Consumer inventory: PARTIAL; further search and call-site verification required.
-- N1.1 hand-calculable fixture manifest: SPECIFIED; machine-readable vectors and executable test source: NOT STARTED.
+- N1.1 hand-calculable fixture manifest: SPECIFIED; machine-readable starter vectors Q-ABI/Q-ROT/TRS/CSR/LBS/NRM: WRITTEN and independently arithmetic-checked; executable test source: NOT STARTED; proposed tolerances: NOT CALIBRATED.
 - Native C/HLSL/build/test source: NOT STARTED.
 - Real MHR numerical or visual parity: OUT OF SCOPE under the no-MHR-asset direction.
 - MHR binary download/NPZ/FMR parser or model asset incorporation: NOT A TASK.
