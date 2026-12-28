@@ -1,4 +1,21 @@
-# 本輪工作報告（2026-12-28：Humanoit native port source audit 與文件骨架）
+# 本輪工作報告（2026-12-28：Humanoit 深化 source audit 與功能範圍取捨）
+
+## 本輪新增研究（續）
+
+本輪依 Numanoit 的 WORKING_RULES.md 與 WORK_PROMPT.txt 繼續查核 Humanoit 1.4.0 的實際功能與依賴 consumers，並新增 [FEATURE_SCOPE_OPTIONS.md](FEATURE_SCOPE_OPTIONS.md)。
+
+**主要產品邊界：** Humanoit README 明確定位的三個創作工作流是 Body/Face、Hair、Clothing；完全刪除 Hair grooming 或 Clothing pattern/sewing 會改變產品定位。相對地，browser hosting、Companion/MCP、AI Wizard/cloud providers、voice、SAFE-Hair、MediaPipe inference、Footsie/BodyParts3D anatomy studies 等可作為周邊系統獨立排除或延後。
+
+**建議但未批准的工程策略：Option B。** 先完成 Win32/D3D11.1 shell、body/face 基礎編輯、project persistence、GLB/OBJ subset 與 static asset display；保留 Hair/Clothing 的資料模型擴充邊界，後續再分階段實作 hair grooming、pattern/sewing、native C cloth solver 及 rig/animation。AI/cloud/voice/Companion/MCP/研究型 inspectors 不阻擋第一個 native milestone。
+
+本輪也確認：
+- `three-mesh-bvh` 有 picking/contact/nearest-surface/overlap consumers；若保留這些功能，需要 C BVH 或等價 spatial acceleration。
+- `meshoptimizer` 用於 game mesh simplification、scan reduction 與 garment preview patch simplification，可按相應功能 deferred。
+- `fflate` 是 .humanoit ZIP read/write 的依賴；移除 browser/IndexedDB 不會消除舊 project archive compatibility 的工作。
+- `pako` 的已確認用途位於 Companion archive path；不保留 Companion 時可不移植。
+- `zod` 除 MCP/protocol 外也驗證 accessory packages；不能只因刪掉 MCP 就認定所有 validation 可刪。
+- `React` 僅在 Wizard 與 NixieFX picker 等區域使用；可按功能取捨，不需移植 React runtime。
+- project I/O 應分開考慮 .humanoit archive 與 browser IndexedDB library/folder handles；後者可由 Win32 filesystem/COM 替代，前者是否支援需另作決策。
 
 ## 結論
 
@@ -20,6 +37,7 @@
 8. docs/WORK_PROMPT.txt — 後續工作啟動與驗證流程。
 9. docs/WORK_LOG.md — 日期化研究紀錄。
 10. docs/LAST_WORK_REPORT.md — 本報告。
+11. docs/FEATURE_SCOPE_OPTIONS.md — 本輪新增的功能範圍取捨研究。
 
 ## 原始碼觀察所得的關鍵結論
 
@@ -42,5 +60,5 @@
 
 ## 下一個工作項目
 
-P0 — 完成 source/data contract freeze。先完成 package-lock transitive dependency graph、Web API/worker inventory、project schema/migration、Three/addon/GLSL pass inventory 與 asset rights register。完成這些之前，不宜開始大規模 renderer/module port。
+P0 — 使用者選定 Option A/B/C 或單項 scope；同時繼續完成 transitive consumer mapping、project migration、GLSL/HLSL pass inventory 與 asset rights register。
 
