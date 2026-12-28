@@ -21,7 +21,7 @@ Humanoit audit snapshot:
 - Recursive repository tree: 3,097 entries; GitHub response not marked truncated.
 - package.json direct dependencies and representative call sites were inspected.
 - Three.js WebGL renderer, browser storage/file APIs, project archive validation, MediaPipe detector, meshoptimizer, BVH, MCP/Companion and license records were inspected.
-- Full npm transitive dependency closure and all source call sites have not yet been enumerated.
+- package-lock v3 已解析：182 package instances／178 unique names、21 production-marked／161 dev-marked entries；transitive ownership 與 source call-site mapping 尚未逐項完成。
 
 Silk engineering reference:
 - Repository: https://github.com/einekuhmachtmuh/silk
