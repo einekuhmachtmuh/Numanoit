@@ -24,7 +24,9 @@
 
 ## 3. 分開四條 source/evaluation paths
 
-### 3.1 MHR pure-Torch
+### 3.1 MHR pure-Torch reference adapter（不是 production PyMomentum backend）
+
+`mhr/_torch_rig.py` module docstring 明確寫明 TorchCharacter 是 pure-PyTorch evaluation，提供 PyMomentum Character 的對應 methods，供 _model.MHR.forward 呼叫；同段明確註記 The MHR runtime does not use it yet。因此它是從 converted assets 建立、可閱讀與可測的 reference adapter，不應稱為 production runtime evaluator。
 
 - mhr/_model.py：identity + face shape blend、parameter conversion、skeleton state、pose correctives、skinning 的高層執行順序。
 - mhr/_torch_rig.py：quaternion product/rotation、Euler XYZ conversion、TRS state composition、FK、blendshape linear accumulation、parameter mapping、LBS。
@@ -37,7 +39,7 @@ Numanoit 只重建函數語意及可驗證 kernels，不移植 Torch modules、t
 
 ### 3.2 MHR PyMomentum-backed path
 
-mhr/mhr.py 透過 pymomentum.geometry.Character.load_fbx、PyMomentum geometry data 和 pymomentum.torch.character.Character 建立另一條 evaluator。這條路徑和 3.1 的 TorchCharacter 不是同一份 implementation；Meta 的 scripts/tests/test_torch_rig_parity.py 對照兩者的 vertices、skeleton state 和 input gradients。
+`mhr/mhr.py` 是 production-facing entry：pymomentum.geometry.Character.load_fbx() 載入 geometry Character，MHR.__init__ 再以 pymomentum.torch.character.Character(character) 建立 backend，並繼承 _model.MHR 的高層 forward。它和 3.1 的 TorchCharacter 不是同一份 evaluator implementation。scripts/tests/test_torch_rig_parity.py 將 PyMomentum-backed evaluator 與 pure-Torch adapter 比較 vertices、skeleton states 和 input gradients；該測試受 MHR_TEST_ASSETS gate，缺少 assets 時 skip。本次 source inspection 沒有執行該 parity test。
 
 Numanoit 不移植 FBX loader、Python binding、PyTorch binding 或 PyMomentum runtime。需要的低階運算要沿 PyMomentum C++ source 另行查證。
 
@@ -78,18 +80,22 @@ FMR1 是 Humanoit repack，不是 Meta MHR canonical schema，也不是 Numanoit
 
 ## 5. 必須逐項解決的 source differences
 
-1. **Euler rotation order**：MHR pure-Torch 的 Euler-to-quaternion formula、Humanoit rig.js 的 quaternion construction、Momentum joint_state.cpp reverse-axis loop/comment 不能先假設等價。以單軸、雙軸、三軸非交換 rotations 建 fixtures，直接比較 rotation matrix。
+1. **Euler quaternion product**：已直接讀取 MHR _euler_xyz_to_quaternion、Humanoit rig.js 的 Euler construction/mulQ、Momentum joint_state.cpp 的 Z→Y→X right-multiplication。三者的公式初步對應 qpre * qz * qy * qx；Momentum source 所寫 reverse-axis traversal 不等於最終 quaternion product 次序不同。仍建立單軸、雙軸、三軸非交換 rotation fixtures，將 source-level algebra 與 executable numeric evidence 分開標示。
 2. **Quaternion convention**：xyzw/wxyz storage、Hamilton product operand order、pre-rotation 左右乘、normalization 時機。
 3. **FK schedule**：MHR uses precomputed fk_indices/fk_sizes; Humanoit loops joint array; Momentum source documents parent-before-child requirement. Validate acyclicity and either accept topological order or produce a schedule.
 4. **Root joint**：Humanoit special-cases parent < 0; MHR Torch and Momentum state constructor semantics must be compared on root offset/rotation/scale.
 5. **Scale**：MHR/Humanoit channels store log2 scale and apply exp2; confirm composition semantics and reject non-finite/out-of-range values.
 6. **Coordinate/units**：MHR tests document right-handed axes (+X character-left, +Y up, +Z forward); Humanoit solver stores raw model geometry in centimetres before conversion to metres; verify every boundary rather than copying constants.
-7. **LBS influences**：Humanoit evaluator reads up to eight sorted slots, while a separate render binding stores four. Native core must not silently truncate; use variable-length influences.
+7. **LBS influences**：Humanoit rig.js 讀 skin.offsets 的 ragged range，若沒有 offsets 則讀固定 8 slots，並在固定槽路徑以 weight <= 1e-5 終止。Momentum SkinWeights 固定 8 欄，setter 對超過 8 的資料靜默截斷且不負責 normalization；applySSD 以第一個 zero weight 停止。Humanoit applySkin4/studio/rig-export.js::skinSurface 只在 GLTF/rig export 時產生 4-influence attributes，保留前四項並重新正規化，不能當成 CPU solver 規格。Native core uses validated variable-length influences。
 8. **Normals**：Momentum C++ source explicitly notes top-left matrix normal transform is not inverse-transpose for non-uniform scale. Humanoit recomputes vertex normals from posed triangles; Numanoit should define its own correct normal method.
 9. **Precision/order**：MHR Torch computes skeleton state in double and casts back; Humanoit uses Float64 scratch for rig and Float32 geometry; accumulation order can differ. Define precision and tolerance per kernel.
 10. **Corrective network**：MHR network structure is inspectable; trained weights and corrective shape vectors are data and cannot be recreated from source code alone.
 
-差異尚未解完前，不可聲稱 Numanoit 對應了哪條 reference path 的 exact parity；但這不阻止先實作 generic C kernels。
+Momentum TransformT 在 momentum/math/transform.h 將 transform 表示為 quaternion + translation + uniform scalar scale；其 composition 可直接下沉為 t1 + R(q1)(s1*t2)、q1*q2、s1*s2。joint_state.cpp 的 local channels 是 translationOffset + XYZ translation、pre-rotation 後接 Z/Y/X quaternion right-multiplication、exp2(log2Scale)；skeleton_state.cpp 的單 pass 明確要求 parent index 先於 child。parameter_transform.cpp::apply(ModelParameters) 是 sparse matrix-vector product 加 offsets；MHR pure-Torch adapter 則以 matrix multiplication 轉 joint params，並在 skeleton local builder separately 加 joint offsets。
+
+Momentum linear_skinning.cpp 的 point LBS 先計算 worldTransform * inverseBindPose，再對每個 vertex 的 influences 累加 weighted affine point；另一 mesh overload 對 normal 使用 linear 3×3 block，source TODO 明確指出 non-uniform scale 時不是 inverse-transpose。Humanoit 的 body path 不是直接複製該 normal transform，而是對 posed canonical triangles 做 cross-product accumulation 再 normalize。
+
+差異尚未全部經 fixture 解決前，不可聲稱 Numanoit 對應了哪條 reference path 的 exact parity；但這不阻止先實作 generic C kernels。
 
 ## 6. 不移植的上游 wrapper / tooling
 
@@ -130,7 +136,8 @@ Synthetic tests 只能證明 kernel contract 和內部 consistency，不是 MHR 
 | MHR pure-Torch 與 PyMomentum-backed path 區分 | SOURCE-REVIEWED |
 | 主要數學 kernels source sampling | PARTIAL |
 | Humanoit body path consumers | PARTIAL |
-| Euler/FK/root/precision source differences | IDENTIFIED; TEST SPEC PENDING |
+| Euler quaternion product | source formulas preliminarily align as qpre * qz * qy * qx; executable fixture PENDING |
+| FK/root/precision source differences | IDENTIFIED; TEST SPEC PENDING |
 | 完整各 consumer call graph | PENDING |
 | Native C math tests and fixtures | NOT STARTED |
 | Native C/HLSL/build/runtime | NOT STARTED |
