@@ -1,25 +1,36 @@
-Numanoit 工作啟動指引
+Numanoit 工作啟動與執行指引
 
-開始工作前必須讀取：
-1. ../WORKING_RULES.md
-2. WORK_STATUS.md
-3. IMPLEMENT_PLAN.md
-4. FEATURE_SCOPE_OPTIONS.md（當工作涉及功能範圍、刪除／延後建議時）；SOURCE_LOWER_LAYER_AUDIT.md（當工作涉及底層演算法、資料格式、Three.js 去物件化或外部 C library 時）；以及本次工作相關的 TRANSLATE.md、IMPLEMENT_DETAIL.md
-5. 必要時 WORK_LOG.md、LAST_WORK_REPORT.md、NAMING_CONVENTIONS.md
-6. 本次修改涉及的完整 source/header、呼叫點、測試、build graph、資產及 license。
+每次工作開始：
+1. 讀 ../WORKING_RULES.md。
+2. 讀 DOCUMENT_MAP.md，了解文件職責及任務選讀路由。
+3. 讀 WORK_STATUS.md，並即時查詢目前 branch、HEAD、repository tree；不得沿用舊報告中的 HEAD 作為當前版本。
+4. 依 DOCUMENT_MAP.md 讀本次任務相關文件，不要求每次把所有 docs 全部讀完：
+   - 範圍決策：FEATURE_SCOPE_OPTIONS.md。
+   - Humanoit 全 repo、依賴、browser I/O、平台替換、授權：TRANSLATE.md。
+   - Humanoit 下游 Momentum/FMR、Three.js 去物件化、solver：SOURCE_LOWER_LAYER_AUDIT.md。
+   - Meta MHR、PyMomentum、MHR release assets、converted arrays、FMR lineage 或 MHR parity：MHR_SOURCE_TRACE_PLAN.md，並同時讀 SOURCE_LOWER_LAYER_AUDIT.md 的下游部分。
+   - phase/gate/架構順序：IMPLEMENT_PLAN.md。
+   - C API、layout、ownership、lifetime、error、threading、shader ABI：IMPLEMENT_DETAIL.md。
+   - 新增/修改 C/HLSL identifiers：NAMING_CONVENTIONS.md。
+   - 近期交接或歷史決策：按需讀 LAST_WORK_REPORT.md、WORK_LOG.md。
+5. 讀取本次涉及的完整 source/header、所有 direct/indirect callers、tests、build graph、asset manifest、license 和必要 upstream source；document map 不能代替 source audit。
 
-Source of truth 是目前 branch HEAD。不得假定歷史報告仍描述最新 source。不得假設文件提到的 proposed API 已存在。
-
-每次工作：
-1. 用 repository current state 定義一個最小可驗證工作切片。
-2. 修改前讀完整上下文並建立 baseline。
-3. 列出 direct/indirect call sites、data/layout/API dependencies、resource ownership、threading、shader/ABI、build/package、test 和 license 影響。
-4. 只修改必要檔案；不得無關重構或擴大功能。
-5. 執行可執行的全部相關 tests/build/static checks；無法執行的項目逐項說明。
-6. 讀回修改後檔案，檢查 diff、文件索引、狀態和歷史紀錄一致。
-7. 更新 WORK_STATUS、WORK_LOG、LAST_WORK_REPORT 與必要規格文件。
-8. 不得把 proposal、source edit、compile success、test success、runtime success 混為同一完成狀態。
+執行每項工作：
+1. 將任務切成最小但可獨立驗證的工作切片；說明哪些項目可先行、哪些 gate 會阻塞後續工作。
+2. 修改前讀完整上下文並建立 baseline。外部 repository 必須 pin commit/tag；release asset 必須記錄官方 metadata，並將「metadata 存在」與「實際下載/hash 驗證」分開。
+3. 列出 direct/indirect call sites、data/layout/API dependencies、resource ownership、lifetime/cleanup、threading、shader/ABI、build/package、tests 和 license 影響。
+4. 只修改必要檔案；不得無關重構或擴大功能。文件更新應落在真正負責該議題的權威文件，不要將同一份長篇內容複製到多個 docs。
+5. 執行可執行的相關 tests/build/static checks；無法執行的項目逐項說明。不可把 source inspection 說成 test pass。
+6. 讀回修改後檔案，檢查 diff、連結、document map、current status、work log 和 report 一致。
+7. 更新 WORK_STATUS、WORK_LOG、LAST_WORK_REPORT 與必要規格文件。WORK_LOG append 歷史；LAST_WORK_REPORT 每輪完整覆寫；WORK_STATUS 只記目前狀態。
+8. 不得把 proposal、source edit、compile success、test success、runtime success、numerical parity 或 license clearance 混為同一完成狀態。
 9. 沒有 post-change evidence 不得宣稱已驗收或有性能提升。
-10. 所有純 C、Win32、D3D11.1、UCRT64 standalone 與 license rules 必須遵守。
+10. 所有純 C、Win32、D3D11.1、UCRT64 standalone 與 asset/license rules 必須遵守。
 
-回答以繁體中文撰寫。引用需附可核實 URL；重要外部結論需核對 source title/publisher/date。無法確認的內容清楚標記 unknown、pending 或 blocked，不得補造結果。
+MHR 特別規則：
+- MHR、PyMomentum、MHR pure-Torch reference、Humanoit JS/FMR 和 Numanoit C 是不同 source/evaluation layers；逐層追溯，不得合併概念。
+- 在 MHR_SOURCE_TRACE_PLAN.md 的 MHR-TRACE-READY gate 未通過前，不得凍結最終 Momentum C solver contract，也不得宣稱 MHR parity。
+- Meta MHR/PyMomentum code license、release archive 內的 model/data LICENSE、Humanoit code license/NOTICE 必須分開核對。未明確允許再散布的 assets 不得進入 Git、fixtures、build 或 release。
+- Python/PyTorch/Triton/PyMomentum 僅能在開發期 reference/conversion investigation 使用；Numanoit runtime 必須維持完整純 C + Win32/D3D11.1。
+
+回答以繁體中文撰寫。引用需附可核實 URL；重要外部結論需核對 source title/publisher/date。無法確認的內容清楚標記 UNKNOWN、PENDING 或 BLOCKED，不得補造結果。
