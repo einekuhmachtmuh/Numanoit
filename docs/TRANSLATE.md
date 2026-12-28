@@ -467,30 +467,15 @@ stage.js 使用 WebGLRenderer、OrbitControls 和 requestAnimationFrame；figure
 
 
 
-## 14. Source-level lower-layer audit and approved Option B (2026-12-28)
+## 14. 詳細 source audit 與 native 重建文件路由
 
-Option B 已由使用者核准。Hair grooming 與 Clothing pattern/sewing 是長期必要核心工作流，但安排在第一個 body/editor milestone 後；不是從產品範圍刪除。細節與 phase gates 以 [FEATURE_SCOPE_OPTIONS.md](FEATURE_SCOPE_OPTIONS.md) 和 [IMPLEMENT_PLAN.md](IMPLEMENT_PLAN.md) 為準。
+本文件只負責 Humanoit 全 repository 的來源結構、外部依賴、browser/platform 替換、授權與跨模組功能總覽。詳細 body solver source facts 不在此重述，避免與專門文件分岔：
 
-本輪把第一個 body source 路徑追至底層，分清 Epic 與 Momentum：
-- Epic model/face/character package decoder 使用 character binary components、affine rig、student predictors 和 patches；不能跟 Momentum FMR loader 混為一談。
-- Humanoit legacy MHR-derived path 是 app/models.js → body/index.js → body/archive.js → body/rig.js → body parameters/shape/regions/creases/forefoot → studio/figure.js；它的 FMR1 是 Humanoit repack，不是 Numanoit target。
-- 其演算法使用包含 sparse shape/pose accumulation、joint transforms/FK、pose features/corrective network、skin palette/LBS、anatomical bind-space sculpt、crease fairing、normals 和 UV seam remap 的多階段 pipeline。固定的 45/204/127/750/3000/8 等數字只屬於已查的 source/model profile，不是 Numanoit 通用常數。
-- Three.js BufferGeometry/BufferAttribute/Scene/Mesh/WebGLRenderer/OrbitControls 應只保留其資料／繪製責任，native 以 contiguous arrays、explicit draw packets、D3D11 resources 和 Win32 camera state machine 重建，不移植 class hierarchy。
+- Humanoit 下游 caller、legacy MHR-derived body data path、FMR1 historical layout、feature consumers、Three.js 去物件化與 native responsibility mapping：見 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md)。
+- Meta MHR pure-Torch / PyMomentum-backed evaluator、Momentum C++ primitive、operation-level source evidence 與 backend differences：見 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)。
+- No-asset C11 flat-data kernel、profile/workspace contract、CPU/GPU split 與 N0–N8 technical gates：見 [NATIVE_REIMPLEMENTATION_PLAN.md](NATIVE_REIMPLEMENTATION_PLAN.md)。
+- Option B 與 Hair grooming / Clothing pattern-sewing scope：見 [FEATURE_SCOPE_OPTIONS.md](FEATURE_SCOPE_OPTIONS.md)；整體產品 phase 及 gates：見 [IMPLEMENT_PLAN.md](IMPLEMENT_PLAN.md)。
 
-詳細的 Humanoit downstream call graph 和 legacy data layout 見 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md)；MHR/PyMomentum source-level semantics 見 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)；Numanoit no-asset C reimplementation、kernel/data contract 和 staged acceptance 見 [NATIVE_REIMPLEMENTATION_PLAN.md](NATIVE_REIMPLEMENTATION_PLAN.md)。
+外部 C library candidates 的 source pin、license、C language compatibility 與 adoption gates 只在 native implementation plan 的 dependency/source audit 維護；本文件的 package/dependency overview 不把候選項視為已 vendor、build、link 或核准 dependency。
 
-Native C library candidates：
-- zlib 1.3.1：gzip 和 raw DEFLATE；zip container/parser policy 仍由獨立 layer 負責。
-- yyjson：C89 JSON parser；應在 schema layer 額外拒絕 duplicate keys 和不合理深度／大小。
-- cgltf 1.15：C99 GLB/glTF parser/validator；不等於完整 exporter。
-- fflate 是 TypeScript，不納入純 C runtime；miniz source header 明示其 zlib-style API 不支援 gzip header。這些觀察不構成實作 FMR1 parser 的理由；FMR1 不屬於 Numanoit target。
-
-上述只是已核實 source 的候選，不代表已 vendor/build/link。Numanoit 尚無 C source、header、build.sh 或 tests。依目前 no-asset direction，不下載 MHR model files，也不把其可取得性或散布權利列為 native solver 開工 gate；以自有 synthetic/procedural model profile 驗證通用演算法，MHR real-model parity 不在目前範圍。
-
-## 15. MHR source investigation and no-asset native port
-
-本文件只提供 Humanoit 全 repo 的依賴與平台替換總覽。Meta MHR/PyMomentum upstream source path、pure-Torch/PyMomentum-backed differences 和 kernel-level source checks 見 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)。Numanoit 的正式方法見 [NATIVE_REIMPLEMENTATION_PLAN.md](NATIVE_REIMPLEMENTATION_PLAN.md)：不下載 MHR、不引入 NPZ/FBX/FMR1、不移植其 runtime，而是把實際需要的行為拆成 C11 data-oriented kernels。
-
-演算法 source 與模型內容必須分離。MHR 的 base mesh、shape vectors、skin weights、inverse-bind transforms 和 trained corrective weights 不能由 source code 唯一推導；沒有合法可用的資料時，第一版使用 Numanoit 自有 procedural/synthetic profile，且不宣稱 MHR real-model numerical/visual parity。FMR1 僅是 Humanoit legacy package format，不是 Numanoit native format。
-
-services/character-head、services/character-dna、services/character-body 及 Epic body engine 依各自資料格式與實際 imports 分別追蹤；不得只因 Python environment 名稱包含 Momentum 就認定它們屬於 MHR runtime。
+本輪 source inspection 不能替代完整 consumer call graph、C implementation、build/test 或 Windows runtime evidence。沒有已取得且可用的 model data 時，Numanoit 仍只對自有 procedural/synthetic profile 驗證通用算法，不宣稱 MHR real-model parity。
