@@ -4,10 +4,14 @@
 
 ## 1. 先確認工作狀態
 
-1. 新工作先讀本文件、`docs/WORK_PROMPT.txt`、`docs/WORK_STATUS.md`、`docs/IMPLEMENT_PLAN.md`，再讀 `docs/FEATURE_SCOPE_OPTIONS.md`；若工作涉及底層演算法、Momentum、Three.js 或外部 C library，必讀 `docs/SOURCE_LOWER_LAYER_AUDIT.md`；接著讀本次涉及的 `docs/TRANSLATE.md`、`docs/IMPLEMENT_DETAIL.md`、`docs/WORK_LOG.md` 及原始碼。
-2. 以 repository 當前 HEAD 為唯一 source of truth。舊報告、舊 log、其他 branch 或外部對話中的描述不能代表目前 source 狀態。
-3. 不得只因文件寫了某個函式、模組或功能，就聲稱它已存在。文件中的介面若尚未實作，必須標示 proposed。
-4. 修改前確認目標檔案、分支、既有內容、呼叫點、資料 owner、build inputs 與測試；不能以猜測覆寫既有檔案。
+1. 每次工作啟動時，依序讀本文件、`docs/WORK_PROMPT.txt`、`docs/DOCUMENT_MAP.md` 和 `docs/WORK_STATUS.md`。先確認 repository 當前 branch、HEAD 與 tree，再依 `DOCUMENT_MAP.md` 的任務路由選讀文件；不得預設每次都必須讀完所有 docs。
+2. 涉及產品範圍、功能刪減／延後或 parity 時，讀 `docs/FEATURE_SCOPE_OPTIONS.md`；涉及 Humanoit repo 結構、依賴、browser I/O、平台替換或授權總覽時，讀 `docs/TRANSLATE.md`。
+3. 涉及 Humanoit 下游 Momentum/FMR、Three.js 去物件化或低階算法時，讀 `docs/SOURCE_LOWER_LAYER_AUDIT.md`；進一步涉及 Meta MHR、PyMomentum、MHR assets、converted arrays 或 numerical parity 時，還必須讀 `docs/MHR_SOURCE_TRACE_PLAN.md`。兩者是不同層次的文件，不可互相代替。
+4. 涉及 phase/gate/架構順序時讀 `docs/IMPLEMENT_PLAN.md`；涉及 C API、資料 layout、ownership、lifetime、error、synchronization 或 shader ABI 時讀 `docs/IMPLEMENT_DETAIL.md`；新增／修改 C/HLSL symbol 時讀 `docs/NAMING_CONVENTIONS.md`。
+5. 需要近期工作連續性或追查決策歷史時，按需讀 `docs/LAST_WORK_REPORT.md` 和相關 `docs/WORK_LOG.md` 區段。歷史文件不能覆蓋當前 HEAD、source、tests 或 runtime evidence。
+6. 以 repository 當前 branch HEAD 為唯一 current source of truth。舊報告、舊 log、其他 branch 或外部對話中的描述不能代表目前 source 狀態；外部 repo 則必須固定並記錄實際查核的 tag/commit。
+7. 不得只因文件寫了某個函式、模組或功能，就聲稱它已存在。文件中的介面若尚未實作，必須標示 proposed；source edit、compile、test、runtime 與 acceptance 是不同狀態。
+8. 修改前確認目標檔案、分支、既有內容、呼叫點、資料 owner、build inputs、asset/license 和測試；不能以猜測覆寫既有檔案。
 
 ## 2. 不可變更的技術限制
 
@@ -70,8 +74,13 @@
 
 ## 8. 文件規範
 
-- `TRANSLATE.md` 負責原始 source／依賴與平台轉換分析；`IMPLEMENT_PLAN.md` 負責階段與 gates；`IMPLEMENT_DETAIL.md` 負責模組與契約；`WORK_STATUS.md` 負責 current state；`WORK_LOG.md` 負責歷史；`LAST_WORK_REPORT.md` 負責最近工作報告。
-- 修改應更新真正的權威文件，不複製整段內容到多份文件。
+- `README.md` 是專案入口；`DOCUMENT_MAP.md` 是全部文件的職責與任務選讀索引；兩者都不取代技術規格。
+- `WORK_PROMPT.txt` 定義每次工作的執行步驟；本文件定義不可違反的工程限制與證據規則。
+- `FEATURE_SCOPE_OPTIONS.md` 負責產品範圍決策；`TRANSLATE.md` 負責 Humanoit 全 repo 的來源、依賴、browser/platform 替換與授權總覽。
+- `SOURCE_LOWER_LAYER_AUDIT.md` 負責 Humanoit 下游實際呼叫鏈及 Momentum/FMR 算法；`MHR_SOURCE_TRACE_PLAN.md` 負責 Meta MHR → PyMomentum → Humanoit port → Numanoit 的上游追溯方法與 gate。
+- `IMPLEMENT_PLAN.md` 負責 phase、架構順序和 acceptance gates；`IMPLEMENT_DETAIL.md` 負責 proposed C API、資料契約、ownership、lifetime、error、synchronization 和 shader ABI；`NAMING_CONVENTIONS.md` 負責 C/HLSL 命名。
+- `WORK_STATUS.md` 負責最新 current state；`WORK_LOG.md` 是日期化歷史；`LAST_WORK_REPORT.md` 是最近一輪完整交接。三者不可互相代替。
+- 任務路由與各文件不可越權的範圍統一見 `docs/DOCUMENT_MAP.md`。修改應更新真正的權威文件，不複製整段內容到多份文件。
 - 文件中的完成狀態必須能由 commit、source、build log、test log 或 runtime evidence 支持。
 - 發現既有文件互相矛盾時，先記錄矛盾並查證，不得靜默選一份改寫成好像從未存在差異。
 
