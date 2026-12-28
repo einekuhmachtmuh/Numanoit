@@ -163,8 +163,10 @@ Initial strategy: read-only .humanoit importer with synthetic fixtures, then wri
 - nm_skin：skeleton, bone weights, morph and skin evaluation.
 - nm_fit：surface fit, nearest-point and projection operations.
 - nm_json / nm_compress：yyjson boundary 與 zlib gzip/raw-DEFLATE wrapper；候選 library 尚未採用。
-- nm_mhr_archive：FMR1 header、JSON descriptor、typed array spans、range/alignment/overflow checks。
-- nm_mhr_solver：packed identity/pose vectors、204 rig channels、45 identity coefficients、FK、corrective network、8-weight LBS、source-order body finish。
+- nm_model_profile：Numanoit 自有版本化資料模型、flat-array spans、schema/range/overflow/finite checks；不讀 MHR NPZ、FBX 或 Humanoit FMR1。
+- nm_parameter_map / nm_morph：dense/CSR parameter mapping 與 generic shape-basis accumulation。
+- nm_rig / nm_skin：joint-local transforms、verified FK schedule、pose features、optional generic corrective network、inverse-bind palette、variable-length LBS。
+- nm_body_geometry：regions、bind-space sculpt、fairing、ground/height fit、normals 和 canonical/render topology expansion。
 
 ### 3.2 Geometry contracts
 
@@ -175,16 +177,25 @@ Initial strategy: read-only .humanoit importer with synthetic fixtures, then wri
 - CPU reference functions remain available for tests even when a GPU implementation is introduced.
 - All buffer sizes use checked multiplication/addition before allocation.
 
-### 3.3 Momentum source data contract
+### 3.3 Native model-profile data contract
 
-The inspected downstream Humanoit path is src/body/index.js → src/body/archive.js → src/body/rig.js → shape/region/fairing/forefoot modules. Its FMR1 container is a Humanoit repack of MHR converted arrays, not the Meta MHR NPZ schema. The complete upstream chain (Meta MHR → PyMomentum → MHR reference paths → Humanoit pack/JS port) is being traced under [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md). Until its MHR-TRACE-READY gate passes, the following MHR-specific fields/order are provisional and must not be treated as a frozen universal contract. The proposed native implementation uses flat contiguous arrays and preallocated workspace, not per-joint/per-vertex heap objects.
+Humanoit 的 legacy body path 是 src/body/index.js → src/body/archive.js → src/body/rig.js → body-specific geometry helpers。它使用的 FMR1 是 Humanoit 將 MHR-derived arrays repack 後的 private/optional package format；不是 Meta MHR canonical schema，也不是 Numanoit target。MHR source algorithms 的查核見 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)，完整 no-asset native extraction direction 見 [NATIVE_REIMPLEMENTATION_PLAN.md](NATIVE_REIMPLEMENTATION_PLAN.md)。
 
-- FMR v1: gzip-wrapped FMR1 bytes; 4-byte magic, little-endian header size, UTF-8 JSON descriptor, aligned typed-array payload spans. Types seen are u8/i16/u16/u32/f32. Validate magic, version, header limit, duplicate descriptors, type, alignment, checked offset/count arithmetic, span bounds/overlap and expected dimensions before exposing any pointer.
-- Source dimensions include 73,639 canonical vertices, 8 weights and ids per canonical vertex, 127 joints, 204 rig parameter channels, 45 identity channels, 750 pose features and 3,000 hidden units. Do not hardcode these values as universal format rules; put them in the MHR v1 profile/version validator.
-- Keep welded canonical topology and UV-split render topology separate. Solver and normals use canonical topology; render attributes expand through baseIndex. Preserve all eight influences in the CPU solver; four-weight output is a separately named export limitation.
-- Preserve source order: parameter normalization/configuration → identity/shape blend → bind-space sculpt/corrections → FK/palette → corrective network (when enabled) → LBS → fairing → floor/height normalization → normals → render seam expansion.
-- Store immutable asset arrays separately from per-instance NmMhrWorkspace scratch. No per-frame allocation for fixed solver arrays. A result span is borrowed only until the next evaluation unless copied/transferred.
-- Humanoit does not track the generated FMR asset in its public Git tree. Meta MHR v1.2.2 release metadata lists common and LOD0 bundles, but this does not prove local download/hash verification or model-data redistribution rights. Tests start from redistributable synthetic fixtures; real model parity remains blocked until the MHR trace plan and local asset/license gates pass.
+Numanoit 的資料契約應服務自有 model profile，並與模型運算分離：
+
+- **NmBodyProfile**（proposed）：版本、units/axes、vertex/joint/shape/parameter counts、base mesh arrays、morph data、parent indices、pre-rotations、inverse bind、skin influence offsets/indices/weights、可選 corrective model 和 semantic joint map。不得假設任何固定的 MHR dimensions。
+- **NmRigWorkspace**（proposed）：caller/solver-owned local/world transforms、quaternion arrays、pose features、hidden values、palette 和 temporary vertex buffers；初始化時分配、每次 evaluate 重用。
+- **NmSkinBinding**（proposed）：variable-length influence offsets、joint indices、weights；不以固定 4 或 8 slots 限制通用核心。Profile adapter 如讀到 fixed-slot source data，須先將其轉成已驗證的 contiguous influence spans。
+- **NmMeshView**（proposed）：canonical welded topology 與 render/UV-split topology 分開；normals 和 solver operations 以 canonical mesh 為基礎，renderer upload 前再展開 seam。
+- **NmBodyResult**（proposed）：borrowed output spans、joint state、bounds 和 generation；明確規定下一次 evaluate 前的 lifetime，需長期保存則 copy/transfer。
+
+MHR v1.2.2 曾見 127 joints、204 pose channels、45 identity shapes、750 pose features、3,000 hidden units 等數值；它們是特定 source/model dimensions，不是 Numanoit 通用 layout。MHR 的 base mesh、shape vectors、skin weights、inverse bind 和 learned corrective parameters 是模型資料，不可能只靠程式碼公式重建。
+
+不下載 MHR 的工作原則：
+- 不新增 MHR NPZ/FBX/FMR1 parser、packer、archive decoder 或 model-data build step。
+- 所有 tests 使用 hand-authored toy arrays、Numanoit 自有 procedural model profile 或明確可用的 user-supplied profile。
+- Synthetic tests 只證明 kernel/data contract，不可標記 MHR visual/numerical parity。
+- 若未來需要某特定模型資料，必須成為獨立且經使用者決策的 data/licensing scope，不得改寫本核心移植方法。
 
 ## 4. D3D11.1 renderer
 
