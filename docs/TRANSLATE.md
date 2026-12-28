@@ -78,7 +78,7 @@ References: [README](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa
 | three-mesh-bvh@0.9.5 | BVH spatial queries、ray／triangle／nearest surface；例如 src/head/picking.js、src/posing/contact-pose.js、src/conform/scan-error.js | 自行實作 C BVH build/refit/traversal，保留 query semantics、tie-breaking、triangle identity 與 tolerance | **C port／重寫** |
 | meshoptimizer@0.25.0 | Mesh simplification、vertex/index remap、patch reduction；例如 src/rig/optimize.js、src/conform/scan.js、src/clothing/preview-patches.js | 選定必要算法，以 C 實作或採用經確認具有純 C implementation／API 的替代 library；不得以原 C++ library 編譯後稱純 C | **需要算法級研究** |
 | @mediapipe/tasks-vision@0.10.35 | FaceLandmarker／PoseLandmarker、segmentation、WASM runtime；src/app/auto-align/detect.js、src/app/performance-detector.js | D3D11 不會取代 inference。先把 Auto Align 與 video face performance tracking 標為 optional；手動 reference/face editing 可獨立存在。只有選定需要影像推論後才研究 native inference runtime／model format／license | **高風險／獨立工作流** |
-| fflate@0.8.4 | .humanoit ZIP project、archive、gzip／inflate；src/app/storage.js、src/platform/project-file.js 等 | 用純 C zlib/miniz 類 library 或自行實作經驗證的 ZIP/DEFLATE；優先保留既有 archive layout、CRC、compression method 與 resource limits | **需替代** |
+| fflate@0.8.4 | .humanoit ZIP project、archive；另有 body/archive.js 直接使用 browser DecompressionStream('gzip') | 評估 zlib C source 供 gzip/raw-DEFLATE；由 Numanoit 自己處理 ZIP central-directory/local-header、CRC、limits 和 schema。miniz upstream API 不直接支援 gzip header，不視為 drop-in | **需替代** |
 | pako@2.1.0 | Companion archive packing；services/character-tools/archive.mjs | Node-side zlib 的 C equivalent；只在保留 package service 時需要 | **選擇性替代** |
 | acorn@8.19.2 | src/platform/table.js 解析 generated JS literal tables；明確避免 import/eval 未信任 JS | 長期改為 JSON／明確二進位 schema；若短期須讀舊表格，建立受限一次性 migration tool，不在 runtime 執行 JS | **應消除格式依賴** |
 | zod@4.6.7 | src/automation/*-protocol.js、MCP tool schemas；另有 src/content/accessories.js 用於 accessory package validation | C validators + bounds/type/enum validators；即使移除 MCP，若保留 accessory package import 仍需 native schema validation；若兩者皆刪除才可移除相應 validator layer | **C validation layer** |
@@ -465,3 +465,24 @@ Native 不必模仿 IndexedDB/folder handles，但若要讀舊 project，必須�
 
 stage.js 使用 WebGLRenderer、OrbitControls 和 requestAnimationFrame；figure.js 組裝眾多 feature geometry/materials。ShaderMaterial sources 出現在 studio/floor.js、studio/bake.js、portrait/anime.js、clothing/shader.js、precision/scatter.js、portrait/anime-eyes.js 等，vertexShader/fragmentShader 片段內嵌 JavaScript modules。這意味著 GLSL→HLSL 工作必須逐 material/pass inventory，並不是只轉換幾個外部 shader files。
 
+
+
+## 14. Source-level lower-layer audit and approved Option B (2026-12-28)
+
+Option B 已由使用者核准。Hair grooming 與 Clothing pattern/sewing 是長期必要核心工作流，但安排在第一個 body/editor milestone 後；不是從產品範圍刪除。細節與 phase gates 以 [FEATURE_SCOPE_OPTIONS.md](FEATURE_SCOPE_OPTIONS.md) 和 [IMPLEMENT_PLAN.md](IMPLEMENT_PLAN.md) 為準。
+
+本輪把第一個 body source 路徑追至底層，分清 Epic 與 Momentum：
+- Epic model/face/character package decoder 使用 character binary components、affine rig、student predictors 和 patches；不能跟 Momentum FMR loader 混為一談。
+- Momentum source path 是 app/models.js → body/index.js → body/archive.js → body/rig.js → body parameters/shape/regions/creases/forefoot → studio/figure.js → studio/stage.js。
+- Momentum 核心包含 FMR1 gzip container、packed sparse shape/pose spans、45 identity channels、204 rig parameter channels、127-joint FK/quaternion/affine palette、750 pose features、3,000 hidden ReLU units、8-influence LBS、anatomical bind-space sculpt、crease fairing、normals 和 UV seam remap。
+- Three.js BufferGeometry/BufferAttribute/Scene/Mesh/WebGLRenderer/OrbitControls 應只保留其資料／繪製責任，native 以 contiguous arrays、explicit draw packets、D3D11 resources 和 Win32 camera state machine 重建，不移植 class hierarchy。
+
+詳細的 source call graph、FMR byte layout、演算法順序、C data owner/module proposal、synthetic fixtures、blockers 及逐一核實的 upstream package source，見 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md)。
+
+Native C library candidates：
+- zlib 1.3.1：gzip 和 raw DEFLATE；zip container/parser policy 仍由獨立 layer 負責。
+- yyjson：C89 JSON parser；應在 schema layer 額外拒絕 duplicate keys 和不合理深度／大小。
+- cgltf 1.15：C99 GLB/glTF parser/validator；不等於完整 exporter。
+- fflate 是 TypeScript，不納入純 C runtime；miniz source header 明示其 zlib-style API 不支援 gzip header，因此未選作 FMR gzip 的直接替代品。
+
+上述只是已核實 source 的候選，不代表已 vendor/build/link。Numanoit 尚無 C source、header、build.sh 或 tests。Humanoit public/body 只有 LICENSE.txt 和 NOTICE.txt；本次未找到 momentum.fmr。MHR data source、hash、提供方式及散布權利未完成驗證，實際模型 parity 仍 BLOCKED。
