@@ -105,6 +105,27 @@ FMR1 是 Humanoit repack，不是 Meta MHR canonical schema，也不是 Numanoit
 | Normals | 該 evaluator path 的主要 LinearBlendSkinning 以 point path 為核心，不能由此推定 Humanoit finish normals | direct matrix normal path 有 non-uniform-scale caveat | body finish 另在 canonical topology 重算 normals |
 
 表格只涵蓋本次已讀 operation；不代表完整 repository call graph，也不代表三種 backend 的 parity。尤其 influence threshold、quaternion normalization、FK schedule、root handling、normal generation 和 accumulation order 都需要 Numanoit-owned executable fixtures。
+### 4.3 本輪直接檢查的 pinned source files
+
+以下均以 §2 記錄的 repository commit 為基準。Repository publisher：Meta Platforms, Inc.（MHR、Momentum）；Humanoit repository publisher/maintainer：Humanoit upstream project。
+
+**Momentum v0.1.114 — commit d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6**
+- [momentum/math/types.h](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/math/types.h) — Eigen aliases、Quaternion component storage、affine types。
+- [momentum/math/transform.h](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/math/transform.h) 與 [transform.cpp](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/math/transform.cpp) — TransformT representation、composition、inverse、matrix conversion。
+- [momentum/character/types.h](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/types.h) — joint parameter stride and names。
+- [momentum/character/joint.h](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/joint.h)、[joint_state.h](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/joint_state.h)、[joint_state.cpp](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/joint_state.cpp) — joint data、local transform construction、rotation order comment/code comparison。
+- [momentum/character/skeleton.h](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/skeleton.h)、[skeleton.cpp](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/skeleton.cpp)、[skeleton_state.cpp](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/skeleton_state.cpp) — parent index invariant、single-pass FK。
+- [momentum/character/parameter_transform.h](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/parameter_transform.h) 與 [parameter_transform.cpp](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/parameter_transform.cpp) — sparse row matrix representation and apply overloads。
+- [momentum/character/skin_weights.h](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/skin_weights.h)、[skin_weights.cpp](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/skin_weights.cpp)、[linear_skinning.cpp](https://github.com/facebookresearch/momentum/blob/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6/momentum/character/linear_skinning.cpp) — fixed influence layout、setter behavior、palette、point and normal LBS。
+
+**MHR v1.2.2 — commit 137525d1f27011afe65e475b9b3071518d43f954**
+- [mhr/_torch_rig.py](https://github.com/facebookresearch/MHR/blob/137525d1f27011afe65e475b9b3071518d43f954/mhr/_torch_rig.py) — pure-Torch primitive evaluator。
+- [mhr/_model.py](https://github.com/facebookresearch/MHR/blob/137525d1f27011afe65e475b9b3071518d43f954/mhr/_model.py) — high-level MHR forward path。
+
+**Humanoit 1.4.0 — commit b802c2a8429c640fa871c23e3491e76a5778f9f4**
+- [src/body/rig.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/rig.js) — array-oriented JS FK、packed data、correctives、palette and LBS。
+
+上述 URLs 指向實際讀取的 pinned files；未列出的 helper、indirect callers、tests 和其他 model branches 仍不在此輪完整 audit 範圍。
 ## 5. 必須逐項解決的 source differences
 
 1. **Euler quaternion product**：MHR _euler_xyz_to_quaternion、Humanoit rig.js 的 Euler expansion，以及 Momentum joint_state.cpp 的 Z→Y→X right-multiplication，可作初步代數對照；Momentum 同段註解寫出的 Rpre * Rx * Ry * Rz 與 loop 實際乘法次序不一致（詳 §4.1）。在單軸、雙軸、三軸 non-commuting rotation fixtures 執行前，狀態維持 SOURCE-REVIEWED / NUMERIC-TEST-PENDING，不得稱為三者已驗證一致。
@@ -118,9 +139,7 @@ FMR1 是 Humanoit repack，不是 Meta MHR canonical schema，也不是 Numanoit
 9. **Precision/order**：MHR Torch computes skeleton state in double and casts back; Humanoit uses Float64 scratch for rig and Float32 geometry; accumulation order can differ. Define precision and tolerance per kernel.
 10. **Corrective network**：MHR network structure is inspectable; trained weights and corrective shape vectors are data and cannot be recreated from source code alone.
 
-Momentum TransformT 在 momentum/math/transform.h 將 transform 表示為 quaternion + translation + uniform scalar scale；其 composition 可直接下沉為 t1 + R(q1)(s1*t2)、q1*q2、s1*s2。joint_state.cpp 的 local channels 是 translationOffset + XYZ translation、pre-rotation 後接 Z/Y/X quaternion right-multiplication、exp2(log2Scale)；skeleton_state.cpp 的單 pass 明確要求 parent index 先於 child。parameter_transform.cpp::apply(ModelParameters) 是 sparse matrix-vector product 加 offsets；MHR pure-Torch adapter 則以 matrix multiplication 轉 joint params，並在 skeleton local builder separately 加 joint offsets。
-
-Momentum linear_skinning.cpp 的 point LBS 先計算 worldTransform * inverseBindPose，再對每個 vertex 的 influences 累加 weighted affine point；另一 mesh overload 對 normal 使用 linear 3×3 block，source TODO 明確指出 non-uniform scale 時不是 inverse-transpose。Humanoit 的 body path 不是直接複製該 normal transform，而是對 posed canonical triangles 做 cross-product accumulation 再 normalize。
+上游 primitive 的精確資料表示與運算只在 §4.1 記錄；本節只保留待解差異，避免同一 source facts 在兩處同步維護。
 
 差異尚未全部經 fixture 解決前，不可聲稱 Numanoit 對應了哪條 reference path 的 exact parity；但這不阻止先實作 generic C kernels。
 
