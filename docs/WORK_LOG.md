@@ -79,3 +79,41 @@
 - The source audit remains incomplete: all imports, all shader passes, all localStorage keys, every project migration, all asset manifests and every optional solver path remain to be mapped.
 - No Numanoit C source/header/HLSL/build/test code was created. No UCRT64 build, Windows runtime, D3D11.1 device test, PE audit or performance measurement was run.
 - Option A/B/C and individual compatibility choices remain unselected. No product feature was deleted from actual application source; Numanoit has no application source yet.
+
+
+## 2026-12-28 — Option B approval and low-level source audit
+
+### Scope decision
+
+- User selected Option B.
+- Hair grooming and Clothing pattern/sewing are required long-term core functions, deliberately scheduled after the first body/editor milestone. They are not deleted or optional.
+- Independent decisions remain open: Momentum-only vs Epic engine scope, MHR asset acquisition/right-to-redistribute, .humanoit compatibility, GLB/OBJ subset and detailed solver parity.
+
+### Source-level investigation
+
+- Re-read WORKING_RULES.md and WORK_PROMPT.txt, then re-read current work status, plan, feature options, translation and implementation detail before source changes.
+- Confirmed Numanoit main at task start was a726d4dab7c8f1f0dfeb763206438c61d35aa751; recursive tree had 12 entries and was not truncated.
+- Pinned Humanoit main at b802c2a8429c640fa871c23e3491e76a5778f9f4; inspected app/models.js/runtime.js, body/index.js/archive.js/rig.js/parameters.js/shape.js/regions.js/creases.js/forefoot.js, scripts/body/pack.py, studio/stage.js/figure.js and project-file/storage/license sources.
+- Distinguished Epic character component decoder path from Momentum FMR path. The Momentum call chain is the selected source algorithm baseline for initial native body work; it is not Epic Face parity.
+- Traced FMR1 gzip/header/JSON typed-array descriptors; canonical versus UV-split topology; 8 influence weights; 127-joint FK/quaternion/affine palette; 45 identity coefficients; 204 parameters; 750 pose features; 3,000 hidden ReLU units; corrective vectors; 8-weight LBS; anatomical sculpt, forefoot and crease passes.
+- Read Three.js r181 BufferGeometry, BufferAttribute, WebGLRenderer and OrbitControls source excerpts. Native design keeps array and draw/resource responsibilities, not class hierarchy.
+- Confirmed public/body tracked tree has LICENSE.txt and NOTICE.txt only, no momentum.fmr. scripts/body/pack.py expects local MHR assets. Actual model data/hash/redistribution remains blocked pending acquisition and rights review.
+- Read upstream fflate 0.8.4 source/package.json, zlib 1.3.1 source/license, yyjson source/header/license, cgltf 1.15 source/license and miniz API header/license. zlib/yyjson/cgltf are candidates only; no package was vendored or built. miniz is not selected as direct gzip replacement because the inspected header states its zlib-style API does not support gzip headers.
+
+### Documentation changes
+
+- Added docs/SOURCE_LOWER_LAYER_AUDIT.md with source call graph, FMR1 layout, algorithm order, data-oriented C structures, D3D responsibilities, candidate C libraries, diagnostics, test fixtures, blockers and pinned source index.
+- Updated FEATURE_SCOPE_OPTIONS.md to mark Option B selected; Hair grooming and Clothing pattern/sewing required-later core.
+- Updated IMPLEMENT_PLAN.md with phases 0–12: diagnostics/shell, static D3D renderer, C geometry/data, Momentum solver, storage/interchange, first editor, face/skin, required hair/clothing authoring, solvers, rig/animation, optional integrations and release.
+- Updated IMPLEMENT_DETAIL.md for NM_DEBUG/structured errors, FMR1/Momentum arrays and explicit draw-packet architecture.
+- Updated TRANSLATE.md with low-level source/package results.
+- Updated WORKING_RULES.md, README.md and WORK_PROMPT.txt for debug rules and source-audit read order.
+- Updated WORK_STATUS.md and this WORK_LOG.md; latest report updated separately.
+
+### Validation and limitations
+
+- Changes are documentation only. No Humanoit or Silk repository files changed.
+- No Numanoit C source/header/HLSL/build.sh/test source or asset was created.
+- No UCRT64 compiler build, unit test, Windows/D3D11 runtime test, PE import audit, clean VM test or performance measurement was executed.
+- Source audit is deeper for the Momentum first-body path but is not exhaustive for all Humanoit call sites, shader passes, asset packages, hair grooming internals, pattern/sewing internals, storage migrations or every dependency consumer.
+- Option B approval does not approve .humanoit compatibility or MHR asset redistribution.
