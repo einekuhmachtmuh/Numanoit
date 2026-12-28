@@ -486,3 +486,9 @@ Native C library candidates：
 - fflate 是 TypeScript，不納入純 C runtime；miniz source header 明示其 zlib-style API 不支援 gzip header，因此未選作 FMR gzip 的直接替代品。
 
 上述只是已核實 source 的候選，不代表已 vendor/build/link。Numanoit 尚無 C source、header、build.sh 或 tests。Humanoit public/body 只有 LICENSE.txt 和 NOTICE.txt；本次未找到 momentum.fmr。MHR data source、hash、提供方式及散布權利未完成驗證，實際模型 parity 仍 BLOCKED。
+
+## 15. MHR upstream trace boundary
+
+本文件與 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md) 描述 Humanoit 的下游移植分析；Meta MHR 原始資產、PyMomentum C++/Python/Torch backend、MHR pure-Torch/PyMomentum-backed reference，以及 Humanoit NPZ→FMR1→JS port 的完整追溯程序，獨立放在 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)。不要把 PyMomentum 的 C++/Torch implementation、MHR pure-Torch reference 和 Humanoit JavaScript port 當成同一條執行路徑。
+
+Meta MHR v1.2.2 release metadata 已列出 common bundle 和 LOD0 bundle；這只確認官方 release/source link 存在，不表示本地 bytes 已下載、SHA-256 已重算或 embedded asset license/redistribution right 已確認。後續取檔、欄位 lineage、數值比較及授權 gates 均以 MHR_SOURCE_TRACE_PLAN.md 為準。
