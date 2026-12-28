@@ -194,26 +194,20 @@ Identity、face expression 和 pose corrective 必須用不同 typed/count range
 
 ### 5.3 Joint transform / FK
 
-每個 joint 的 local values 至少涉及 translation XYZ、rotation XYZ 和 log2 scale。正 scale 可以 exp2(log2Scale) 得到。World transform 依 parent chain 組合。
+Momentum/MHR/Humanoit 的具體 quaternion、TRS、joint-channel、root、parent-order 與 evaluator 差異，集中以 [MHR_SOURCE_TRACE_PLAN.md §4.1–5](MHR_SOURCE_TRACE_PLAN.md) 為上游證據。本節只定義 Numanoit 應提供的 native contract，不另寫一份上游 source narrative。
 
-目前已讀公式顯示 Euler quaternion product 初步一致，不應把 Momentum 註解中的 reverse order 直接判成另一種 convention：MHR _euler_xyz_to_quaternion 的展開式對應 qz * qy * qx；Momentum JointStateT::set 先設 q = qpre，再按 Z、Y、X 依序執行 q *= q_axis，結果亦為 qpre * qz * qy * qx；Humanoit rig.js 的 mulQ 與 Euler 展開式對應相同 Hamilton product。這是 source-level algebra comparison，不是已執行的數值 parity test。仍須建立單軸、雙軸、三軸非交換 rotations，並驗證 quaternion、rotation matrix、rotated basis vectors、pre-rotation 和 parent composition 的一致性。
+Native contract（proposed）：
 
-Momentum 的低階 TransformT 在 momentum/math/transform.h 中不是一般 4×4 matrix object，而是分開保存 quaternion rotation、translation vector、uniform scalar scale；operator* 的 primitive 是 t = t1 + q1.rotate(s1 * t2)、q = q1 * q2、s = s1 * s2，即 first transform compose second transform。JointStateT::set 的 local translation 是 joint.translationOffset + parameter[0:3]，local rotation 是 preRotation * qz * qy * qx，scale 是 exp2(parameter[6])，再與 parent state compose。
+- Profile 必須明示 joint count、parent index span、translation offsets、pre-rotation layout、joint parameter stride、scalar precision、scale representation 和 FK schedule。7-channel [tx,ty,tz,rx,ry,rz,sc] 是 Momentum pinned source 的資料慣例，不是所有 Numanoit kernels 的隱含固定維度。
+- 初始 joint transform 可用 SoA arrays 分別保存 translation、quaternion、uniform scalar scale；inverse-bind palette 是 affine 3×4/4×4 data view，不可假定每個 inverse-bind 都能無損壓成 TRS。
+- Quaternion component layout（建議 C boundary 明示 xyzw）、Hamilton product operand order、normalization/invalid-quaternion policy 和 Euler composition order 必須在 API contract 逐項固定；不得沿用 Eigen storage、Torch tensor layout 或 JS array convention 的隱含假設。
+- nm_joint_local_build 只把 profile offsets、joint channels、pre-rotation 和 scale channels 轉成 local state；不得在同一函式混入 FK、skin palette、UI control 或 renderer work。
+- nm_fk_evaluate 只依已驗證的 parent schedule 計算 world transforms。Profile validator 必須拒絕 out-of-range parent、self-parent、cycle、錯誤 schedule 和非 finite local values；不得假設 joint array 已排序而靜默讀取尚未計算的 parent。
+- Workspace 預先配置 local/world translation、rotation、scale 與 schedule scratch；每次 evaluate 不為單一 joint 建立 heap object。若 parent order 正確，可直接單 pass；若來源資料次序不同，先產生並驗證 topological schedule。
+- Root joint 要明確選擇 identity-parent 或 profile-defined root transform；多 root、空 skeleton、root translation/rotation/scale、parentless sentinel 都要有獨立 fixture。
+- Float32/Float64 的選擇、轉換邊界、accumulation order 和 tolerance 是各 kernel contract 的欄位，不可由「GPU」或「reference」標籤推定。
 
-Momentum ParameterTransformT::apply(ModelParameters) 的實際運算是 transform * parameters + offsets；header 將 offsets 標為 deprecated。另一個 CharacterParameters overload 另有可選 offsets。MHR pure-Torch _ParameterTransform 只執行矩陣乘向量，joint translation offsets 另存在 _Skeleton；不可混淆 parameter-map bias 與 per-joint translation offset。
-
-目前仍待 fixtures 證明：MHR fk_indices/fk_sizes 的 level schedule 對不同 parent trees 的排列結果；Momentum SkeletonStateT 單 pass 的 parent-before-child precondition；Humanoit body/rig.js 的 parent-index ordering；root 的 local/world initialization；三者的 precision 與 accumulation order。
-
-另須驗證：
-- quaternion component layout、Hamilton product operand order、normalization time；
-- pre-rotation 是左乘或右乘；
-- root joint 是否直接採 local state；
-- parent index 是否保證小於 child index，FK schedule 是否需要多層批次；
-- scale composition 是 uniform scalar 還是 per-axis；
-- point / direction / normal 的 transform 差別；
-- coordinate handedness、+X/+Y/+Z、angle unit、length unit、matrix layout。
-
-MHR coordinate-system test 對其模型軸向的描述是 right-handed、+X character-left、+Y up、+Z forward；此為 MHR source reference，不可未經 Numanoit coordinate contract 核准直接套用至整個 app。
+Rotation semantics 目前仍屬 NUMERIC-TEST-PENDING：Momentum joint_state.cpp 的 loop multiplication sequence 與其 inline comment 不一致。先建立 non-commuting rotations、pre-rotation、parent composition 和 rotated basis vector fixtures，再凍結 C API 的 convention。
 
 ### 5.4 Pose correctives
 
@@ -329,16 +323,16 @@ D3D11 immediate context 僅 renderer owner thread 可操作。worker 可執行�
 
 ## 9. 已知風險與待解差異
 
-- **Euler convention**：目前三份 source 的 quaternion product 展開可對應為 qpre * qz * qy * qx；hand-computable fixtures 尚未建立／執行，故仍不能標為 ACCEPTED。
-- **FK schedule**：MHR pure-Torch uses precomputed FK indices/sizes; Humanoit JS iterates parent array; Momentum C++ single pass requires parents-before-children. Numanoit must validate or prepare its own schedule.
-- **Root treatment**：Humanoit source root special case, reference implementation transform defaults, and Momentum behavior require fixtures.
-- **Quaternion precision**：MHR pure-Torch explicitly computes FK state in double before casting to input dtype; Humanoit JS uses Float64 scratch; C reference should define precision by kernel, not blanket float32.
-- **Skin influences**：Humanoit body evaluator 的 binding 可走 offsets/ragged path 或固定 8-slot path；Momentum SkinWeights 固定 8 slots。Humanoit applySkin4 只為 GLTF/rig export 取前 4 並重新正規化。Native core uses validated variable-length influences; any export cap is explicitly separate。
-- **Normals**：Momentum's direct normal path has a non-uniform scale caveat; choose and test Numanoit behavior.
-- **Pose corrective data**：network architecture can be reimplemented; learned weights and output blendshape vectors cannot be reconstructed from code alone.
-- **Model profile**：no model-data parity without actual legally usable geometry and weights. First native baseline must be self-owned/procedural/synthetic and labeled accordingly.
-- **Feature consumers**：MHR joint naming drives auto-align, overlay, material fields and controls. A new rig model needs its own stable semantic joint IDs and versioned mapping; names alone are not a durable binary ABI.
-- **Licensing**：MHR source is Apache-2.0; Momentum/PyMomentum source is MIT; Humanoit has its own code and third-party/data notices. These are not blanket permission for model assets. No model asset is needed or to be downloaded under this plan.
+上游事實與三種 evaluator 差異集中維護於 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)；Humanoit 下游 consumer/use-site 集中維護於 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md)。本節只記錄對 native reconstruction 的未解影響，避免再複製 source facts。
+
+- **Rotation semantics — NUMERIC-TEST-PENDING**：Momentum joint_state.cpp 的實際乘法 loop 與 inline comment 對 product order 的敘述不同；需以非交換旋轉 fixture 判定，而非從註解擇一。
+- **Root and FK schedule — PENDING**：為多 root、root local/world transform、topological/level schedule、錯誤 parent order 和 permutation 建立 deterministic tests。
+- **Quaternion policy — PENDING**：明訂 xyzw ABI、finite/degenerate rejection、normalization boundary 和 product rounding；確認不同 reference path 的 normalization 差異。
+- **Skin binding — native decision**：core 採 validated CSR/ragged influences，不複製固定 8 欄、靜默 truncate、zero-terminated row 等 legacy limitation；profile adapter 可明確讀取舊式固定槽資料。
+- **Precision/order — PENDING**：各 stage 指定 float/double、conversion point、deterministic reduction order、absolute/relative tolerance。
+- **Normals — native decision**：第一版由 posed canonical topology 重算面積加權 normals；direct normal transform 僅能採正確 inverse-transpose 並處理 singular matrices。
+- **Corrective/model data — DATA-BLOCKED FOR PARITY**：演算法可用 synthetic fixtures 驗證；trained weights、mesh、morph vectors、skin weights 等缺失時，不得宣稱 MHR real-model parity。
+- **Consumer completeness — PARTIAL**：N0 仍須沿所有 downstream import/call sites、UI feature、format 和 engine branch 收斂 inventory。
 
 ## 10. Current completion status
 
