@@ -158,7 +158,7 @@
 
 ### Validation and limitations
 
-- GitHub write operations succeeded for the new files and updated core documents; each document will be read back in the final verification pass.
+- GitHub write operations succeeded. All 14 repository documents were fetched again from main; the recursive tree was not truncated (15 entries including the docs directory), all expected document paths were present, and an inline-code delimiter scan found no unpaired backticks.
 - 本輪沒有下載 common/LOD0/原始 assets.zip，沒有本地 digest verification 或 archive license inspection。
 - 沒有執行 Meta parity test、Humanoit JS runtime comparison 或 Numanoit C tests。
 - 沒有建立 Numanoit C/HLSL/build/test source，沒有 UCRT64 build、Windows/D3D11 runtime、PE audit 或 benchmark。
