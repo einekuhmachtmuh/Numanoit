@@ -12,6 +12,7 @@
 ## 2. 不可變更的技術限制
 
 - Numanoit runtime 以 C11 撰寫；禁止 C++ source、C++ wrapper、C++ runtime dependency 及以 C++ 編譯器間接產生 runtime 功能。
+- 完整純 C runtime 不得依賴 Node.js、Python、JavaScript engine、browser/WASM host 或其他 non-C interpreter/process 來實作核心功能。CreateProcessW 啟動外部程式只可作明確標示的 optional interoperability，不得宣稱該功能已完成純 C 移植。遠端服務可透過 WinHTTP 等 OS API 呼叫，但本機核心邏輯仍須由 Numanoit C 程式承擔。
 - 使用 Win32 API；不移植瀏覽器 DOM、WebGL、JavaScript engine 或 Node.js 作為 Numanoit 核心 runtime。
 - Graphics API 固定為 Direct3D 11.1，最低要求 Feature Level 11_1；shader 使用 SM5.0。不得無聲降級為 D3D11.0、SM5.1、SM6、D3D12 或 Vulkan。
 - MSYS2 UCRT64 只作 build host。交付 PE 不得 import MSYS2、Cygwin 或 MinGW runtime DLL；每次 Release 都須檢查完整 PE import table。
