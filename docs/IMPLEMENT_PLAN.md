@@ -47,7 +47,7 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 
 ### 3.2 功能分層
 
-- **First native milestone**：Win32/D3D11.1、C mesh/data、Momentum-based basic body shaping、camera/picking、minimal project state、GLB/OBJ subset。
+- **First native milestone**：Win32/D3D11.1、C mesh/data、以 source algorithms 重建的 native body-shaping baseline（使用 Numanoit 自有 procedural/synthetic model profile）、camera/picking、minimal project state、GLB/OBJ subset。
 - **Long-term required core (deferred after first milestone)**：Hair grooming authoring；Clothing 2D pattern/panel/seam/sewing authoring。兩者必須在資料 schema、asset id、undo/redo transaction 和 geometry ownership 設計中預留，不得縮減成 static-only optional feature。
 - **Later character detail**：完整 Face/portrait、skin/eyes/material layers、advanced facial corrective、extremities。
 - **Later rig and motion**：skeleton、skin weights、IK、pose、animation import/export；基本 body pose 與完整 rig authoring 分開驗收。
@@ -62,9 +62,9 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 
 - Hair grooming 與 Clothing pattern/sewing 是長期必要核心功能；實作排在第一個可驗證 body/editor milestone 之後。Phase 0 起必須保留 groom/strand 與 pattern/panel/seam/sewing graph 的資料擴充設計。
 - 第一 milestone 聚焦 Win32/D3D11.1、C geometry/data、基礎 body/editor、project state 與 GLB/OBJ subset。
-- 仍獨立待決：Momentum 是否為唯一第一個 body engine、Epic project import、.humanoit compatibility、MHR model data supply/right-to-redistribute、GLB/OBJ extension subset、Hair/Clothing solver detail、Rig/Animation parity。
+- 仍獨立待決：Momentum-derived body behavior 的首發 feature subset、Epic project import、.humanoit compatibility、GLB/OBJ extension subset、Hair/Clothing solver detail、Rig/Animation parity。MHR model assets 不屬於本專案預設資料路徑。
 - Source-level 底層演算法與套件分析見 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md)。候選 library 未經 UCRT64 build/test 前，不列為已選 dependency。
-- 未解決的資產或格式 gate 不可藉由 scope approval 自動視為通過；沒有合法 MHR model data 時以 synthetic fixtures 測演算法，不宣稱原模型 parity。
+- MHR 移植採 source-code algorithm reimplementation，不取得 MHR model data；以 Numanoit 自有 procedural/synthetic profile 測試通用演算法。沒有 MHR mesh/weights/trained correctives 時，不宣稱 MHR model parity。
 
 ### 3.4 Initial release exclusion
 
@@ -98,22 +98,25 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 
 以下順序是 Option B 的核准執行順序。Phase 1–6 組成第一個 body/editor milestone；Hair grooming 和 Clothing pattern/sewing 在 Phase 8 開始正式 authoring implementation，並且仍是必要交付項。
 
-### Phase 0 — Source/data contract freeze and MHR upstream trace
+### Phase 0 — Source behavior extraction and native contract
 
 Deliverables:
-- 記錄已核准 Option B；將 Hair grooming 與 Clothing pattern/sewing 標記為 required-later，不能降為 optional。
-- 先完成 `MHR_SOURCE_TRACE_PLAN.md` 的 M0–M8 追溯工作：Meta MHR v1.2.2 raw/converted assets、PyMomentum v0.1.114、MHR pure-Torch/PyMomentum-backed paths、Humanoit FMR packer/JS port，以及每一層的 data/algorithm/license lineage。
-- 將 `SOURCE_LOWER_LAYER_AUDIT.md` 的 Humanoit Momentum FMR1、solver、mesh seam、renderer draw-packet、C library 候選與新的 MHR lineage trace 轉成可測試 data/API contracts；FMR1 Humanoit wrapper 不得被誤稱為 Meta MHR canonical format。
-- 為資料輸入、數值運算、mesh、Win32/D3D 和 project formats 建立可再散布的 synthetic fixtures；建立獨立的 source-code / model-data / generated-asset provenance and license ledger。
-- 決定首發 engine（Momentum only / Epic compatibility）、MHR local data source/use/redistribution policy、.humanoit compatibility、GLB/OBJ subset；未決項明確 BLOCKED。
+- 記錄已核准 Option B；Hair grooming 與 Clothing pattern/sewing 是 required-later，不得降為 optional。
+- 依 NATIVE_REIMPLEMENTATION_PLAN.md 建立 Humanoit MHR/Momentum consumers inventory；依 MHR_SOURCE_TRACE_PLAN.md 分清 MHR pure-Torch、PyMomentum-backed MHR、Momentum C++ 和 Humanoit JS evaluator。
+- 追溯每個需要保留的 consumer 至 scalar/vector/matrix、sparse accumulation、TRS、FK、pose features、corrective network、LBS、normal、topology、sculpt/fairing 和 application integration primitives。
+- 以 source-diff table 明示 rotation order、root handling、FK schedule、coordinate axes、units、precision、influence count、normal transform 等差異；將不能從 source 證明的部分標 UNKNOWN。
+- 定義自有 versioned model-profile data contract；MHR archive、NPZ、FBX、FMR1 與 private model assets 均不是輸入格式或 gate。
+- 建立自有 synthetic fixtures 和 Numanoit procedural profile；保留 source code provenance 與 license ledger。
+- 決定 .humanoit compatibility、Epic project import、GLB/OBJ subset 等獨立格式／產品範圍；不把這些決策與 MHR asset acquisition 綁定。
 - 保留 groom/strand、pattern/panel/seam/sewing graph 及 rig/animation 可版本化的 schema extension points。
-- Win32 shell、D3D11.1 static renderer、C math/mesh 和 synthetic tests 可平行先行，不依賴 MHR data acquisition。
+- Win32 shell、D3D11.1 static renderer、C math/mesh、parameter/transform/FK kernels 和 synthetic tests 可按資料契約先行。
 
 Gate:
-- MHR-TRACE-READY 條件依 `MHR_SOURCE_TRACE_PLAN.md` 全部通過後，才可凍結最終 Momentum C solver/data contract；未通過不得宣稱 MHR numerical parity。
-- 第一 milestone 每個輸入、輸出、owner、error、cleanup、test expectation 均已定義。
+- SOURCE-TRACE-READY：每個納入首發的 MHR-derived consumer 有 source entry point、call path、輸入/輸出、kernel owner、未解語意和 native replacement decision。
+- Core mathematical conventions 有單元 fixtures；未解 rotation/FK/root/normal 等差異不得被默認。
+- 每個第一 milestone data/API contract 定義 count、layout、owner、lifetime、error、cleanup、precision 和 tests。
 - 無必需的 Node/Python/JS/WASM/PyTorch/PyMomentum/Triton runtime path。
-- 測試 fixtures 可再散布；未取得並驗證授權的 MHR archive 不得作 public test dependency 或進入 repository/release。
+- 不下載、不提交、不打包 MHR model assets；不建立 FMR1/NPZ/FBX parser 作為 Numanoit target。
 
 ### Phase 1 — Win32 shell and diagnostics
 
@@ -149,7 +152,7 @@ Deliverables:
 - Vectors/quaternions/matrices/bounds/finite-safe normalization; mesh positions/normals/UV/index/attribute descriptors.
 - Welded topology ↔ UV-split render topology mapping; weighted normals, bounds, explicit dirty generations.
 - yyjson/zlib/cgltf remain candidates until their source is pinned, licensed, built and tested. Implement only wrappers actually needed.
-- FMR1 descriptor parser and strict gzip decode may be developed against synthetic archives; keep project ZIP parser separate.
+- 自有 model-profile / project-data readers 應與 project ZIP parser 分開；不實作 MHR NPZ 或 Humanoit FMR1 parser。
 - Ray/triangle reference path; BVH build/refit/query as a later sub-slice if the first editor's selection requires it.
 
 Gate:
@@ -157,18 +160,21 @@ Gate:
 - All parser checks run in Debug and Release.
 - No MHR model asset is required for these tests.
 
-### Phase 4 — Momentum body solver baseline
+### Phase 4 — Native body evaluation baseline
 
 Deliverables:
-- FMR1 data decode; sparse packed shapes and pose spans; 45 identity coefficients and 204 rig parameters.
-- Parent hierarchy FK, quaternion/prerotation, inverse-bind affine palette, corrective features/hidden ReLU, 8-influence LBS.
-- Anatomical shape controls, regions, forefoot correction, crease fairing, height/floor normalization and UV expansion in the source-defined order.
-- Preallocated solver workspace and C numerical reference; renderer remains an independent consumer of output arrays.
+- 自有 model profile 的 dense/CSR parameter map、base mesh、morph/shape data、rig hierarchy、skin influences 和 optional corrective data；不讀取或轉換 MHR assets。
+- General-purpose blend-shape accumulation、local transform、validated parent-order FK、pose features、generic sparse/ReLU corrective layer、inverse-bind palette、variable-influence LBS。
+- Humanoit-derived body controls、bind-space sculpt、regions、forefoot/lip correction、crease fairing、height/floor normalization、normals 和 canonical-to-render topology expansion；每項是獨立 kernel。
+- Preallocated solver workspace 和 canonical C numerical reference；renderer 只消費結果 arrays。
+- 第一版 model profile 使用自有 procedural/synthetic geometry；其 profile ID、資料來源、dimensions、units、license 和 intended use 都需明確記錄。
 
 Gate:
-- Unit tests for each mathematical stage and a deterministic end-to-end fixture.
-- Real MHR model parity is BLOCKED until MHR-TRACE-READY has passed, exact v1.2.2 asset bytes are locally verified, the embedded asset license/notice is reviewed, and the same model/input/reference revisions are used. The upstream release metadata being public is not proof that local bytes were downloaded or redistribution is permitted.
-- Compare source and C numerical outputs only with the same authorized data, same input controls, same coordinate/unit conventions and explicitly defined tolerances. Synthetic algorithm smoke tests cannot be named visual or model parity.
+- 每個 math/geometry stage 有手算或 deterministic synthetic unit tests，並有 end-to-end native profile fixture。
+- Parent hierarchy、rotation order、quaternion convention、scale、inverse bind、skin influence semantics、normal transform 和 floating precision 都通過明確 fixtures。
+- No MHR model assets or FMR1 input are needed, downloaded, committed or packaged.
+- 只能宣稱 synthetic/procedural native profile tests；MHR real-model vertex/visual parity 在 no-asset direction 下 OUT OF SCOPE。
+- C output 必須有限、可重複且符合各 kernel 的 tolerance；GPU rendering 不取代 CPU correctness reference。
 
 ### Phase 5 — Project persistence and interchange
 
