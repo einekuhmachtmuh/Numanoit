@@ -50,3 +50,32 @@
 - No MSYS2 UCRT64 compiler, Windows SDK/D3D runtime or Windows machine was used.
 - No build, test, D3D11 runtime, PE import audit, standalone run or performance measurement was executed.
 - The Humanoit audit is broad but not complete: package-lock counts and major transitive groups are recorded, but consumer/source attribution, every source call site, every project migration path, all built-in asset manifests and all shader passes remain to be inventoried.
+
+
+## 2026-12-28 — Expanded source audit and feature-scope options
+
+### Work performed
+
+- Re-read current Numanoit WORKING_RULES.md and WORK_PROMPT.txt before continuing. Corrected malformed inline-code delimiters in the WORKING_RULES workflow bullet and added FEATURE_SCOPE_OPTIONS.md to the required reading order for scope work.
+- Re-fetched Humanoit main and confirmed it still points to Humanoit 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4.
+- Read Humanoit README, editor guide, packages guide, Companion guide, browser/MCP architecture guide, local setup guide and LICENSES.md.
+- Inspected representative source consumers for Three.js renderer/materials and embedded ShaderMaterial programs; project archive/library and browser file handles; MediaPipe; BVH; meshoptimizer; hair mesh-to-groom worker; cloth backend adapter; React/ReactDOM; Zod; Acorn; pako; accessory validation; rig optimization; scan reduction and export.
+- Counted representative source directory entries from the recursive tree. These are tree-entry counts, not LOC, complexity estimates or the number of files that must be ported.
+- Confirmed the distinction between core Hair/Clothing authoring and optional SAFE-Hair/NeDO/Companion integrations.
+- Created docs/FEATURE_SCOPE_OPTIONS.md with Option A/B/C, feature-level retain/defer/omit recommendations, package-removal conditions, project compatibility choices and asset distribution choices.
+- Updated docs/TRANSLATE.md and docs/IMPLEMENT_PLAN.md to add the source-level feature boundary audit and a scope-decision gate before large-scale implementation.
+- Updated README.md and docs/WORK_PROMPT.txt navigation, WORKING_RULES.md reading order and WORK_STATUS.md.
+
+### Main decisions proposed, not approved
+
+- Recommended engineering strategy: Option B (phased native character editor); keep Hair/Clothing as long-term core workflows but defer high-cost solver slices.
+- Proposed exclusions from the native application: browser hosting APIs, Companion/MCP, AI Wizard and cloud-provider workflows, voice, SAFE-Hair portrait generation, MediaPipe inference, anatomy/research-only inspectors and developer-only web/QA tools.
+- Proposed project compatibility strategy: .humanoit read-only importer followed by a versioned Numanoit native project format, subject to user choice.
+- Proposed asset strategy: synthetic development fixtures and user-supplied/licensed model assets; do not redistribute the default Epic/MetaHuman pack without explicit rights.
+
+### Validation and limitations
+
+- Key claims have source references pinned to the Humanoit 1.4.0 commit, including actual consumer files for the dependencies discussed.
+- The source audit remains incomplete: all imports, all shader passes, all localStorage keys, every project migration, all asset manifests and every optional solver path remain to be mapped.
+- No Numanoit C source/header/HLSL/build/test code was created. No UCRT64 build, Windows runtime, D3D11.1 device test, PE audit or performance measurement was run.
+- Option A/B/C and individual compatibility choices remain unselected. No product feature was deleted from actual application source; Numanoit has no application source yet.
