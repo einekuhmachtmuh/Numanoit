@@ -100,23 +100,19 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 
 ### Phase 0 — Source behavior extraction and native contract
 
+Phase 0 是 source evidence 與 native technical contract 的準備階段；MHR-derived body 的詳細工作拆分由 NATIVE_REIMPLEMENTATION_PLAN.md 的 N0/N1 擁有，本文件不複製另一套 consumer table 或數學 gate。
+
 Deliverables:
-- 記錄已核准 Option B；Hair grooming 與 Clothing pattern/sewing 是 required-later，不得降為 optional。
-- 依 NATIVE_REIMPLEMENTATION_PLAN.md 建立 Humanoit MHR/Momentum consumers inventory；依 MHR_SOURCE_TRACE_PLAN.md 分清 MHR pure-Torch、PyMomentum-backed MHR、Momentum C++ 和 Humanoit JS evaluator。
-- 追溯每個需要保留的 consumer 至 scalar/vector/matrix、sparse accumulation、TRS、FK、pose features、corrective network、LBS、normal、topology、sculpt/fairing 和 application integration primitives。
-- 以 source-diff table 明示 rotation order、root handling、FK schedule、coordinate axes、units、precision、influence count、normal transform 等差異；將不能從 source 證明的部分標 UNKNOWN。
-- 定義自有 versioned model-profile data contract；MHR archive、NPZ、FBX、FMR1 與 private model assets 均不是輸入格式或 gate。
-- 建立自有 synthetic fixtures 和 Numanoit procedural profile；保留 source code provenance 與 license ledger。
-- 決定 .humanoit compatibility、Epic project import、GLB/OBJ subset 等獨立格式／產品範圍；不把這些決策與 MHR asset acquisition 綁定。
-- 保留 groom/strand、pattern/panel/seam/sewing graph 及 rig/animation 可版本化的 schema extension points。
-- Win32 shell、D3D11.1 static renderer、C math/mesh、parameter/transform/FK kernels 和 synthetic tests 可按資料契約先行。
+- 完成 Humanoit downstream consumer inventory，明確記錄 entry point、caller/callee、輸入／輸出、功能使用點及 REIMPLEMENT / NATIVE UI REPLACEMENT / OPTIONAL / EXCLUDE 決策；具體證據放 SOURCE_LOWER_LAYER_AUDIT.md。
+- 完成上游 MHR pure-Torch、PyMomentum-backed path、Momentum C++ primitives 與 Humanoit JS 的 operation-level source trace；source facts 和 differences 放 MHR_SOURCE_TRACE_PLAN.md。
+- 依 NATIVE_REIMPLEMENTATION_PLAN.md 建立自有 profile/data/kernel contracts 與 numeric fixtures；model data、license provenance 和 source code 分開管理。
+- 獨立處理 .humanoit compatibility、Epic import、GLB/OBJ subset 等產品／格式決策；不得將它們與 MHR asset acquisition 綁定。
+- Win32 shell、D3D11.1 renderer 和 C mesh foundation 可按 Phase 1–3 的規格平行準備，不等待 MHR assets。
 
 Gate:
-- SOURCE-TRACE-READY：每個納入首發的 MHR-derived consumer 有 source entry point、call path、輸入/輸出、kernel owner、未解語意和 native replacement decision。
-- Core mathematical conventions 有單元 fixtures；未解 rotation/FK/root/normal 等差異不得被默認。
-- 每個第一 milestone data/API contract 定義 count、layout、owner、lifetime、error、cleanup、precision 和 tests。
-- 無必需的 Node/Python/JS/WASM/PyTorch/PyMomentum/Triton runtime path。
-- 不下載、不提交、不打包 MHR model assets；不建立 FMR1/NPZ/FBX parser 作為 Numanoit target。
+- NATIVE_REIMPLEMENTATION_PLAN.md N0/N1 gates 通過；若未通過，維持 SOURCE-TRACE-PARTIAL / NUMERIC-TEST-PENDING。
+- 第一 milestone 的資料/API contract 已明示 counts、layout、owner、lifetime、error、cleanup、precision 和 test evidence。
+- 無必要的 Node/Python/JS/WASM/PyTorch/PyMomentum/Triton runtime path；不下載 MHR assets，不建立 FMR1/NPZ/FBX parser 作為 Numanoit target。
 
 ### Phase 1 — Win32 shell and diagnostics
 
@@ -162,19 +158,18 @@ Gate:
 
 ### Phase 4 — Native body evaluation baseline
 
+Phase 4 的演算法與 native implementation work slices 由 NATIVE_REIMPLEMENTATION_PLAN.md N2–N5 管理；本文件只保留此產品 phase 的輸出與整合 gate。
+
 Deliverables:
-- 自有 model profile 的 dense/CSR parameter map、base mesh、morph/shape data、rig hierarchy、skin influences 和 optional corrective data；不讀取或轉換 MHR assets。
-- General-purpose blend-shape accumulation、local transform、validated parent-order FK、pose features、generic sparse/ReLU corrective layer、inverse-bind palette、variable-influence LBS。
-- Humanoit-derived body controls、bind-space sculpt、regions、forefoot/lip correction、crease fairing、height/floor normalization、normals 和 canonical-to-render topology expansion；每項是獨立 kernel。
-- Preallocated solver workspace 和 canonical C numerical reference；renderer 只消費結果 arrays。
-- 第一版 model profile 使用自有 procedural/synthetic geometry；其 profile ID、資料來源、dimensions、units、license 和 intended use 都需明確記錄。
+- 以 Numanoit 自有、版本化、可追溯的 procedural/synthetic model profile 作為首發 body evaluation input；不讀取或轉換 MHR assets。
+- 按 native plan 實作參數映射、shape accumulation、joint local state、FK、pose features/correctives、skin palette、variable-influence LBS、normals 和 body-specific geometry stages；每項為可獨立測試的 C kernel。
+- 以 preallocated solver workspace 執行 CPU reference pipeline；renderer 只消費輸出的 mesh/result arrays。
+- body controls、sculpt、regions、forefoot/lip correction、crease fairing、height/floor normalization 和 canonical-to-render topology expansion 按 consumer inventory 決定首發實作範圍。
 
 Gate:
-- 每個 math/geometry stage 有手算或 deterministic synthetic unit tests，並有 end-to-end native profile fixture。
-- Parent hierarchy、rotation order、quaternion convention、scale、inverse bind、skin influence semantics、normal transform 和 floating precision 都通過明確 fixtures。
-- No MHR model assets or FMR1 input are needed, downloaded, committed or packaged.
-- 只能宣稱 synthetic/procedural native profile tests；MHR real-model vertex/visual parity 在 no-asset direction 下 OUT OF SCOPE。
-- C output 必須有限、可重複且符合各 kernel 的 tolerance；GPU rendering 不取代 CPU correctness reference。
+- NATIVE_REIMPLEMENTATION_PLAN.md N2–N5 的 kernel/data/profile tests 通過，並有 end-to-end native profile fixture。
+- Numeric conventions、precision、influence policy、normal policy 和 geometry invariants 均有 fixtures；沒有測試的 semantics 保持 PENDING。
+- 不依賴 MHR model assets 或 FMR1 input；只能聲稱自有 synthetic/procedural profile correctness，不得聲稱 MHR real-model parity。
 
 ### Phase 5 — Project persistence and interchange
 
