@@ -155,9 +155,9 @@ bodyMomentum.js 是 Humanoit 自己的 mechanics：由指定 joint markers 建 l
 
 每個函式只處理一項可測量工作，避免一個 evaluate() 巨型函式承擔配置、解碼、數學、UI 和 GPU submission：
 
-1. **nm_sparse_accumulate**：CSR row × coefficient 向量累加至 caller output。
+1. **nm_sparse_accumulate**：CSR row × coefficient 向量累加至 caller output；明訂 row_offsets/column_indices/values、index width、sorted/duplicate policy、aliasing 和 reduction order。預設使用 canonical column order 的 deterministic scalar accumulation；若未來加入 pairwise/SIMD/GPU reduction，必須以另一個明確 mode 和 tolerances 驗證，不可默默改變結果。
 2. **nm_blendshape_accumulate**：base + weighted shape deltas；可分 dense/sparse implementations。
-3. **nm_euler_xyz_to_quat / nm_quat_multiply / nm_quat_rotate**：明確固定 xyzw layout、Hamilton product、normalization policy。
+3. **nm_euler_xyz_to_quat / nm_quat_multiply / nm_quat_rotate**：明確固定 xyzw layout、Hamilton product component equations、vector-rotation convention、normalization/invalid-input policy；不得直接複製 Eigen quaternion operator 的 undefined-on-nonunit contract。
 4. **nm_parameter_map_apply**：dense 或 CSR parameter transform + offset。
 5. **nm_joint_local_build**：translation offset、rotation convention、pre-rotation、positive scale。
 6. **nm_fk_evaluate**：按預先驗證的 parent schedule 累積 world position/rotation/scale；不得假設 parent order 而不驗證。
@@ -182,7 +182,7 @@ Function API 必須明示 counts、buffer length、aliasing 是否允許、finit
 
 q = A p + b
 
-A 可為 dense 或 CSR。Numanoit 的 generic kernel 不假設 A 的 shape；body profile validator 確保 row/column counts 對應 joint_count × parameters_per_joint。
+A 可為 dense 或 CSR。Numanoit 的 generic kernel 不假設 A 的 shape；body profile validator 確保 row/column counts 對應 joint_count × parameters_per_joint。Momentum pinned Eigen RowMajor sparse product 使用 two-accumulator interleaving，因此同一矩陣的 floating-point result 不應被當成唯一 canonical sum order。Numanoit 初版應自訂 deterministic scalar order（例如依 row 內 canonical column order），並用 double reference / float tolerance fixtures 測試；要做 backend-specific bitwise parity，需另行仿照特定 Eigen execution path，不可僅以數學等價推斷。
 
 ### 5.2 Blend shapes
 
