@@ -1,0 +1,261 @@
+# Numanoit 逐模組實作契約
+
+文件職責：定義 proposed C interfaces、resource ownership、lifetime、error handling、synchronization 與 test obligations。這些介面除非有對應 source/header，否則一律是 PROPOSED，不代表已存在。
+
+目標：C11、Win32 API、D3D11.1 FL 11_1、SM5.0、MSYS2 UCRT64 build、standalone Windows runtime。
+
+## 0. 共通契約
+
+### 0.1 命名與語意
+
+- Project-owned symbols 使用 numanoit_ prefix。
+- Public module APIs 使用 module-specific prefix，例如 nm_renderer_、nm_project_、nm_mesh_。
+- Type 使用 NmPascalCase；enum members/macros 使用 NM_UPPER_SNAKE_CASE；local variables/parameters 使用 lower_snake_case。
+- Win32/D3D11 external API symbols 不改名。
+- 文件先定義資料語意，再定義 C layout；不可從 JS object field order 反推 C ABI。
+
+### 0.2 座標、矩陣、單位
+
+未完成源資料核對前，不固定左／右手座標、矩陣 row/column convention、角度單位或長度單位。第一個 geometry phase 必須明確選定並記入 FORMAT_AND_COORDINATES.md 或本文件後續章節。
+
+最低要求：
+- 所有 transform 需定義 local/world space 與 multiplication order。
+- Position、direction、normal、tangent 使用不同語意；direction 不應套用 translation，normal 必須正確處理 non-uniform scale。
+- NaN/Inf、zero-length normalization、degenerate triangles、overflow 和 out-of-range index 有定義行為。
+- C/HLSL shared structs 用 sizeof、offsetof、_Static_assert 和 shader reflection 驗證；不可假設 float3 packing。
+- 所有 external inputs 必須驗證 finite/range/count/byte size before allocation or GPU upload。
+
+### 0.3 Ownership model
+
+| Resource | Owner | Borrowing rule | Release |
+|---|---|---|---|
+| HWND/HINSTANCE | NmWin32App | other modules receive HWND as borrowed | app shutdown; renderer destroyed before HWND |
+| D3D11 device/context/context1 | NmRenderer | feature modules cannot release or call immediate context | renderer shutdown |
+| D3D11 resource/view/state/shader | renderer resource registry or explicit owner | borrowed handles documented per draw packet | owner release before device |
+| CPU mesh arrays | NmMesh / feature data object | const borrowed spans while alive | matching mesh destroy |
+| Project archive bytes | NmProjectReader transaction | read-only borrowed spans | transaction end |
+| Project files/temp files | NmProjectStore | file handles never escape owner | close/delete/atomic replace |
+| Worker job payload | submitting module until completion or transferred ownership | callback may not outlive payload | join/cancel drain before owner destroy |
+| GPU query slots | NmGpuProfiler | no reuse before query result consumed/discarded | profiler shutdown |
+| COM interfaces | creator module using COM helper | AddRef only for explicit shared ownership | Release exactly once per owned ref |
+
+### 0.4 Error contract
+
+- Use explicit NmResult/status enums for expected failures; preserve HRESULT/GetLastError for platform diagnostics.
+- No silent fallback for unsupported required FL, corrupt archives, unsupported schema or missing mandatory assets.
+- Partial initialization must be unwindable. Each init routine has matching destroy and supports safe destroy after partial init.
+- Error messages include API/operation, relevant path or object id where safe, error code and recoverability.
+- Avoid global mutable error buffers; caller-owned error records or bounded logger.
+
+## 1. Win32 application and platform layer
+
+### 1.1 Proposed types
+
+- NmWin32App：HINSTANCE、HWND、window class state、DPI、input state、shutdown flag。
+- NmWindowState：client pixel size、minimized/focused/captured flags、pending resize、display scale。
+- NmInputState：buttons、keys, pointer positions, gesture owner, wheel delta。
+- NmPlatformError：operation id, Win32 error/HRESULT, bounded UTF-8 diagnostic.
+
+### 1.2 Proposed functions
+
+- nm_app_init(NmWin32App *, HINSTANCE, const NmAppConfig *, NmError *)
+- nm_app_run(NmWin32App *)
+- nm_app_request_shutdown(NmWin32App *)
+- nm_app_destroy(NmWin32App *)
+- nm_win32_create_window(...)
+- nm_win32_window_proc(HWND, UINT, WPARAM, LPARAM)
+- nm_win32_pump_messages(NmWin32App *, BOOL wait_when_idle)
+- nm_win32_update_dpi(...)
+- nm_win32_show_error_dialog(...)
+
+Window procedure scope:
+- Handle WM_NCCREATE, WM_SIZE, WM_DPICHANGED, WM_MOUSE*, WM_KEY*, WM_CAPTURECHANGED, WM_KILLFOCUS, WM_SETFOCUS, WM_CLOSE, WM_DESTROY.
+- Update compact app/input state; do not load models, parse projects, run solver, wait on workers or compile shaders.
+- Capture/focus cancellation must release gesture owner and stop drag safely.
+- WM_CLOSE requests shutdown; destruction order is coordinated outside WndProc.
+
+### 1.3 Frame timing
+
+- QPC provides monotonic wall-clock timing.
+- Maintain separate display delta and fixed simulation accumulator.
+- Clamp pathological elapsed time after debugger pause/suspend; record dropped/capped time.
+- Do not advance simulation using variable render delta if solver expects fixed step.
+- Idle/on-demand rendering may sleep in message wait; continuous simulation schedules frames explicitly.
+
+## 2. Native file and project platform
+
+### 2.1 Proposed functions
+
+- nm_path_get_local_app_data(...)
+- nm_dialog_pick_project_folder(...)
+- nm_dialog_open_project(...)
+- nm_dialog_save_project(...)
+- nm_file_read_all(path, limit, allocator, out_bytes, error)
+- nm_file_write_atomic(path, bytes, size, error)
+- nm_file_exists / nm_file_stat / nm_file_enumerate
+- nm_project_store_init / nm_project_store_destroy
+- nm_project_store_list / nm_project_store_open / nm_project_store_save
+- nm_asset_store_put / nm_asset_store_get / nm_asset_store_remove
+
+Use wide Win32 APIs for filesystem paths. UTF-8 is the internal serialized text encoding; conversion to UTF-16 happens at OS boundary.
+
+Atomic save outline:
+1. Validate destination name and parent directory.
+2. Create uniquely named temp in same volume with CREATE_NEW.
+3. Write all bytes and verify exact count.
+4. FlushFileBuffers and close; check every result.
+5. Reopen/validate when required.
+6. MoveFileExW with replacement policy; retain backup or rollback according to project durability requirement.
+7. Clean abandoned temp files only within Numanoit-owned temp directory.
+
+Do not use archive member paths directly as output paths. The archive reader maps accepted logical asset ids to generated safe names.
+
+### 2.2 Project archive API
+
+Proposed functions:
+- nm_archive_open_memory(...)
+- nm_archive_validate(...)
+- nm_archive_find_entry(...)
+- nm_archive_read_entry(...)
+- nm_archive_write(...)
+- nm_project_import_humanoit(...)
+- nm_project_export_humanoit(...)
+- nm_project_migrate(...)
+
+Contract:
+- enforce maximum compressed bytes, uncompressed bytes, entry count and per-entry bytes before allocations;
+- reject duplicate names, absolute paths, drive prefixes, dot-dot components, NUL bytes and unsupported compression methods;
+- verify central-directory/local-header consistency, CRC, length, UTF-8/name normalization and archive offsets;
+- validate required project.json and optional face/wardrobe/thumbnail/asset entries;
+- validate JSON schema and asset hashes before making project current;
+- unsupported version returns explicit error; never silently discard unknown data;
+- no automatic execution or import of arbitrary JS tables from archive/package.
+
+Initial strategy: read-only .humanoit importer with synthetic fixtures, then write support only after schema/migration is verified.
+
+## 3. C geometry and data core
+
+### 3.1 Proposed modules
+
+- nm_math：vectors, matrices, quaternions, bounds, finite checks.
+- nm_mesh：vertex/index arrays, attributes, groups, morph targets, skin weights.
+- nm_bvh：build/refit, ray queries, nearest triangle, bounds.
+- nm_geometry：normal/tangent generation, transforms, simplification adapter, welding.
+- nm_skin：skeleton, bone weights, morph and skin evaluation.
+- nm_fit：surface fit, nearest-point and projection operations.
+
+### 3.2 Geometry contracts
+
+- Index type, vertex count, attribute component/stride, primitive topology and ownership explicitly declared.
+- A mesh with zero faces, isolated vertices, degenerate triangles or missing normals has deterministic accepted/rejected behavior.
+- BVH must preserve source primitive ids and return deterministic tie results.
+- BVH refit vs rebuild condition measured and validated; topology changes cannot use refit-only path.
+- CPU reference functions remain available for tests even when a GPU implementation is introduced.
+- All buffer sizes use checked multiplication/addition before allocation.
+
+## 4. D3D11.1 renderer
+
+### 4.1 Proposed state
+
+NmRenderer owns:
+- ID3D11Device / ID3D11Device1;
+- ID3D11DeviceContext / ID3D11DeviceContext1;
+- IDXGISwapChain or selected DXGI swap-chain interface;
+- back-buffer RTV, depth texture/DSV;
+- viewport/scissor, current output dimensions;
+- shader/resource registries and GPU query ring;
+- device/driver/feature diagnostics.
+
+Renderer init:
+1. Enumerate adapter policy.
+2. Request only approved feature level(s), with 11_1 required for this target.
+3. Create device and obtain Device1/Context1; record actual FL and feature support.
+4. Create swap chain, RTV/DSV, viewport and initial states.
+5. Load validated CSO manifest; do not call D3DCompile at runtime.
+6. Publish renderer-ready state only after all required resources succeed.
+
+Shutdown:
+1. Stop new render submissions.
+2. Wait for CPU tasks that can reference renderer-owned CPU upload data; GPU resource teardown follows D3D lifetime rules.
+3. Release profiler queries and feature resources.
+4. Release RTV/DSV/swapchain/context/device in dependency-safe order.
+5. Destroy HWND only after renderer is no longer using it.
+
+### 4.2 Threading contract
+
+Only renderer owner thread uses immediate context. CPU workers may prepare arrays, cull inputs, build BVH, skin reference data, pack upload data and run numerical solvers. They communicate immutable/completed results through job completion queues. If deferred contexts are considered later, they need a separate design and profiling gate.
+
+### 4.3 Dynamic resource policy
+
+- Static buffers for immutable mesh data.
+- Dynamic WRITE_DISCARD for whole-buffer replacement where old bytes are no longer referenced.
+- WRITE_NO_OVERWRITE only for proven non-overlapping ranges; use explicit fence/query/frame ownership, never guess.
+- D3D11.1 constant-buffer range binding only when feature support has been checked; offsets/counts follow API alignment and shader constant limits.
+- Readback uses staging resources and asynchronous completion; no per-frame synchronous readback for routine rendering.
+- Discard/copy/update flags are API-specific; no shared generic flag abstraction that hides semantic differences.
+
+### 4.4 Proposed functions
+
+- nm_renderer_init / nm_renderer_destroy
+- nm_renderer_resize
+- nm_renderer_begin_frame / nm_renderer_end_frame
+- nm_renderer_submit_draw
+- nm_renderer_upload_mesh / nm_renderer_update_dynamic_mesh
+- nm_renderer_create_texture / nm_renderer_release_resource
+- nm_renderer_load_shader_manifest
+- nm_renderer_handle_device_removed
+- nm_gpu_profiler_begin_scope / nm_gpu_profiler_end_scope / nm_gpu_profiler_poll
+
+## 5. Shader and C/HLSL ABI
+
+- Profiles fixed to vs_5_0, ps_5_0, cs_5_0.
+- Runtime loads only offline-compiled CSO with explicit version/hash/manifest.
+- Constant buffers have explicit packing and 16-byte register rules; range binding has D3D11.1 offset/count alignment requirements.
+- StructuredBuffer, vertex input and constant buffer layouts are distinct contracts; do not reuse C struct layout blindly.
+- Every shared struct gets _Static_assert(sizeof(...)) and offsetof checks; shader reflection validates bind slots, input semantics, resource type and cbuffer size.
+- HLSL changes require shader compilation, reflection test, and a rendering fixture.
+
+## 6. CPU jobs and simulation
+
+Proposed NmJobSystem:
+- fixed worker pool, bounded queue, shutdown state, cancellation token;
+- task payload has explicit ownership and lifetime;
+- synchronous parallel-for API joins before returning when caller stack data is used;
+- serial fallback when workers unavailable or task too small;
+- exceptions do not exist in C; callbacks return status and failures propagate to join result;
+- no nested deadlocks; queue saturation and shutdown semantics tested;
+- no pthread or libwinpthread dependency.
+
+Simulation contract:
+- fixed-step solver with explicit units, integration scheme, state arrays and deterministic update order;
+- contact/picking uses a defined geometry snapshot for each step;
+- render interpolation consumes a stable snapshot and never mutates authoritative solver state;
+- solver tests do not require D3D11;
+- CPU solver is reference before compute-shader acceleration.
+
+## 7. GLB, OBJ and interchange
+
+- GLB 2.0 support must validate magic, version, declared total length, chunk type/length/alignment, JSON, BIN bounds, accessor offsets/strides and every referenced buffer view.
+- glTF extension support is an explicit allow-list; unsupported required extension is a hard error or clearly documented skip, not silent corruption.
+- OBJ parser supports a defined subset (v/vt/vn/f, index forms, groups/material references as approved); negative indices and triangulation need test coverage.
+- Export uses deterministic ordering where possible, stable float serialization policy, correct coordinate and winding conversion, and independent viewer validation.
+- FBX import is deferred until exact required subset, source/license and parser strategy are decided.
+
+## 8. UI and input contract
+
+- UI model is C data/state; widgets render/control but do not own project geometry.
+- Every interactive control dispatches an explicit command; undoable changes are transactions with rollback.
+- Selection and drag have a press-scoped owner; moving pointer across another object does not silently change active gesture.
+- Focus loss/capture change cancels or completes gesture according to documented policy.
+- UI event callbacks must not retain pointers into reallocatable project arrays without stable ids/generation checks.
+- Renderer viewport coordinates account for DPI and client-area size; input transforms are tested at multiple scale factors.
+
+## 9. Profiling and logging
+
+CPU profiler: QPC-based scopes, bounded ring, per-scope count/mean/percentiles/max. GPU profiler: timestamp and disjoint query ring, asynchronous GetData; never spin-wait for result. Dropped, not-ready, disjoint and failed samples remain separate states.
+
+Every result includes build type, commit, adapter, driver, OS, viewport, scene fixture and scope definition. CPU scope and GPU scope cannot be added unless their intervals are known non-overlapping and the metric definition permits it.
+
+## 10. Current implementation state
+
+All module names and functions in this document are proposed. There are currently no Numanoit source files, no D3D resources, no C/HLSL ABI and no tests. Implementation status must be updated in WORK_STATUS.md and recorded in WORK_LOG.md only after source and evidence exist.
