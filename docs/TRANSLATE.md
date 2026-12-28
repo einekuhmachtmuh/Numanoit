@@ -68,7 +68,7 @@ References: [README](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa
 
 ## 3. NPM direct dependencies 與替代方案
 
-以下版本取自查核 snapshot 的 package.json。這張表描述 direct dependencies；尚未逐一展開 lockfile 的全部 transitive packages，因此不能視為完整 SBOM。
+以下版本取自查核 snapshot 的 package.json。直接 dependencies 為 20 個 production packages 與 7 個 devDependencies。另已解析 package-lock.json（lockfileVersion 3）：182 個 package instances、178 個不同 package 名稱；其中 21 個 package entries 標記為 production closure（20 個 direct production packages 加上 transitive scheduler），161 個 entries 標記為 development；53 個 entries 帶 optional 標記（與 dev 標記有重疊）。這是 lockfile dependency closure 計數，不代表 178 個 package 都是 Numanoit runtime dependency，也不代表每個 transitive package 的 consumer/call site 已完成歸屬。
 
 ### 3.1 Production dependencies
 
@@ -83,6 +83,7 @@ References: [README](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa
 | acorn@8.19.2 | src/platform/table.js 解析 generated JS literal tables；明確避免 import/eval 未信任 JS | 長期改為 JSON／明確二進位 schema；若短期須讀舊表格，建立受限一次性 migration tool，不在 runtime 執行 JS | **應消除格式依賴** |
 | zod@4.6.7 | src/automation/*-protocol.js、MCP tool schemas、JSON validation | C struct validators + bounds/type/enum validators；若保留 MCP，另建立 schema-to-JSON-Schema generator 或固定 schema manifest | **C validation layer** |
 | react@19.2.7、react-dom@19.2.7 | Wizard React UI 與 NixieFX picker；例如 src/wizard/Wizard.jsx、src/app/nixie/picker.jsx | 原生 dialog／panel／widget state machine；不要移植 React runtime | **UI 重寫** |
+| scheduler@0.27.0（transitive） | React runtime 的排程相依；不是 package.json direct dependency | 不單獨移植；新 C UI/event loop 不應依賴 React scheduler | **隨 React 移除** |
 | lucide@^0.554.0 | Main UI icon components；src/app/ui.js | 採用可合法再散布的 SVG／資產，透過 WIC／Direct2D 或 owner-draw render；逐項檢查 license | **UI 資產替代** |
 | lucide-react@1.18.0 | React wizard icons | 與上列合併，使用 native icon resources | **UI 資產替代** |
 | @fontsource-* 6 組 | Web fonts／CSS presentation | 優先使用 DirectWrite 系統字體；需要相同字體才封裝核准可再散布的字型，附 OFL notices | **可選** |
@@ -332,7 +333,7 @@ Required checks:
 
 ## 11. Open decisions and unresolved research
 
-- The full direct dependency closure from package-lock.json has not yet been enumerated; this document covers direct dependencies and call sites found in the inspected source.
+- package-lock.json 已完成結構解析（182 package instances／178 unique names；21 production-marked／161 dev-marked entries）；尚未完成每個 transitive package 對應到 consuming package、source import、build script 或 runtime route 的逐項分類。
 - DRACOLoader and meshopt decoder appear in Vite prebundle configuration; active runtime usage was not established during this audit.
 - clsx and tailwind-merge are direct dependencies but their active runtime imports were not located in the sampled searches; verify full repository before declaring removable.
 - Need a complete inventory of actual GLB extensions used by built-in/package assets; determine Draco/meshopt compression and FBX subset.
@@ -349,6 +350,7 @@ Required checks:
 
 - [Repository tree](https://github.com/azakhary/humanoit/tree/b802c2a8429c640fa871c23e3491e76a5778f9f4)
 - [package.json](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/package.json)
+- [package-lock.json](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/package-lock.json)
 - [README.md](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/README.md)
 - [AGENTS.md](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/AGENTS.md)
 - [vite.config.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/vite.config.js)
