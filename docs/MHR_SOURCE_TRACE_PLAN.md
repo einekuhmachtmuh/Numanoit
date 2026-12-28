@@ -78,9 +78,36 @@ FMR1 是 Humanoit repack，不是 Meta MHR canonical schema，也不是 Numanoit
 
 這是已讀關鍵 source 的 operation map，不代表整個 upstream call graph 已完成。對未讀函式要標 PENDING，不可由 class 名稱推論。
 
+### 4.1 Momentum C++ primitive：資料表示與實際運算
+
+以下是對 pinned Momentum source 的讀碼記錄；它描述的是該 commit 的實際實作，不自動等同 Numanoit contract。
+
+- **Quaternion representation**：momentum/math/types.h 將 Quaternion<T> alias 到 Eigen quaternion。透過 coeffs() 存取時排列為 [x,y,z,w]，但 constructor 的參數次序是 (w,x,y,z)。跨 C/HLSL、profile 與序列化邊界必須自行明訂 layout，不能照搬 Eigen 的隱含慣例。
+- **TRS primitive**：TransformT<T> 只保存 quaternion rotation、3D translation、uniform scalar scale。Point transform 是 t + q.rotate(s*p)；operator* 的 primitive 為 t = t1 + q1.rotate(s1*t2)、q = q1*q2、s = s1*s2，左側 transform 後作用。Quaternion unit length 由 caller 負責，TransformT 不強制 normalization。
+- **Affine conversion boundary**：fromMatrix() 假定線性區塊是無 shear、無 non-uniform scale、無 reflection 的 uniform-scaled rotation。實作以第一欄長度估 scale，再除以 scale 建 quaternion；source TODO 明示尚未偵測 non-uniform scale/shear/reflection。因此 Numanoit 不可把此函式當一般 affine decomposition。
+- **Joint definition and seven channels**：kParametersPerJoint 是 7，順序 [tx,ty,tz,rx,ry,rz,sc]；JointT 另有 parent、preRotation 和 parent-local translationOffset。JointStateT::set 以 identity parent 作 root 起點，local translation = translationOffset + XYZ channels，local rotation 從 pre-rotation 開始，接著依 loop 次序 Z、Y、X 逐項右乘 axis quaternion，local scale = exp2(log2Scale)，最後 world = parent * local。
+- **Rotation comment inconsistency**：joint_state.h 說 rotation order 是 rz * ry * rx；joint_state.cpp 的 loop 實際執行 qpre * qz * qy * qx，但同一段註解卻寫成 Rpre * Rx * Ry * Rz。這是 source 內部的文字／程式不一致。MHR pure-Torch 與 Humanoit JS 的 explicit quaternion expansion 可與 code multiplication sequence 作初步代數對照；在 non-commuting rotation fixture 未執行前，不能把跨實作 numeric equivalence 標為已驗證。
+- **Skeleton schedule**：SkeletonT constructor 檢查每個 parent 是 invalid sentinel 或 parent < jointIndex；SkeletonStateT::set 因此前提只做 joint index 遞增的 single forward pass，child 直接讀取已計算的 parent state。後者本身不修復或排序錯誤 hierarchy；若直接輸入違反前提的 array，可能讀到未計算 state。Numanoit 應在 profile boundary 驗證並建立明確 schedule。
+- **Parameter mapping**：SparseRowMatrix<T> 是 row-major sparse matrix。ParameterTransformT::apply(ModelParameters) 實際計算 A*p + offsets；header 將內部 offsets 標成 deprecated。另一 overload apply(CharacterParameters) 則計算 A*pose，再將非空的 CharacterParameters.offsets 加入結果。這兩種 offset 所屬層級不同；MHR pure-Torch adapter 的 dense matrix mapping 本身不加 bias，joint translation offset 另由 skeleton local build 加入。
+- **Skin binding and LBS**：Momentum SkinWeights 是每 vertex 固定 8 欄、row-major 的 joint-index/weight matrix。header 說 weight sum 預期為 1，但 setter 不做 normalization；setter 會靜默截掉超過 8 個 influences，且 per-row wgt 長度不足屬於未滿足的 precondition。applySSD 先建立 worldTransform * inverseBindPose palette，再逐 vertex 執行 Σ weight * (M * [position,1])；第一個 exact zero weight 就停止，並假設 active slots 連續排列。這些是 legacy implementation behaviors，不是 Numanoit 應複製的限制。
+- **Normals and parallelism**：mesh overload 將 palette 的 3×3 linear block 乘 normal，再做 weighted accumulation 和 normalize；source TODO 指出 non-uniform scale 時這不是正確 inverse-transpose。dispenso::parallel_for 的 chunk size 是該 source implementation 的執行策略，不是數學 contract，也不構成 Numanoit dependency。
+
+### 4.2 三條 evaluator 的已見差異
+
+| Concern | MHR pure-Torch reference | Momentum C++ primitive | Humanoit JS evaluator |
+|---|---|---|---|
+| Runtime identity | _torch_rig.py 明言 runtime 尚未使用；供 reference/parity path | PyMomentum 使用的 C++ operation layer | Humanoit 自己的 legacy JS array evaluator |
+| Parameter map | dense einsum(A,p)，不在該 operation 加 matrix bias；joint offset 另加 | row-major sparse A*p + offsets；另一 overload 可加 character offsets | paramData/paramRow/paramCol 逐項累加到 local channels；joint translation offset 另加 |
+| Quaternion normalization | state composition / vector rotation 會 normalize 輸入 quaternion | TransformT 不強制 unit quaternion；caller 維持 invariant | mulQ 對每次輸出 quaternion normalization |
+| FK | 按 pmi level schedule 做 batched parent/child gather，計算區段使用 double 再 cast 回輸入 dtype | 依已排序 joint array 單 pass；constructor enforce parent-before-child | joint array 單迴圈，依 parent index 讀先前 state |
+| Skin influence termination | 以 weight > 1e-5 建 active flattened entries，再 scatter-add | 固定 8 slots，第一個 exact zero weight break | 固定 8-slot path 以 weight <= 1e-5 break；另有 offsets/ragged binding path |
+| Output and precision | Torch tensor/autograd semantics；FK temporary double | template scalar 可為 float/double；Eigen storage and operations | joint/palette/features scratch Float64，mesh output Float32 |
+| Normals | 該 evaluator path 的主要 LinearBlendSkinning 以 point path 為核心，不能由此推定 Humanoit finish normals | direct matrix normal path 有 non-uniform-scale caveat | body finish 另在 canonical topology 重算 normals |
+
+表格只涵蓋本次已讀 operation；不代表完整 repository call graph，也不代表三種 backend 的 parity。尤其 influence threshold、quaternion normalization、FK schedule、root handling、normal generation 和 accumulation order 都需要 Numanoit-owned executable fixtures。
 ## 5. 必須逐項解決的 source differences
 
-1. **Euler quaternion product**：已直接讀取 MHR _euler_xyz_to_quaternion、Humanoit rig.js 的 Euler construction/mulQ、Momentum joint_state.cpp 的 Z→Y→X right-multiplication。三者的公式初步對應 qpre * qz * qy * qx；Momentum source 所寫 reverse-axis traversal 不等於最終 quaternion product 次序不同。仍建立單軸、雙軸、三軸非交換 rotation fixtures，將 source-level algebra 與 executable numeric evidence 分開標示。
+1. **Euler quaternion product**：MHR _euler_xyz_to_quaternion、Humanoit rig.js 的 Euler expansion，以及 Momentum joint_state.cpp 的 Z→Y→X right-multiplication，可作初步代數對照；Momentum 同段註解寫出的 Rpre * Rx * Ry * Rz 與 loop 實際乘法次序不一致（詳 §4.1）。在單軸、雙軸、三軸 non-commuting rotation fixtures 執行前，狀態維持 SOURCE-REVIEWED / NUMERIC-TEST-PENDING，不得稱為三者已驗證一致。
 2. **Quaternion convention**：xyzw/wxyz storage、Hamilton product operand order、pre-rotation 左右乘、normalization 時機。
 3. **FK schedule**：MHR uses precomputed fk_indices/fk_sizes; Humanoit loops joint array; Momentum source documents parent-before-child requirement. Validate acyclicity and either accept topological order or produce a schedule.
 4. **Root joint**：Humanoit special-cases parent < 0; MHR Torch and Momentum state constructor semantics must be compared on root offset/rotation/scale.
@@ -136,7 +163,7 @@ Synthetic tests 只能證明 kernel contract 和內部 consistency，不是 MHR 
 | MHR pure-Torch 與 PyMomentum-backed path 區分 | SOURCE-REVIEWED |
 | 主要數學 kernels source sampling | PARTIAL |
 | Humanoit body path consumers | PARTIAL |
-| Euler quaternion product | source formulas preliminarily align as qpre * qz * qy * qx; executable fixture PENDING |
+| Euler quaternion product | code-expression alignment is preliminary; Momentum inline comment conflicts with multiplication loop; executable fixtures PENDING |
 | FK/root/precision source differences | IDENTIFIED; TEST SPEC PENDING |
 | 完整各 consumer call graph | PENDING |
 | Native C math tests and fixtures | NOT STARTED |
