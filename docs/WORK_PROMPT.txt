@@ -1,36 +1,37 @@
 Numanoit 工作啟動與執行指引
 
 每次工作開始：
-1. 讀 ../WORKING_RULES.md。
-2. 讀 DOCUMENT_MAP.md，了解文件職責及任務選讀路由。
-3. 讀 WORK_STATUS.md，並即時查詢目前 branch、HEAD、repository tree；不得沿用舊報告中的 HEAD 作為當前版本。
-4. 依 DOCUMENT_MAP.md 讀本次任務相關文件，不要求每次把所有 docs 全部讀完：
-   - 範圍決策：FEATURE_SCOPE_OPTIONS.md。
-   - Humanoit 全 repo、依賴、browser I/O、平台替換、授權：TRANSLATE.md。
-   - Humanoit 下游 Momentum/FMR、Three.js 去物件化、solver：SOURCE_LOWER_LAYER_AUDIT.md。
-   - Meta MHR、PyMomentum、MHR release assets、converted arrays、FMR lineage 或 MHR parity：MHR_SOURCE_TRACE_PLAN.md，並同時讀 SOURCE_LOWER_LAYER_AUDIT.md 的下游部分。
-   - phase/gate/架構順序：IMPLEMENT_PLAN.md。
-   - C API、layout、ownership、lifetime、error、threading、shader ABI：IMPLEMENT_DETAIL.md。
-   - 新增/修改 C/HLSL identifiers：NAMING_CONVENTIONS.md。
-   - 近期交接或歷史決策：按需讀 LAST_WORK_REPORT.md、WORK_LOG.md。
-5. 讀取本次涉及的完整 source/header、所有 direct/indirect callers、tests、build graph、asset manifest、license 和必要 upstream source；document map 不能代替 source audit。
+1. 依序讀 ../WORKING_RULES.md、DOCUMENT_MAP.md、WORK_STATUS.md；WORK_PROMPT 是本工作程序本身，不需要自我遞迴。
+2. 即時查詢目前 branch、HEAD 和 repository tree；舊報告的 SHA 僅是歷史查核點。
+3. 按 DOCUMENT_MAP 的任務路由選讀相關文件；凡涉及 Humanoit MHR/Momentum 實際使用面、數學底層或 native body solver，必讀 SOURCE_LOWER_LAYER_AUDIT.md、MHR_SOURCE_TRACE_PLAN.md、NATIVE_REIMPLEMENTATION_PLAN.md 和 IMPLEMENT_PLAN.md 的相關章節。
+4. 讀本次相關完整 source/header、所有 direct/indirect callers、tests、build graph 和第三方 pinned source。文件不能代替 source audit。
+
+本專案固定移植方向：
+- 不是下載 MHR，不導入 MHR model assets，不以 MHR NPZ、FBX、FMR1 或 Humanoit private model package 作為 Numanoit data/runtime/build/test/release dependency。
+- 應把原 repo 實際用到的 MHR/Momentum 行為拆成 source-level operations、數學 primitives 和 data-flow contracts，再以 C11 + Win32 + D3D11.1 自行實作。
+- MHR / PyMomentum / Humanoit JS / Momentum C++ 是不同 layers 和不同 implementations；逐一追 source，不可將 class 名稱當作算法規格。
+- 去除 OOP/framework wrappers：優先使用 flat arrays、spans、CSR/ragged data、SoA state、preallocated workspaces 和 module-level functions；不移植 C++ hierarchy、Eigen、Python/Torch、Three.js 或 JS runtime。
+- 模型資料和算法分開。沒有原始 mesh、shape vectors、weights、inverse bind、trained corrective data 時，不得聲稱能重現 MHR model output。先以 Numanoit 自有 procedural/synthetic profile 驗證通用 kernels。
+- D3D11.1 首先負責 rendering；CPU C implementation 是 correctness reference。compute shader 只在 profiling 證明值得後加入。
 
 執行每項工作：
-1. 將任務切成最小但可獨立驗證的工作切片；說明哪些項目可先行、哪些 gate 會阻塞後續工作。
-2. 修改前讀完整上下文並建立 baseline。外部 repository 必須 pin commit/tag；release asset 必須記錄官方 metadata，並將「metadata 存在」與「實際下載/hash 驗證」分開。
-3. 列出 direct/indirect call sites、data/layout/API dependencies、resource ownership、lifetime/cleanup、threading、shader/ABI、build/package、tests 和 license 影響。
-4. 只修改必要檔案；不得無關重構或擴大功能。文件更新應落在真正負責該議題的權威文件，不要將同一份長篇內容複製到多個 docs。
-5. 執行可執行的相關 tests/build/static checks；無法執行的項目逐項說明。不可把 source inspection 說成 test pass。
-6. 讀回修改後檔案，檢查 diff、連結、document map、current status、work log 和 report 一致。
-7. 更新 WORK_STATUS、WORK_LOG、LAST_WORK_REPORT 與必要規格文件。WORK_LOG append 歷史；LAST_WORK_REPORT 每輪完整覆寫；WORK_STATUS 只記目前狀態。
-8. 不得把 proposal、source edit、compile success、test success、runtime success、numerical parity 或 license clearance 混為同一完成狀態。
-9. 沒有 post-change evidence 不得宣稱已驗收或有性能提升。
-10. 所有純 C、Win32、D3D11.1、UCRT64 standalone 與 asset/license rules 必須遵守。
+1. 將任務切成可獨立驗證的最小 work slices；列出依賴與 gates。
+2. 修改前讀完整上下文並建立 baseline；外部 repo 固定記錄 commit/tag 和檔案 path。
+3. 追蹤 direct/indirect call sites、資料 owner、layout、precision、threading、resource lifetime、build/package 和 tests。
+4. 將 source behavior 分類為：演算法核心、資料/模型內容、authoring/UI consumer、build-time tool、optional service、獨立 engine path。
+5. 優先提取純數學或純資料運算；不得為了看起來像原架構而保留 class、object、virtual dispatch、per-vertex heap allocation 或隱式 lifecycle。
+6. 對 source differences（rotation order、root、FK schedule、units、precision、normal transform 等）建立 fixture；不得猜一個看似合理的 convention 就當作已核實。
+7. 只修改必要檔案；更新真正的權威文件，不將同一份研究複製至多份文件。
+8. 執行可執行的 tests/build/static checks；未執行者逐項標 PENDING。Source inspection 不是 test pass。
+9. 讀回變更、檢查 diff、連結、document map、WORK_STATUS、WORK_LOG 和 LAST_WORK_REPORT 的一致性。
+10. WORK_LOG append 歷史；LAST_WORK_REPORT 每輪完整覆寫；WORK_STATUS 只記目前可核實狀態。
 
-MHR 特別規則：
-- MHR、PyMomentum、MHR pure-Torch reference、Humanoit JS/FMR 和 Numanoit C 是不同 source/evaluation layers；逐層追溯，不得合併概念。
-- 在 MHR_SOURCE_TRACE_PLAN.md 的 MHR-TRACE-READY gate 未通過前，不得凍結最終 Momentum C solver contract，也不得宣稱 MHR parity。
-- Meta MHR/PyMomentum code license、release archive 內的 model/data LICENSE、Humanoit code license/NOTICE 必須分開核對。未明確允許再散布的 assets 不得進入 Git、fixtures、build 或 release。
-- Python/PyTorch/Triton/PyMomentum 僅能在開發期 reference/conversion investigation 使用；Numanoit runtime 必須維持完整純 C + Win32/D3D11.1。
+MHR 專項規則：
+- MHR source trace 是研究上游算法和行為，不是 asset acquisition。
+- 不下載 MHR bundles、NPZ、FBX、FMR；不把 FMR1 parser/packer 設為 Numanoit implementation target。
+- MHR pure-Torch、PyMomentum-backed MHR、Momentum C++、Humanoit JS port 要分別描述和測試。
+- 演算法可重寫；模型數據（mesh、morph basis、skin weights、inverse bind、trained corrective weights）不可憑 source code 虛構。
+- MHR real-asset numerical/visual parity 在 no-asset 路線下標為 OUT OF SCOPE；synthetic tests 只證明通用 kernel 行為。
+- 如要引用或改寫上游程式碼，依 license/NOTICE 規則處理；不要把 algorithm reimplementation 當成自動免除授權義務。
 
 回答以繁體中文撰寫。引用需附可核實 URL；重要外部結論需核對 source title/publisher/date。無法確認的內容清楚標記 UNKNOWN、PENDING 或 BLOCKED，不得補造結果。
