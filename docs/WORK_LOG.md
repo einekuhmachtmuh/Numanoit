@@ -344,3 +344,42 @@
 1. 將 Q-ABI/Q-ROT/TRS/CSR/LBS/normal 基本 fixture 轉成 machine-readable test vectors，獨立核算 expected values。
 2. 繼續追查 Humanoit 剩餘 entry points、garment/hair bridges、Epic branches、project persistence 和所有 indirect callers。
 3. 只有在 rotation/root/FK/precision/skin contracts 有 executable evidence 後，才凍結 native joint/FK API 並進入 N2。
+
+
+## 2026-12-29 — Correct skinning source boundaries and deepen primitive decomposition
+
+### 查核基準
+
+- 本輪開始時 Numanoit main HEAD：c180c504ee817b201ecaa042c71c2f32d104e4db；依序重新讀取四份啟動文件，並按任務路由重讀 SOURCE_LOWER_LAYER_AUDIT.md、MHR_SOURCE_TRACE_PLAN.md、NATIVE_REIMPLEMENTATION_PLAN.md、WORK_LOG.md 和前一份 LAST_WORK_REPORT.md。
+- 固定外部 source pins：Meta MHR 137525d1f27011afe65e475b9b3071518d43f954；Meta Momentum/PyMomentum d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6；Humanoit b802c2a8429c640fa871c23e3491e76a5778f9f4。這些只代表本輪逐檔檢查的 snapshot。
+- 直接檢查 Humanoit src/body/archive.js、scripts/body/pack.py、src/body/rig.js、src/posing/translate.js、src/epic/stance.js、src/math/mesh.js、src/body/index.js；並複核 Momentum joint_state.cpp/.h、skeleton.cpp、skeleton_state.cpp、transform.h、parameter_transform.cpp、skin_weights.cpp/.h、linear_skinning.cpp，及 MHR mhr/_torch_rig.py。
+
+### 新確認的 source facts 與既有誤述修正
+
+- Humanoit Momentum body data 的 writer scripts/body/pack.py 將 skin_weights 存入 weights、將 skin_indices 存入 jointIds；src/body/archive.js 檢查 weights.length === 73639 * 8。該 archive 的 offset 是 joint translation offset 欄位，並非 skin influence row offsets。
+- Humanoit src/body/rig.js::skin() 每個 vertex 固定讀 8 slots，遇 weight <= 1e-5 即 break；此 function 不讀 skin.offsets，因此不是 ragged LBS implementation。
+- Humanoit src/posing/translate.js::translatePose 是另一個獨立 pose-edit kernel：支援 optional skin offsets，若無 offsets 則 fallback 到固定 8 slots；它把 manual offset 轉成 parent rotating frame、沿 parent 累加 joint delta、更新 joints／optional skin matrix translations，再按 influences 傳播 vertex deltas。該 helper 被 src/body/index.js 和 src/epic/stance.js 呼叫，故是 Body/Epic shared utility，而非 rig.js LBS。
+- Humanoit src/math/mesh.js::applySkin4 使用 CSR offsets 取每 vertex 前四個 influences，對保留 weights 重新正規化；結果供 src/studio/rig-export.js::skinSurface / GLTF export 使用。這是 export adapter，不是 body CPU evaluator 的限制。
+- Momentum JointStateT::set 的 code loop 依 Z、Y、X 反向索引逐項右乘，實際 product 為 q_pre * q_z * q_y * q_x；joint_state.cpp 同段 inline comment 寫成 R_pre * R_x * R_y * R_z。Header 的 joint hierarchy 說明為 rz * ry * rx，與實際 loop 一致；故要精確記錄為 .cpp inline comment 局部錯誤，不能泛稱 header/code 全面互相衝突。仍未執行 Numanoit-owned non-commuting fixture。
+- Humanoit recursive tree 含有獨立 Epic engine、DNA/head、hair/clothing、project persistence、services 和 QA/scripts；本輪只確認上述 direct callers，不宣稱 N0 全 repo call graph 已結束。
+
+### 文件變更
+
+- docs/MHR_SOURCE_TRACE_PLAN.md（commit 1ef16ffff9595ec87491902fa6939859826c2c74）：修正 evaluator influence comparison；明確區分 fixed-8 body LBS、optional-CSR pose-edit helper 和 4-weight export path；加入相應 pinned source paths。
+- docs/SOURCE_LOWER_LAYER_AUDIT.md（commit e965dcb7bb8660685f9fcc29829e262fa29f5a2e）：修正 Body LBS 的資料格式描述；補充 Body/Epic 共用 translatePose call sites 和 kernel boundary。
+- docs/NATIVE_REIMPLEMENTATION_PLAN.md（commit a33e9d36cedd52ac2557997833af90368a437380）：新增 §4.3，將 TransformT、JointStateT、SkeletonStateT、ParameterTransformT、SkinWeights/applySSD、Torch modules、Humanoit createRig closure、translatePose、applySkin4 映射到 plain arrays、explicit workspace 和 function-oriented kernels；指出第一階段 visual FK 可排除 IK-only derivatives 與 wrapper lifecycle。
+- 本工作紀錄及狀態／交接文件隨後同步更新。
+
+### 驗證界線
+
+- 以上 source facts 由固定 commit 的實際檔案讀取支持；文件更新透過 GitHub contents API 完成。尚須 read-back 檢查所有被修改文件及最新 main tree。
+- 沒有新增 C/HLSL/build/test source；沒有執行 numeric fixtures、C build、UCRT64 build、Windows/D3D11 runtime、PE import audit、MHR parity 或 benchmark。
+- N1.1 仍是 specified manifest；machine-readable vectors、獨立 executable oracle 與 test runner 尚未建立或執行。N0 downstream call-site inventory 仍 PARTIAL。
+- 沒有下載或加入 MHR assets、FMR1 assets 或其他 legacy model data；沒有新增 runtime dependency。
+
+### 下一步
+
+1. 將 Q-ABI/Q-ROT/TRS/CSR/LBS/NRM 及 root/FK 小案例製作成 machine-readable vectors，expected outputs 由獨立 scalar reference／手算導出。
+2. 建立 source-difference matrix：MHR Torch、Momentum C++、Humanoit body rig、Humanoit translatePose 各自的 quaternion normalization、influence termination、FK schedule、precision、root 和 normal contract。
+3. 繼續 N0 對 editor entry points、auto-align subfeatures、garment/hair bridges、Epic/DNA、project persistence 和 indirect callers 的逐項 audit；保持 PARTIAL 直到有完整 evidence。
+4. N1 gate 通過後才凍結 C joint/FK/profile contract，進入 N2 scalar/math kernels。
