@@ -65,7 +65,6 @@ Proposed compile switch:
     #endif
 
 NM_ASSERT is for internal invariants only. Every external-input validation remains active in both build modes. Macro arguments must be side-effect-free; never place COM calls, allocation, validation, file writes, GPU calls or cleanup inside debug-only macros. build.sh debug/release modes are proposed and do not exist yet. Debug can enable symbols, allocation counters, D3D object labels and the optional D3D debug layer; missing debug-layer runtime must not alter required FL 11_1 or release behavior.
-- C has no exceptions: expected failures return status; multi-resource routines use one cleanup path and preserve the first failure while releasing everything already acquired.
 
 ## 1. Win32 application and platform layer
 
