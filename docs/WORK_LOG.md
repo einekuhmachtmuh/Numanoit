@@ -19,6 +19,7 @@
 - Read Humanoit license summary and Companion documentation to identify third-party, model/data and external tool boundaries.
 - Read Silk D3D_11_1_OPT_GUIDE and sampled its README, Makefile, implementation plan/detail, work status/log/report and naming conventions as engineering/document structure references.
 - Verified key Microsoft Learn pages for D3D11.1 feature overview, timestamp/disjoint query behavior, WinHTTP and IFileOpenDialog.
+- Further verified D3D11CreateDevice (explicit FL 11_1 request; NULL feature-level list omits 11_1), SHGetKnownFolderPath, QueryPerformanceCounter, and BCryptOpenAlgorithmProvider/CreateHash/HashData/FinishHash/CloseAlgorithmProvider/GenRandom. The official API links were added to TRANSLATE.md; corresponding handle/path ownership is noted.
 
 ### Documentation created
 
@@ -48,4 +49,4 @@
 - No Numanoit C source or shader was created.
 - No MSYS2 UCRT64 compiler, Windows SDK/D3D runtime or Windows machine was used.
 - No build, test, D3D11 runtime, PE import audit, standalone run or performance measurement was executed.
-- The Humanoit audit is broad but not complete: the entire lockfile transitive graph, every source call site, every project migration path, all built-in asset manifests and all shader passes remain to be inventoried.
+- The Humanoit audit is broad but not complete: package-lock counts and major transitive groups are recorded, but consumer/source attribution, every source call site, every project migration path, all built-in asset manifests and all shader passes remain to be inventoried.
