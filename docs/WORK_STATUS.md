@@ -8,7 +8,7 @@
 ## 1. Repository baseline
 
 - Repository: https://github.com/einekuhmachtmuh/Numanoit
-- 本輪啟動時 main HEAD 為 eab5041a49c57eb754788f2ea91834889b830198；本輪文件更新後的最新 HEAD 以本報告所記錄的最終 GitHub ref 查核結果為準。下一輪仍須重新查詢 branch、HEAD 和 tree。
+- 本輪文件收斂開始時 main HEAD 為 eab5041a49c57eb754788f2ea91834889b830198；本輪文件 read-back baseline、tree 與連結／標題檢查結果記於 LAST_WORK_REPORT.md。該報告最後更新會再新增一筆 commit；下一輪仍須重新查詢 branch、HEAD 和 tree。
 - Repository tree 目前只有 README、工程規則和規劃／研究文件；沒有 Numanoit C source/header、HLSL、build script、test source、runtime executable 或已驗證的 native model profile。
 - 本輪只更新規劃與研究文件。沒有執行 MSYS2 UCRT64 build、Windows runtime、D3D11.1 device test、PE import audit、unit test 或 performance benchmark。
 - Source inspection 不等於 implementation、build 或 test pass。
