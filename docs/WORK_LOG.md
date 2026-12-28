@@ -117,3 +117,50 @@
 - No UCRT64 compiler build, unit test, Windows/D3D11 runtime test, PE import audit, clean VM test or performance measurement was executed.
 - Source audit is deeper for the Momentum first-body path but is not exhaustive for all Humanoit call sites, shader passes, asset packages, hair grooming internals, pattern/sewing internals, storage migrations or every dependency consumer.
 - Option B approval does not approve .humanoit compatibility or MHR asset redistribution.
+
+## 2026-12-28 — Document routing and MHR upstream trace preparation
+
+### 起始與查核基準
+
+- 本輪工作開始時 Numanoit main HEAD：`51a9791d975a97329369f24eeef42999dd74ef83`。
+- 建立文件地圖與 MHR trace plan 前的 main HEAD：`a09611ce30c4dbc0ef2b371a5a15700093641a2b`。
+- Meta MHR：tag `v1.2.2`，commit `137525d1f27011afe65e475b9b3071518d43f954`。
+- Meta Momentum/PyMomentum：tag `v0.1.114`，commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
+- Humanoit 1.4.0：commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`。
+- Silk 工程文件參考：branch `native-d3d11-stable-0.0`，查核 HEAD `40c08efaf926e120814f2e01ca3693ae4b16982b`。
+
+### Document routing changes
+
+- 新增 `docs/DOCUMENT_MAP.md`：逐份定義 README、WORKING_RULES、WORK_PROMPT、DOCUMENT_MAP、WORK_STATUS、FEATURE_SCOPE_OPTIONS、TRANSLATE、SOURCE_LOWER_LAYER_AUDIT、MHR_SOURCE_TRACE_PLAN、IMPLEMENT_PLAN、IMPLEMENT_DETAIL、NAMING_CONVENTIONS、WORK_LOG、LAST_WORK_REPORT 的唯一主要職責、何時閱讀、不可越權的範圍。
+- 更新 WORKING_RULES.md：每次固定讀取 rules/prompt/document map/status，再依任務路由選讀，不再以讀完大部分 docs 作為每項工作的粗略方式。
+- 重寫 `docs/WORK_PROMPT.txt`：加入 task routing、source/readback、MHR 分層追溯和 trace gate。
+- 更新 README.md 文件入口，加入 DOCUMENT_MAP 和 MHR_SOURCE_TRACE_PLAN。
+- 明確定義 source/code、model/data、converted assets 的 provenance/license 必須分開。
+
+### MHR upstream source findings
+
+- MHR v1.2.2 converted release 提供 common bundle 和 LOD0 bundle；Meta 的 release check source 把兩者分別映射到 `rig.npz` 和 `lod0.npz`。
+- GitHub release metadata：common ZIP 241,332 bytes，SHA-256 `e8fa874ccdaa12a87ee830d5aac84581c68bde6dceb919836d75c39671c05724`；LOD0 ZIP 105,456,872 bytes，SHA-256 `9fb40c41bb2a629c670c2133bde36341546ee37a08ed0128ea2cbe3eb8fb9183`。本輪沒有下載 bytes 或重算本地 hash。
+- MHR v1.2.2 `pixi.lock` 固定 PyMomentum 0.1.114 platform package variants；`convert_assets.py` 會把 source Momentum version 記入 rig data。
+- 分清 MHR pure-Torch (`mhr._model.MHR`/`_torch_rig.TorchCharacter`) 和 PyMomentum-backed (`mhr.mhr.MHR`/`pymomentum.torch.character.Character`) evaluation paths；官方 test `scripts/tests/test_torch_rig_parity.py` 比較兩者在 real assets 下的 vertices、skeleton state 和 input gradients。
+- PyMomentum C++ character/parameter transform/joint/skeleton/skinning/blend-shape source、PyMomentum geometry bindings、Torch/Triton backend 是不同層；目前只讀取了關鍵檔案，完整 call graph 未完成。
+- Humanoit `scripts/body/pack.py` 取 NPZ 組成 FMR1；`archive.js` 解析 FMR1；`rig.js` 是 MHR v1.2.2 的 JS evaluation path；`body/index.js` 另疊 Humanoit-specific sculpt/forefoot/fairing/height normalization/normal/UV handling。
+- MHR repository code license Apache-2.0、Momentum/PyMomentum repository code license MIT 是不同授權；release ZIP 內 embedded model/data LICENSE 尚未讀取，distribution rights 不作推論。
+
+### Planning and specification changes
+
+- 新增 `docs/MHR_SOURCE_TRACE_PLAN.md`：建立 Meta raw assets → PyMomentum conversion → MHR pure-Torch/PyMomentum-backed references → Humanoit NPZ/FMR1/JS → Numanoit C 的資料鏈和 call graph；列出欄位 lineage、算法 trace、asset checks、license gates、M0–M8 phases、MHR-TRACE-READY 條件和下一個 M1/M2 work slice。
+- 更新 `IMPLEMENT_PLAN.md` Phase 0：MHR upstream trace gate 必須在 Momentum C solver contract freeze 前通過；Win32 shell、D3D11.1 static renderer 和 synthetic foundation 可平行。
+- 更新 Phase 4：真實 MHR parity 需 MHR-TRACE-READY、local bytes/hash/license/source revisions 驗證；不以 public release metadata 取代實際驗證。
+- 更新 `IMPLEMENT_DETAIL.md`：說明 FMR1 是 Humanoit repack，不是 Meta MHR canonical NPZ schema；現有 Momentum field/order 暫屬 provisional。
+- 更新 `SOURCE_LOWER_LAYER_AUDIT.md`：將範圍界定為 Humanoit downstream audit，修正 MHR upstream source blocker 說法並連結新 plan。
+- 更新 `TRANSLATE.md`：連結獨立 MHR upstream trace plan，避免混淆各層 evaluator。
+
+### Validation and limitations
+
+- GitHub write operations succeeded for the new files and updated core documents; each document will be read back in the final verification pass.
+- 本輪沒有下載 common/LOD0/原始 assets.zip，沒有本地 digest verification 或 archive license inspection。
+- 沒有執行 Meta parity test、Humanoit JS runtime comparison 或 Numanoit C tests。
+- 沒有建立 Numanoit C/HLSL/build/test source，沒有 UCRT64 build、Windows/D3D11 runtime、PE audit 或 benchmark。
+- MHR_SOURCE_TRACE_PLAN 是準備規劃，不是完整低階 source audit；PyMomentum 的 C++/binding/Torch/Triton 呼叫鏈及全部數值語意仍待逐步追蹤。
+- MHR code license、PyMomentum code license、model-data embedded license 和 generated asset redistribution rights 沒有合併判定；模型散布仍 pending。
