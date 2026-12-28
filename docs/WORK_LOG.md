@@ -297,3 +297,5 @@
 - Markdown relative-link scan：0 broken relative links；heading-level scan：0 level jumps。
 - MHR_SOURCE_TRACE_PLAN.md 加入的 Momentum、MHR、Humanoit pinned file URLs 對應本輪實際 fetch/read 的 source paths 和固定 commit。
 - 這些是文件／source read-back checks，不是 C build、unit test、numeric fixture execution、D3D runtime 或 parity test。
+
+- **狀態更正**：本節前一段「尚未完成該 read-back」是中途記錄；後續逐檔 read-back 已完成，以上檢查結果取代該暫時狀態。
