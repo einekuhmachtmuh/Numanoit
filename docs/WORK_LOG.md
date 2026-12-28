@@ -206,3 +206,11 @@
 - 沒有建立 C/HLSL/build/test source，沒有 UCRT64 build、C tests、Windows/D3D11 runtime、PE audit 或 benchmark。
 - Source trace 和 consumer inventory 是 PARTIAL；本輪讀取了關鍵函式和 consumer samples，仍需完成完整 call-site inventory 和 fixtures。
 - 沒有做 MHR real-asset numerical/visual parity，且該項在目前 no-asset direction 下 OUT OF SCOPE。
+
+### Final repository read-back verification
+
+- Final verification before this log entry: main HEAD 7ecd1c0e8db5c8e734ee6996e54007766a14de8b; recursive tree was not truncated and contained 15 tracked blobs.
+- Re-fetched all 13 changed/current documents from main. All were readable; Markdown inline-code delimiter counts were even; no per-line unmatched backticks; no broken relative links were found by the repository-path check; no literal `\\n` row separators remained.
+- Duplicate section headings in WORK_LOG are expected because the log is append-only and each dated work slice uses the same subsection labels.
+- GitHub compare from the task-start HEAD e7a7aae1a54beeeaeea193a0b4bdc72f0314eb0e to the verified HEAD showed 18 commits ahead, 0 behind, and 13 changed files (including one new plan document).
+- This is documentation/source-inspection verification only. It is not a C build, numerical unit test, Windows/D3D11 runtime test, model parity result or performance benchmark.
