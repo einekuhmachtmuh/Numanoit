@@ -343,3 +343,50 @@ MHR pure-Torch and PyMomentum-backed evaluation are separate paths; Humanoit JS/
 本文件中的 FMR1 layout、固定 vertex/joint/channel counts 和 MHR-specific packed arrays 都是 Humanoit legacy behavior evidence，不是 Numanoit binary contract。Numanoit core 必須使用 generic count/layout kernels 和自有 versioned model profile。實際納入的下游 consumers 已擴展到 pose preset generation、manual translation、auto-align joint mapping、skeleton overlay、region/material fields、body momentum calculations；這些分別屬於 build-time tool、geometry consumer、UI projection 或獨立 physics kernel，不能統稱 MHR solver。
 
 不因某個 service 使用 Momentum/Python virtualenv 就判定它屬於 MHR；services/character-head、character-dna、character-body 以及 Epic engine 必須按輸入格式和實際 imports 分別查核。Consumer inventory 目前仍是 PARTIAL。
+
+
+## 14. 2026-12-28 深入 consumer 與低階 primitive 查核
+
+本節補充已讀 source 的實際行為；不表示整個 repository 的 call graph 已全部完成。上游 evaluator 分層與數學細節以 MHR_SOURCE_TRACE_PLAN.md 為準，native kernel/data design 以 NATIVE_REIMPLEMENTATION_PLAN.md 為準。
+
+### 14.1 MHR backend 身分
+
+- mhr/_torch_rig.py 的 module docstring 說明 TorchCharacter 是 pure-PyTorch evaluation adapter，並註記 MHR runtime 尚未使用它。
+- mhr/mhr.py 的 production-facing MHR subclass 載入 PyMomentum geometry Character，再以 pymomentum.torch.character.Character 建立 backend。
+- parity test 用 assets 比較兩者的 vertices、skeleton state 和 gradients；沒有 assets 會 skip。本輪只讀 source，沒有執行測試。
+
+### 14.2 Primitive 還原，而非移植 class
+
+- Momentum TransformT 保存 quaternion、translation、uniform scale；composition 是 t1 + R(q1)(s1*t2)、q1*q2、s1*s2。它不是任意 affine matrix；只有 IO boundary 才轉成 4×4 matrix。
+- ParameterTransformT::apply 的 ModelParameters overload 實際計算 transform * parameters + offsets；offsets 在 header 已標 deprecated。MHR pure-Torch adapter 只做 matrix multiplication，joint translation offsets 放在 skeleton local build 階段，兩種 offset 不可混用。
+- JointStateT::set 建立 local translation、pre-rotation、XYZ rotation quaternion 和 exp2(log2Scale)，然後 compose parent transform。三份 source 的 Euler quaternion product 目前可對應到 qpre * qz * qy * qx；數值 fixture 尚未建立。
+- SkeletonStateT::set 以 joint array 單 pass 計算，明確要求 parent precedes child。Numanoit 必須 validator check parent indices / acyclicity，不能默默使用錯誤 ordering。
+- SkinWeights 固定 8 influences，文件稱 weight sum 應為 1，但 setter 不 enforce normalization，並靜默 drop 超過 8 的 influences；applySSD 以第一個 zero weight 結束。Numanoit core 不應複製靜默截斷。
+- Momentum LBS 先建立 world * inverseBind palette，再做 weighted point accumulation；mesh normal branch 使用線性 3×3 block，註解承認 non-uniform scale 時非正確 inverse-transpose。
+
+### 14.3 Humanoit downstream 的實際 feature boundary
+
+| Consumer | 已查到的具體使用 | Native decision |
+|---|---|---|
+| src/app/models.js → src/body/index.js → src/body/rig.js | body parameter map、shape、FK、correctives、LBS、canonical/render geometry finish | REIMPLEMENT as C data kernels |
+| src/body/regions.js、creases.js、forefoot.js、shape.js | region masks、pose-dependent fairing、forefoot/lip/profile correction | REIMPLEMENT as independent geometry kernels |
+| src/posing/translate.js | parent-frame manual offsets；同步 joints / skin matrices；按 influences 傳播 vertex deltas | REIMPLEMENT as independent pose-edit kernel |
+| src/app/auto-align/features.js、controls.js、appearance/projection.js、wizard/portrait-fit.js | joint/landmark projection、photo marks、fit parameter mapping | NATIVE UI/projection replacement；photo inference provider separate |
+| src/app/overlay.js / src/app/editor.js | skeleton/joint projection overlay | NATIVE debug/UI replacement |
+| src/app/control-finder.js / control-regions.js | neutral surface region -> semantic body control lookup | NATIVE UI/control mapping |
+| src/app/measurement-report.js | measurements、landmarks、keypoints | NATIVE typed records/UI |
+| src/studio/fabric.js、figure.js、stage.js | body regions/anchor fields、material generation、scene/render orchestration | CPU field kernels + HLSL + native renderer; no Three.js object graph |
+| src/dynamics/body-momentum.js → support-audit.js | body-link mechanics、finite-difference kinematics、wrench/work | SEPARATE physics feature, not Meta Momentum solver |
+| src/studio/rig-export.js::skinSurface | 4 influence skinIndex/skinWeight export attributes | EXPORT-ONLY conversion |
+
+Humanoit body/rig.js CPU skinning 的資料路徑可使用 skin.offsets/ragged influences；沒有 offsets 時讀固定 8-slot rows，並用 weight <= 1e-5 終止。獨立的 src/math/mesh.js::applySkin4 只保留每個 vertex 前四項並重新正規化，再交由 rig-export.js 寫 GLTF skin attributes。這不是 body evaluator 的 4-influence 限制。
+
+translatePose 使用 controlFrame 找 parent，將手動 offset 由 parent rotating frame 轉到 world axes，再沿 parent 累加 delta；vertex position 更新是 Σ(weight * jointDelta)。這個 path 不等同重新執行 FK 或 LBS，應有獨立 fixture 覆蓋 nested edits、skin weight rows 和 palette synchronization。
+
+bodyMomentum.js 是 Humanoit 的獨立 whole-body mechanics implementation；它建立 trunk/head/limb links，從 pose history 計算 linear/angular rates、force、spin 和 wrench。它不是 Meta Momentum 的 SkeletonState / LinearSkinning wrapper；其 feature scope 應單獨決策和驗收。
+
+### 14.4 本輪仍未完成的部分
+
+- Consumer call-site inventory 仍是 PARTIAL；尤其所有 runtime/editor entry points、auto-align subfeatures、studio materials、garment/hair bridges、Epic-specific branches 和 project persistence effects 尚未逐一閉合。
+- Euler algebra preliminary check 已完成；numeric fixtures、root behavior、FK schedule permutation、coordinate/unit boundary、precision/accumulation tolerance、normal behavior fixtures 尚未建立或執行。
+- 本輪沒有新增 C/HLSL/build/test source，沒有執行 build、unit tests、Windows/D3D11 runtime、PE audit 或 benchmark。
