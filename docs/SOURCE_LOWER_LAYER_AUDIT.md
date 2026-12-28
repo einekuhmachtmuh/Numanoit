@@ -1,6 +1,6 @@
 # Humanoit 第一階段核心功能：底層 source audit
 
-文件狀態：**source-level design audit；不是已移植程式碼，也不是 build/test 結果。**
+文件狀態：**Humanoit 下游 source-level design audit；不是已移植程式碼，也不是 build/test 結果。Meta MHR/PyMomentum 上游追溯方法另見 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)。**
 
 查核基準：
 - Humanoit 1.4.0：commit b802c2a8429c640fa871c23e3491e76a5778f9f4（2026-12-27）。
@@ -295,7 +295,7 @@ No golden output, timing or performance number is asserted until tests are creat
 
 ## 10. Blockers and unresolved decisions
 
-- MHR-derived FMR data is not included in the inspected Humanoit public tree (only body LICENSE/NOTICE); exact asset supply, hash and redistribution check remain pending.
+- Humanoit public Git tree does not track the generated `momentum.fmr`; its packer reads local MHR v1.2.2 `rig.npz` and `lod0.npz`. Meta's official MHR v1.2.2 release metadata lists the common bundle (`rig.npz`) and LOD0 bundle (`lod0.npz`) with sizes/digests, so an upstream source has been located. The bundles have not been downloaded or locally re-hashed in this work; their embedded `LICENSE.txt`, exact NPZ contents and redistribution conditions remain pending.
 - Whether Option B's first Body/Face milestone uses Momentum as the only initial engine or must also load Epic-format projects remains a separate scope/compatibility decision. This audit recommends Momentum as the first algorithm source, not a claim of Epic parity.
 - .humanoit read-only import vs native format-only policy is still not explicitly selected by the user. Option B selection alone does not resolve this.
 - Exact ZIP feature subset, ZIP64/data-descriptor support, extension policy and legacy schema migration require fixture inventory before code.
@@ -325,3 +325,20 @@ Humanoit 1.4.0 pinned:
 - [LICENSES.md](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/LICENSES.md)
 - [MHR body LICENSE.txt](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/public/body/LICENSE.txt)
 - [MHR body NOTICE.txt](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/public/body/NOTICE.txt)
+
+
+## 12. Meta MHR / PyMomentum upstream lineage boundary
+
+This document audits the **Humanoit downstream path** and its native translation implications. It does not claim a complete audit of Meta's MHR or Momentum/PyMomentum implementations. Their source relationships, pinned versions, field-level investigation procedure and MHR-TRACE-READY gate are specified in [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md).
+
+Initial pinned upstream refs:
+- [Meta MHR v1.2.2](https://github.com/facebookresearch/MHR/tree/v1.2.2), commit `137525d1f27011afe65e475b9b3071518d43f954`.
+- [Meta Momentum/PyMomentum v0.1.114](https://github.com/facebookresearch/momentum/tree/v0.1.114), commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`.
+- [Humanoit 1.4.0](https://github.com/azakhary/humanoit/tree/b802c2a8429c640fa871c23e3491e76a5778f9f4).
+
+Important distinction:
+- MHR pure-Torch evaluation (`mhr._model.MHR` + `mhr._torch_rig.TorchCharacter`) and MHR PyMomentum-backed evaluation (`mhr.mhr.MHR` + `pymomentum.torch.character.Character`) are separate implementations. Meta's v1.2.2 parity test compares them on real assets; neither may be confused with Humanoit's JavaScript port.
+- `scripts/body/pack.py` converts Meta's NPZ arrays into Humanoit FMR1. `src/body/rig.js` evaluates that repacked data; `src/body/index.js` adds Humanoit-specific shaping, fairing, normalization and rendering preparation.
+- The MHR v1.2.2 release lists `mhr-assets-v1-common.zip` and `mhr-assets-v1-lod0.zip`; release metadata exists, but the local binaries and embedded asset license were not verified in this task. Therefore the old statement "no upstream asset source found" is no longer accurate; the remaining blocker is local byte/license verification and full numerical lineage, not absence of a public release link.
+
+Do not freeze the final C Momentum solver contract or claim MHR parity until the upstream trace plan's MHR-TRACE-READY gate has passed.
