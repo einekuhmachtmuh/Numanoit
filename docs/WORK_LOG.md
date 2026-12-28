@@ -320,3 +320,27 @@
 
 - This trace covers Eigen quaternion and row-major sparse × vector source paths exercised by the examined Momentum types; it does not cover every Eigen architecture/SIMD specialization, compiler lowering, or runtime codegen.
 - No standalone Eigen/Momentum binary tests or Numanoit numeric fixtures were executed. Mathematical source expressions and documentation are evidence for planning, not a claim of bitwise or cross-backend numeric parity.
+
+## 2026-12-29 — N1 hand-calculable fixture specification
+
+### 起始狀態與依據
+- 本輪開始時 main HEAD：af1d8aca5e5269ee3f3285fcc7e2349635af9365；已依序讀取四份啟動文件，並重新讀取 NATIVE_REIMPLEMENTATION_PLAN.md、MHR_SOURCE_TRACE_PLAN.md、SOURCE_LOWER_LAYER_AUDIT.md、IMPLEMENT_PLAN.md、IMPLEMENT_DETAIL.md、LAST_WORK_REPORT.md 與 WORK_LOG.md。
+- 本輪 source baseline 沿用已固定的 MHR v1.2.2、Momentum/PyMomentum v0.1.114、Humanoit 1.4.0 與 Eigen 5.0.1 source pins；沒有將舊 commit 描述成最新 upstream。
+- 當前狀態仍是 source investigation/design；repository 沒有 Numanoit C/HLSL/build/test source。此輪只進行規劃文件深化。
+
+### 工作內容
+- 在 NATIVE_REIMPLEMENTATION_PLAN.md §7 新增 N1.1 fixture manifest，將抽象的「建立 numeric fixtures」拆成具體 ID、輸入、手算預期和待排除錯誤。
+- 覆蓋 quaternion xyzw ABI、constructor/layout 混淆、non-commuting qy*qx 與 qx*qy、normalization/invalid quaternion policy、TRS composition、multiple roots、parent-order permutation、malformed FK schedule、dense/CSR parameter map、floating reduction order、blend-shape accumulation、variable-length LBS、weight validation、triangle normal、coordinate/unit、Float32/Float64 precision。
+- 特別將 Momentum joint loop、header/comment、MHR pure-Torch 與 Humanoit JS 的 rotation semantics 對照規則寫明：source algebra agreement 不等於 executable numeric pass；expected outputs 不得由被測函式自行產生。
+- 更新 WORK_STATUS.md：明確標示 fixture manifest 已規格化，但 executable tests 仍未建立／未執行；C/HLSL/native implementation 仍 NOT STARTED。
+
+### 驗證界線
+- 本輪只更新規劃／狀態文件。沒有新增 C/HLSL/test source，沒有執行任何 numeric fixture、C build、UCRT64 build、Windows/D3D11 runtime、PE import audit 或 benchmark。
+- Fixture manifest 中的 expected values 是手算規格；實際 test oracle、machine-readable fixtures、C test runner 與 tolerance calibration 仍 PENDING。
+- N0 downstream consumer inventory 仍 PARTIAL；未宣稱完整 call graph、所有 editor feature、Epic branch 或 persistence dependency 已閉合。
+- 沒有下載 MHR assets、沒有加入任何 model data 或 runtime dependency。
+
+### 下一步
+1. 將 Q-ABI/Q-ROT/TRS/CSR/LBS/normal 基本 fixture 轉成 machine-readable test vectors，獨立核算 expected values。
+2. 繼續追查 Humanoit 剩餘 entry points、garment/hair bridges、Epic branches、project persistence 和所有 indirect callers。
+3. 只有在 rotation/root/FK/precision/skin contracts 有 executable evidence 後，才凍結 native joint/FK API 並進入 N2。
