@@ -250,3 +250,42 @@
 - N0 consumer inventory 仍為 PARTIAL；尚須逐一關閉各 runtime/editor entry points、auto-align subfeatures、studio material fields、garment/hair bridges、Epic branches、persistence effects 和 native replacement decisions。
 - N1 fixtures 尚未建立或執行：1/2/4/7-joint parent-tree ordering、root local/world behavior、單軸/雙軸/三軸非交換 rotations、pre-rotation、uniform scale、coordinate/unit conversion、inverse-bind palette、ragged/zero/invalid influences、normal transforms、Float32/Float64 accumulation tolerance。
 - 不可把 source algebra comparison 寫成 executable pass；不得宣稱 Humanoit/MHR real-model parity。
+## 2026-12-29 — Primitive source trace and document authority consolidation
+
+### 查核基準與來源
+
+- 本輪開始時 Numanoit main HEAD：eab5041a49c57eb754788f2ea91834889b830198；啟動時依序讀取 WORKING_RULES.md、WORK_PROMPT.txt、DOCUMENT_MAP.md、WORK_STATUS.md。
+- 固定外部 source refs：Meta MHR v1.2.2 137525d1f27011afe65e475b9b3071518d43f954；Meta Momentum/PyMomentum v0.1.114 d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6；Humanoit 1.4.0 b802c2a8429c640fa871c23e3491e76a5778f9f4。
+- 直接讀取 Momentum transform.h/.cpp、types.h、joint_state.h/.cpp、skeleton.h/.cpp、skeleton_state.cpp、parameter_transform.h/.cpp、skin_weights.h/.cpp、linear_skinning.cpp；MHR _torch_rig.py/_model.py；Humanoit src/body/rig.js。這些檔案與 commit links 已集中於 MHR_SOURCE_TRACE_PLAN.md。
+- Numanoit repository tree 起始時只有 15 個 tracked blobs，沒有 C/HLSL/build/test source；本輪工作限於 source investigation 與文件規劃。
+
+### Source-level findings
+
+- Momentum TransformT 是 quaternion + translation + uniform scale；其 point/compose operations 可用純資料與 scalar/vector functions 重建，不需要移植 class 或 Eigen。
+- Eigen quaternion coeff storage 是 xyzw，但 constructor 次序為 wxyz；此差異必須在 native data/serialization/HLSL boundary 明訂。
+- Joint parameter vector 使用七個 channels [tx,ty,tz,rx,ry,rz,sc]；JointStateT 先組 local translation/pre-rotation/Euler rotation/exp2 scale，再與 parent state compose。
+- Momentum joint_state.cpp 的 loop 實際從 Z、Y、X 順序右乘，code expression 為 qpre*qz*qy*qx；同段 inline comment 卻聲稱 Rpre*Rx*Ry*Rz。此為已確認的 source comment/code inconsistency；numeric convention 尚未 fixture-verified。
+- SkeletonT constructor enforce parent index precedes child；SkeletonStateT::set 因此前提只做 single forward pass。MHR pure-Torch 使用 pmi level schedule；Humanoit JS 使用其 parent-index loop。
+- Momentum ParameterTransform 使用 row-major sparse matrix；ModelParameters overload 加 offsets，CharacterParameters overload 可再加 character offsets。MHR pure-Torch 是 dense matrix mapping，joint translation offsets 分開加入；Humanoit 累加 sparse row entries。
+- Skinning 差異：Momentum 固定 8 columns、setter 靜默 truncate、不 normalize、first exact zero break；MHR pure-Torch 使用 >1e-5 mask/scatter；Humanoit fixed-slot path 用 <=1e-5 break，另有 ragged offsets path。Humanoit export 4-weight path 不等於 CPU core limit。Momentum normal path 對 non-uniform scale 有 source TODO caveat。
+- No legacy truncation/threshold/parallel runtime wrapper is adopted as Numanoit contract; native core direction remains validated variable-length CSR/ragged data.
+
+### 文件變更與去重
+
+- WORKING_RULES.md：明確劃分 downstream audit、upstream trace、native plan 的權威邊界。
+- docs/WORK_PROMPT.txt：保留工作程序，固定移植原則改成引用工程規則與 specialist documents。
+- docs/MHR_SOURCE_TRACE_PLAN.md：加入 Momentum primitive representation/operations、rotation comment inconsistency、FK/parameter-map/skinning details 和三 evaluator comparison。
+- docs/SOURCE_LOWER_LAYER_AUDIT.md：移除重複的 upstream primitive facts，保留 backend identity 與 Humanoit downstream consumers。
+- docs/NATIVE_REIMPLEMENTATION_PLAN.md：Joint/FK section 改成 Numanoit contract；native risk section 引用 upstream canonical source trace。
+- docs/TRANSLATE.md：刪除重複 body/MHR solver audit，回歸 whole-repository platform/dependency/license overview。
+- docs/IMPLEMENT_PLAN.md：Phase 0/4 改為引用 N0/N1、N2–N5 technical gates，不再維護第二套詳細 body solver gates。
+- docs/DOCUMENT_MAP.md：重寫文件職責、權威邊界與任務路由。
+- docs/WORK_STATUS.md：更新日期、狀態、source code/comment discrepancy、下一步 fixtures 和未執行項目。
+- docs/LAST_WORK_REPORT.md：覆寫成本輪完整交接摘要。
+
+### 驗證界線與剩餘工作
+
+- 本輪依 pinned source 直接讀碼；沒有執行 Numanoit C/C++ build、tests、runtime、D3D11.1、PE audit 或 benchmark。
+- 沒有新增 C/HLSL/build/test source，沒有取得或加入 MHR model assets，沒有新增第三方 runtime dependency。
+- 文件修改後仍須逐檔 read-back，檢查標題層級、relative links、跨文件狀態與最新 main HEAD；尚未完成該 read-back 前不得稱文件驗證完成。
+- 下一步優先是 N1 numeric fixtures 和 N0 downstream consumer coverage；source algebra preliminary check 不能替代 executable evidence。
