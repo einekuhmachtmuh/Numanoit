@@ -4,7 +4,7 @@
 
 ## 1. 先確認工作狀態
 
-1. 新工作先讀本文件、`docs/WORK_PROMPT.txt`、`docs/WORK_STATUS.md`、`docs/IMPLEMENT_PLAN.md)，再讀該工作涉及的 `TRANSLATE.md)、`IMPLEMENT_DETAIL.md)、`WORK_LOG.md) 與原始碼。
+1. 新工作先讀本文件、`docs/WORK_PROMPT.txt`、`docs/WORK_STATUS.md`、`docs/IMPLEMENT_PLAN.md`，再讀 `docs/FEATURE_SCOPE_OPTIONS.md` 與本次工作涉及的 `docs/TRANSLATE.md`、`docs/IMPLEMENT_DETAIL.md`、`docs/WORK_LOG.md` 及原始碼。
 2. 以 repository 當前 HEAD 為唯一 source of truth。舊報告、舊 log、其他 branch 或外部對話中的描述不能代表目前 source 狀態。
 3. 不得只因文件寫了某個函式、模組或功能，就聲稱它已存在。文件中的介面若尚未實作，必須標示 proposed。
 4. 修改前確認目標檔案、分支、既有內容、呼叫點、資料 owner、build inputs 與測試；不能以猜測覆寫既有檔案。
