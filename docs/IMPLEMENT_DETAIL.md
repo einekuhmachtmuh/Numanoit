@@ -177,14 +177,14 @@ Initial strategy: read-only .humanoit importer with synthetic fixtures, then wri
 
 ### 3.3 Momentum source data contract
 
-The inspected source path is src/body/index.js → src/body/archive.js → src/body/rig.js → shape/region/fairing/forefoot modules. The proposed native implementation uses flat contiguous arrays and preallocated workspace, not per-joint/per-vertex heap objects.
+The inspected downstream Humanoit path is src/body/index.js → src/body/archive.js → src/body/rig.js → shape/region/fairing/forefoot modules. Its FMR1 container is a Humanoit repack of MHR converted arrays, not the Meta MHR NPZ schema. The complete upstream chain (Meta MHR → PyMomentum → MHR reference paths → Humanoit pack/JS port) is being traced under [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md). Until its MHR-TRACE-READY gate passes, the following MHR-specific fields/order are provisional and must not be treated as a frozen universal contract. The proposed native implementation uses flat contiguous arrays and preallocated workspace, not per-joint/per-vertex heap objects.
 
 - FMR v1: gzip-wrapped FMR1 bytes; 4-byte magic, little-endian header size, UTF-8 JSON descriptor, aligned typed-array payload spans. Types seen are u8/i16/u16/u32/f32. Validate magic, version, header limit, duplicate descriptors, type, alignment, checked offset/count arithmetic, span bounds/overlap and expected dimensions before exposing any pointer.
 - Source dimensions include 73,639 canonical vertices, 8 weights and ids per canonical vertex, 127 joints, 204 rig parameter channels, 45 identity channels, 750 pose features and 3,000 hidden units. Do not hardcode these values as universal format rules; put them in the MHR v1 profile/version validator.
 - Keep welded canonical topology and UV-split render topology separate. Solver and normals use canonical topology; render attributes expand through baseIndex. Preserve all eight influences in the CPU solver; four-weight output is a separately named export limitation.
 - Preserve source order: parameter normalization/configuration → identity/shape blend → bind-space sculpt/corrections → FK/palette → corrective network (when enabled) → LBS → fairing → floor/height normalization → normals → render seam expansion.
 - Store immutable asset arrays separately from per-instance NmMhrWorkspace scratch. No per-frame allocation for fixed solver arrays. A result span is borrowed only until the next evaluation unless copied/transferred.
-- The actual FMR asset is not in the inspected Humanoit tree; tests start from synthetic fixtures. Model parity remains blocked until data/license/hash are verified.
+- Humanoit does not track the generated FMR asset in its public Git tree. Meta MHR v1.2.2 release metadata lists common and LOD0 bundles, but this does not prove local download/hash verification or model-data redistribution rights. Tests start from redistributable synthetic fixtures; real model parity remains blocked until the MHR trace plan and local asset/license gates pass.
 
 ## 4. D3D11.1 renderer
 
