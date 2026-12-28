@@ -2,84 +2,101 @@
 
 ## 結論
 
-本輪依序讀取 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md，確認 main branch、HEAD 和 repository tree；再依規則讀取上游 source trace、Humanoit downstream audit、native reimplementation plan、工作 log 與前次交接。
+本輪依序讀取 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md，確認 main branch、HEAD 與 repository tree；再依規則追讀 Meta MHR、Momentum/PyMomentum、Humanoit 的 pinned source，以及本專案三份權威研究／規劃文件。
 
-本輪主要工作是繼續把 OOP/framework abstraction 下沉到資料與 primitive operation，並修正既有 source audit 中一項重要的 influence-layout 混淆。確認結果：
+本輪完成兩項工作：
 
-- Humanoit Momentum body CPU LBS 是固定 8-slot，不是 CSR/ragged。
-- Humanoit translatePose 是獨立的 pose-edit kernel，支援 optional CSR offsets；由 Body 與 Epic stance 共用，不能把它的輸入格式歸到 rig.js LBS。
-- Humanoit applySkin4 是 4-slot GLTF/rig export adapter，不限制 CPU solver。
-- Momentum JointState loop 實際 product 是 q_pre * q_z * q_y * q_x；header 說明相符，但 joint_state.cpp inline comment 把後三者反寫成 Rx * Ry * Rz。這是局部 comment error，numeric fixture 仍未執行。
-- Native plan 新增 wrapper-to-data/kernel map，指定哪些 OOP/Framework 層可直接拿掉、哪些資料／數學行為必須保留。
+1. 修正 skin influence source boundary：Humanoit Momentum body CPU LBS 是 fixed 8-slot；optional CSR offsets 屬於獨立的 translatePose helper；4-slot applySkin4 屬於 export adapter。
+2. 把 OOP/framework wrappers 對應到 plain data、explicit workspace 和 primitive functions；並新增六項 machine-readable N1 starter vectors。
 
-本輪只更新規劃與研究文件，未新增 C/HLSL/build/test source，未執行任何 numeric tests 或 native build。
+沒有新增 Numanoit C/HLSL/build/test source，沒有執行 Numanoit implementation tests、build 或 runtime。
 
 ## 查核基準
 
 - Repository: https://github.com/einekuhmachtmuh/Numanoit
 - Branch: main
 - 本輪開始時 main HEAD：c180c504ee817b201ecaa042c71c2f32d104e4db
-- 本輪文件更新提交：
+- 本輪文件更新 commits：
   - MHR_SOURCE_TRACE_PLAN.md: 1ef16ffff9595ec87491902fa6939859826c2c74
   - SOURCE_LOWER_LAYER_AUDIT.md: e965dcb7bb8660685f9fcc29829e262fa29f5a2e
-  - NATIVE_REIMPLEMENTATION_PLAN.md: a33e9d36cedd52ac2557997833af90368a437380
-  - WORK_LOG.md: ebcf04126c5f29d5044f5c7d6beac4498e82c762
-- 固定 external source refs：Meta MHR 137525d1f27011afe65e475b9b3071518d43f954；Meta Momentum/PyMomentum d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6；Humanoit b802c2a8429c640fa871c23e3491e76a5778f9f4。這些只是已讀 snapshot，不宣稱是最新 upstream。
-- repository 目前只有 README、規則和規劃／研究文件；沒有 Numanoit C source/header、HLSL、build script、test source、executable 或可驗證 native model profile。
+  - NATIVE_REIMPLEMENTATION_PLAN.md wrapper map: a33e9d36cedd52ac2557997833af90368a437380
+  - WORK_LOG.md source-correction entry: ebcf04126c5f29d5044f5c7d6beac4498e82c762
+  - LAST_WORK_REPORT.md source-correction report: 4fbf374a4566ab3ca80c77e654a19ed7cdadaeeb
+  - WORK_STATUS.md source-correction status: 3262dff646fe2a86d2d4c304a0a5e095fb5c9db1
+  - docs/N1_CORE_FIXTURES.json: e82c23da18028e39bec49e3ee1bfe32b5c63fa85
+  - NATIVE_REIMPLEMENTATION_PLAN.md fixture link/status: d654ddef9610a58955b0155a34cfe0c926004318
+  - WORK_LOG.md fixture entry: ae4ec8470ef097a198d74f8659ce6519792757b8
+- External source pins：Meta MHR 137525d1f27011afe65e475b9b3071518d43f954；Meta Momentum/PyMomentum d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6；Humanoit b802c2a8429c640fa871c23e3491e76a5778f9f4。只代表本輪已讀 snapshot，不宣稱為最新 upstream。
 
 ## 本輪 source findings
 
 ### Humanoit body skinning / translation / export
 
-1. scripts/body/pack.py 將 MHR skin_weights 寫入 weights、skin_indices 寫入 jointIds；src/body/archive.js 驗證 weights.length === 73639 * 8。
-2. src/body/rig.js::skin() 固定每個 vertex 讀 8 slots，weight <= 1e-5 即 break。它沒有 skin.offsets/ragged LBS branch。
-3. src/body/archive.js 中單數 offset 是 joint translation offsets，不是 skin influence offsets。
-4. src/posing/translate.js::translatePose 接受 optional skin.offsets CSR spans；若沒有 offsets 則 fallback 固定 8 slots。它將 manual offsets 轉到 parent rotating frame、累加 parent joint deltas、更新 joints 與 optional skin-matrix translation，再依 weights 傳播到 positions。src/body/index.js 與 src/epic/stance.js 均使用此 helper；它是 shared pose-edit kernel，與 rig.js LBS 分離。
-5. src/math/mesh.js::applySkin4 讀 CSR offsets，只取每 vertex 前四 influences 並重新正規化；src/studio/rig-export.js::skinSurface 將其用於 GLTF/Three.js export。不可把 4-slot export 格式當成 CPU solver contract。
+1. scripts/body/pack.py 將 MHR skin_weights 存入 weights、skin_indices 存入 jointIds；src/body/archive.js 驗證 weights.length === 73639 * 8。
+2. src/body/rig.js::skin() 固定每個 vertex 讀 8 slots，weight <= 1e-5 即 break；它沒有 skin.offsets/ragged LBS branch。
+3. src/body/archive.js 的單數 offset 是 joint translation offsets，不是 skin influence row offsets。
+4. src/posing/translate.js::translatePose 是獨立 pose-edit kernel，可接受 optional skin.offsets CSR rows；沒有 offsets 時 fallback 到固定 8 slots。它將 manual offsets 轉到 parent rotating frame、累加 parent joint delta、更新 joints 與 optional skin-matrix translation，再依 weights 傳播 vertex delta。src/body/index.js 和 src/epic/stance.js 均使用這個 helper，因此它是 Body/Epic shared utility，不是 rig.js LBS。
+5. src/math/mesh.js::applySkin4 使用 CSR offsets，只取每 vertex 前四項並重新正規化；src/studio/rig-export.js::skinSurface 把結果用於 GLTF/Three.js export。此 export adapter 不限制 CPU body evaluator。
 
-### Momentum rotation / FK / math primitives
+### Momentum rotation / FK
 
-- JointStateT::set 以 local translation、pre-rotation、Euler channels 和 exp2 scale 建立 local transform，再和 parent transform compose。
-- loop 從 Z、Y、X 依序 right-multiply，實際 quaternion product 為 q_pre * q_z * q_y * q_x。
-- joint_state.h 對 rotation order 的說明是 rz * ry * rx，與 loop 一致；joint_state.cpp 同一 loop 的 inline comment 卻寫 R_pre * R_x * R_y * R_z。來源矛盾是該行註解，而不是 header 與 executable loop 互相衝突。
-- SkeletonT constructor enforce parent index < child index；SkeletonStateT::set 因此前提做單一 forward pass。Numanoit 應自行驗證並建立 schedule，不依賴未驗證的隱含排序。
-- TransformT、ParameterTransformT、SkinWeights、applySSD 的詳細 source semantics 保留在 MHR_SOURCE_TRACE_PLAN.md；不把 Eigen、STL、Dispenso、C++ templates 或 framework lifecycle 移入 Numanoit。
+- Momentum JointStateT::set 的 loop 依 Z、Y、X 反向索引逐項 right-multiply，實際 product 是 q_pre * q_z * q_y * q_x。
+- joint_state.h 的 rz * ry * rx 說明與 loop 相符；joint_state.cpp 同段 inline comment 卻錯寫 R_pre * R_x * R_y * R_z。已精確定位為 cpp inline comment 的局部錯誤。
+- SkeletonT constructor enforce parent index < child index，SkeletonStateT 因此前提做單一 forward pass；Numanoit 仍須自行驗證並產生 FK schedule。
+- TransformT、ParameterTransformT、SkinWeights/applySSD 的 low-level semantics 已記錄於 MHR_SOURCE_TRACE_PLAN.md；不移植 Eigen、STL、C++ template、Dispenso 或 framework lifecycle。
 
 ## Native decomposition planning
 
-NATIVE_REIMPLEMENTATION_PLAN.md 新增 §4.3，將主要 wrapper 對應到 plain data 與 primitive functions：
-
-- TransformT → quaternion/translation/scale arrays、transform compose/point kernels；一般 affine palette 保持 3×4 data。
-- JointStateT → joint definition arrays、local/world TRS arrays；第一個 visual FK slice 不需要 IK/Jacobian-only derivative axes。
-- SkeletonT/SkeletonStateT → parent-index array、validated topological FK schedule 和 forward loop，不建立 joint object tree。
-- ParameterTransformT → dense/CSR numeric arrays；names、ParameterSet、pose constraints、solver active sets 是 optional editor/solver metadata，不塞進核心算術。
-- SkinWeights/applySSD → validated CSR influences、獨立 skin palette 和 LBS functions；不移植 fixed-8/truncation/Dispenso/vector allocation。
-- MHR Torch modules → typed array views/loops；不移植 Tensor、nn.Module、autograd、index-add framework。
-- Humanoit createRig closure → explicit NmBodyWorkspace 擁有 scratch/cache；拆成 state、corrective、palette、LBS kernels。
+NATIVE_REIMPLEMENTATION_PLAN.md 新增 §4.3 wrapper-to-data/kernel map：
+- TransformT → quaternion/translation/scale arrays、transform compose/point kernels；general affine palette 以明確 3×4 data 表示。
+- JointStateT → joint definition arrays、local/world TRS arrays；視覺 FK 第一 slice 不需 IK/Jacobian-only derivative axes。
+- SkeletonT/SkeletonStateT → parent-index arrays、validated topological schedule 和 forward loop。
+- ParameterTransformT → dense/CSR numeric arrays；names、ParameterSet、pose constraints、solver active set 留在 optional authoring/solver layer。
+- SkinWeights/applySSD → validated CSR influences、獨立 palette 與 LBS functions；不移植 fixed-eight/truncation/Dispenso/per-call vector allocation。
+- Torch modules → typed array views/loops；不移植 Tensor、nn.Module、autograd、device lifecycle。
+- Humanoit createRig closure → explicit NmBodyWorkspace；拆分 state、corrective、palette、LBS kernels。
 - translatePose → 獨立 shared pose-edit kernel；applySkin4 → export-only adapter。
 
-此 mapping 不代表上述 native symbols 已實作；它只是將 source responsibility 明確分配。
+這些都是 proposed decomposition，並非已實作 C symbols。
+
+## Machine-readable N1 starter vectors
+
+新增 docs/N1_CORE_FIXTURES.json，包含六項 input/expected-output records：
+
+| Fixture | 覆蓋內容 |
+|---|---|
+| Q-ABI-01 | xyzw identity 與 X/Y/Z 90° quaternion |
+| Q-ROT-02 | qy*qx、qx*qy Hamilton products 和 ez basis rotation |
+| TRS-04 | parent/child uniform-scale transform composition |
+| CSR-07 | CSR matrix-vector product plus offset |
+| LBS-10 | two-influence affine weighted point skinning |
+| NRM-12 | single triangle cross product 與 area-weighted vertex normals |
+
+Q-ROT-02 已用獨立 scalar quaternion calculation 核算；其他 vectors 的預期值逐項手算。檔案標示 expected values 為 independently checked、implementation execution 為 NOT_RUN、tolerances 為 PROPOSED_NOT_CALIBRATED。這不是 C tests 或 implementation PASS。
+
+仍待轉成 machine-readable records：Q-NORM-03、FK-05、FK-INVALID-06、CSR-ORDER-08、MORPH-09、LBS-EDGE-11、SPACE-13、PREC-14。
 
 ## 文件更新
 
-1. docs/MHR_SOURCE_TRACE_PLAN.md：更正三 evaluator influence table；區分 fixed-8 body LBS、optional-CSR pose-edit 和 4-slot export；增加 pinned source paths。
-2. docs/SOURCE_LOWER_LAYER_AUDIT.md：修正 body CPU skinning source contract；補上 Body/Epic shared translatePose callers 與獨立 kernel description。
-3. docs/NATIVE_REIMPLEMENTATION_PLAN.md：新增 wrapper/data/kernel decomposition matrix；精確記錄 Momentum loop/comment 的局部差異；fixture manifest 狀態保持未執行。
-4. docs/WORK_LOG.md：append 本輪 source findings、文件提交、驗證界線與下一步。
-5. docs/WORK_STATUS.md：本輪最後同步目前狀態和下一個工作項目。
+1. docs/MHR_SOURCE_TRACE_PLAN.md：修正 evaluator influence comparison；區分 fixed-8 body LBS、optional-CSR pose-edit 與 4-slot export。
+2. docs/SOURCE_LOWER_LAYER_AUDIT.md：修正 body CPU skinning source contract；補充 Body/Epic shared translatePose call sites。
+3. docs/NATIVE_REIMPLEMENTATION_PLAN.md：新增 §4.3 wrapper decomposition map，連結 machine-readable N1 vector file，更新 N1.1 completion status。
+4. docs/N1_CORE_FIXTURES.json：新增六項 machine-readable vectors。
+5. docs/WORK_LOG.md：append source correction 與 fixture-vector entries。
+6. docs/LAST_WORK_REPORT.md、docs/WORK_STATUS.md：同步交接與狀態。
 
 ## 驗證與限制
 
-- 所列 source facts 以 pinned repository commit 的實際檔案內容為據；更新透過 GitHub contents API 執行。
-- 仍須對本輪修改文件進行完整 read-back 和 recursive tree check；完成前不宣稱文件 read-back audit 結束。
-- 未建立 machine-readable fixture vectors、C test runner 或 C/HLSL source；未執行 numeric fixtures、C/UCRT64 build、Windows/D3D11 runtime、PE import audit、MHR parity 或 performance benchmark。
-- N1.1 目前只有 hand-calculable manifest；independent expected-value implementation 和 executable evidence 尚未建立。
-- N0 Humanoit downstream inventory 仍 PARTIAL；本輪確認數個 direct paths，不代表所有 editor、garment/hair、Epic/DNA、services、persistence 和 indirect callers 已閉合。
-- 未下載或加入 MHR model assets、FMR1 assets 或其他 legacy model data；沒有新增 runtime dependency。
+- 本輪所列 source facts 由 pinned commit 實際 source reads 支持；machine-readable JSON 已由 JSON parser 驗證可解析，並以獨立 scalar arithmetic／手算核對所列 expected values。
+- 文件與 JSON 已經 GitHub contents API 寫入；本輪最後仍須做 read-back、latest HEAD 和 recursive tree check。
+- 沒有 Numanoit C/HLSL/build/test source；沒有執行 fixture runner、C/UCRT64 build、Windows/D3D11 runtime、PE import audit、MHR parity 或 benchmark。
+- N1.1 只有六項 machine-readable starter vectors；remaining fixtures、test harness 和 tolerance calibration 尚未完成。
+- N0 Humanoit consumer inventory 仍 PARTIAL；本輪不宣稱所有 editor、garment/hair、Epic/DNA、services、project persistence 和 indirect callers 已查完。
+- 沒有下載或加入 MHR/FMR1 model assets，也沒有新增 runtime dependency。
 
 ## 下一步
 
-1. 將 Q-ABI/Q-ROT/TRS/CSR/LBS/NRM 與 root/FK toy cases 轉為 machine-readable test vectors，expected values 必須獨立推導。
-2. 補完 source-difference matrix，尤其 quaternion normalization、influence termination、FK schedule、root、precision/accumulation 和 normal policies。
-3. 持續完成 N0 downstream consumer inventory，追完 editor entry points、auto-align、garment/hair bridges、Epic/DNA、project persistence 和 indirect callers。
-4. N1 fixtures 有 executable evidence 後才凍結 joint/FK/profile contract，再進入 N2 C scalar/math kernels。
+1. 把 FK-05/FK-INVALID-06、Q-NORM-03、CSR-ORDER-08、MORPH-09、LBS-EDGE-11、SPACE-13、PREC-14 轉為 machine-readable records。
+2. 為每個 kernel 分別定義 Float32/Float64 tolerances、absolute/relative/RMS/max reporting 和 compiler FP policy；在獨立 scalar oracle 固定後才校準。
+3. 繼續 N0 downstream consumer inventory：editor entry points、auto-align subfeatures、garment/hair bridges、Epic/DNA branches、project persistence 和 indirect callers。
+4. 通過 N1 numeric fixture gate 後才凍結 joint/FK/profile contract，再進入 N2 C scalar/math kernels。
