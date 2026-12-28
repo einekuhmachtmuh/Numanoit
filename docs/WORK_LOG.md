@@ -383,3 +383,11 @@
 2. 建立 source-difference matrix：MHR Torch、Momentum C++、Humanoit body rig、Humanoit translatePose 各自的 quaternion normalization、influence termination、FK schedule、precision、root 和 normal contract。
 3. 繼續 N0 對 editor entry points、auto-align subfeatures、garment/hair bridges、Epic/DNA、project persistence 和 indirect callers 的逐項 audit；保持 PARTIAL 直到有完整 evidence。
 4. N1 gate 通過後才凍結 C joint/FK/profile contract，進入 N2 scalar/math kernels。
+
+
+### N1 machine-readable core fixture starter set
+
+- 新增 docs/N1_CORE_FIXTURES.json（commit e82c23da18028e39bec49e3ee1bfe32b5c63fa85），提供 Q-ABI-01、Q-ROT-02、TRS-04、CSR-07、LBS-10、NRM-12 六項 machine-readable input/expected-output records。
+- Q-ROT-02 的 Hamilton products 與 ez basis rotations 另以獨立 scalar quaternion arithmetic 核算；TRS-04、CSR-07、LBS-10、NRM-12 的預期結果亦逐項手算。JSON 可被 parse；expected values 只屬 fixture specification。
+- 更新 NATIVE_REIMPLEMENTATION_PLAN.md（commit d654ddef9610a58955b0155a34cfe0c926004318），在 N1.1 manifest 連結 JSON，標示已涵蓋的六項 starter vectors、其餘待轉換 fixture IDs，以及 tolerance 尚未 calibration。
+- 尚無 C test source／fixture runner，沒有把 vectors 對任何 Numanoit implementation 執行；Float32/Float64 tolerances 只是初始 proposal。N1 gate 未完成。
