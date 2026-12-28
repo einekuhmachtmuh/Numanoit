@@ -11,7 +11,7 @@
 - Repository: https://github.com/einekuhmachtmuh/Numanoit
 - Branch: `main`
 - 本輪開始時 main HEAD：`af1d8aca5e5269ee3f3285fcc7e2349635af9365`
-- 本輪沿用的外部 source pins：MHR v1.2.2 `137525d1f27011afe65e475b9b3071518d43f954)；Momentum/PyMomentum v0.1.114 `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`；Humanoit 1.4.0 `b802c2a8429c640fa871c23e3491e76a5778f9f4`；Eigen 5.0.1 `bc3b39870ecb690a623a3f49149a358b95c5781d`.
+- 本輪沿用的外部 source pins：MHR v1.2.2 `137525d1f27011afe65e475b9b3071518d43f954`；Momentum/PyMomentum v0.1.114 `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`；Humanoit 1.4.0 `b802c2a8429c640fa871c23e3491e76a5778f9f4`；Eigen 5.0.1 `bc3b39870ecb690a623a3f49149a358b95c5781d`.
 - 以上 external pins 是既有 source trace 的固定查核版本，不宣稱為最新 upstream。
 - 本輪開始時 repository 仍只有規劃／研究文件，沒有 Numanoit C/HLSL/build/test source。
 
