@@ -2,7 +2,7 @@
 
 ## 結論
 
-已建立 Numanoit 的第一版工作文件，並完成 Humanoit 1.4.0 的第一輪結構、直接依賴、代表性 source call sites、browser I/O、project archive、Companion/MCP、asset licensing 與 Silk D3D11.1 工程文件研究。
+已建立 Numanoit 的第一版工作文件，並完成 Humanoit 1.4.0 的第一輪結構、20 個 direct production dependencies、7 個 direct devDependencies、代表性 source call sites、browser I/O、project archive、Companion/MCP、asset licensing 與 Silk D3D11.1 工程文件研究。
 
 這是 planning/source audit checkpoint，不是 Humanoit 完整 source audit，也不是 Numanoit native implementation。
 
@@ -33,7 +33,7 @@
 
 ## 驗證結果
 
-- GitHub create-file API 對上述新檔案均回傳成功與 commit SHA。
+- GitHub create-file API 對上述新檔案均回傳成功與 commit SHA；其後已將十個 repository files 從 main branch 全數 fetch 回讀。TRANSLATE.md 的直接依賴數量更正及 source reference index 擴充亦已成功更新並 read-back。
 - 已核實 Microsoft Learn official pages 的標題／發布者／核心 API 說明，並將 URL 列入 TRANSLATE.md。
 - 本輪沒有修改 Humanoit 或 Silk repository。
 - 本輪沒有執行 Numanoit build/test，也沒有 Windows/D3D11 runtime 或 PE import audit。
