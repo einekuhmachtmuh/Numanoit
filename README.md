@@ -14,7 +14,8 @@ Numanoit 是將 [Humanoit](https://github.com/azakhary/humanoit) 的指定功能
 - [FEATURE_SCOPE_OPTIONS.md](docs/FEATURE_SCOPE_OPTIONS.md)：產品範圍決策。
 - [TRANSLATE.md](docs/TRANSLATE.md)：Humanoit 原始碼、依賴、browser I/O、授權限制與 native 對應總覽。
 - [SOURCE_LOWER_LAYER_AUDIT.md](docs/SOURCE_LOWER_LAYER_AUDIT.md)：Humanoit 下游 Momentum/FMR source call graph、資料格式與算法。
-- [MHR_SOURCE_TRACE_PLAN.md](docs/MHR_SOURCE_TRACE_PLAN.md)：Meta MHR、PyMomentum、官方 reference、Humanoit FMR/JS port 和 Numanoit C 之間的上游追溯計畫。
+- [MHR_SOURCE_TRACE_PLAN.md](docs/MHR_SOURCE_TRACE_PLAN.md)：Meta MHR/PyMomentum 上游 source semantics 與數學差異核對（不下載模型資產）。
+- [NATIVE_REIMPLEMENTATION_PLAN.md](docs/NATIVE_REIMPLEMENTATION_PLAN.md)：以 C11 flat-data kernels 重建 Humanoit 實際用到的 MHR 功能，不依賴 MHR/FMR assets。
 - [IMPLEMENT_PLAN.md](docs/IMPLEMENT_PLAN.md)：分階段目標、相依關係與驗收 gates。
 - [IMPLEMENT_DETAIL.md](docs/IMPLEMENT_DETAIL.md)：C modules/API、資源 ownership、資料契約及錯誤處理。
 - [NAMING_CONVENTIONS.md](docs/NAMING_CONVENTIONS.md)：C／HLSL 命名規範。
@@ -30,7 +31,7 @@ Numanoit 是將 [Humanoit](https://github.com/azakhary/humanoit) 的指定功能
 
 ## 目前狀態
 
-使用者已核准 Option B：先完成 native shell、D3D11.1、資料／幾何、Momentum 基礎 body/editor 與 persistence；Hair grooming 和 Clothing pattern/sewing 是長期必要核心，但排在第一個 body/editor milestone 之後。Repository 目前仍只有研究與規劃文件，尚無 Numanoit C source、shader、build system、測試結果或已驗證的 Windows executable。MHR 上游 release metadata 已定位，但本地模型 bytes、hash 和 embedded license 尚未驗證。不得將文件中的 proposed API、候選方案或預期效能描述成已實作事實。
+使用者已核准 Option B：先完成 native shell、D3D11.1、資料／幾何、Momentum 基礎 body/editor 與 persistence；Hair grooming 和 Clothing pattern/sewing 是長期必要核心，但排在第一個 body/editor milestone 之後。Repository 目前仍只有研究與規劃文件，尚無 Numanoit C source、shader、build system、測試結果或已驗證的 Windows executable。MHR 移植方向是 source algorithm reimplementation，不下載 MHR model assets；第一個 body baseline 將使用 Numanoit 自有 procedural/synthetic profile。沒有 MHR mesh、weights 和 trained corrective data 時，不宣稱 MHR model parity。不得將文件中的 proposed API、候選方案或預期效能描述成已實作事實。
 
 ## 來源
 
