@@ -267,7 +267,7 @@ Silk 的 docs/D3D_11_1_OPT_GUIDE 可作為 feature/capability 與量測索引；
 
 ### 8.1 Capability and shader level
 
-- 啟動時 request Feature Level 11_1；若 device creation 回傳 unsupported，顯示明確錯誤並記錄 adapter/driver；不要偷偷建立較低 feature level。
+- 啟動時 request Feature Level 11_1；建立 D3D device 時必須明確提供包含 D3D_FEATURE_LEVEL_11_1 的 feature-level array，不能把 pFeatureLevels=NULL 當作自動選取 11_1（Microsoft 文件指出 NULL 預設清單不含 11_1）。若目標機沒有 D3D11.1 runtime，傳入 11_1 可能直接得到 E_INVALIDARG；若 adapter 不支援，則明確顯示錯誤並記錄 adapter/driver，不可偷偷降級。
 - Direct3D 11.1 runtime/API 與 Feature Level 11_1 是不同概念：Numanoit 若要求完整 D3D11.1 interfaces/features，須同時確認 runtime interface（Device1/Context1）及 adapter FL 11_1。Microsoft 文件指出 D3D11.1 隨 Windows 8 起提供，Windows 7 只有 Platform Update 的 partial support；最低 Windows 版本仍須明確決定並實機驗證。
 - 檢查 ID3D11Device1、ID3D11DeviceContext1 availability，並對可選 feature 呼叫 CheckFeatureSupport。
 - HLSL 僅使用 SM5.0 profiles。FL 11_1 不表示可使用 D3D12、SM5.1 或 SM6 功能。
@@ -316,6 +316,15 @@ Silk 的 docs/D3D_11_1_OPT_GUIDE 可作為 feature/capability 與量測索引；
 | D3D11_QUERY_DATA_TIMESTAMP_DISJOINT structure (d3d11.h) | Frequency/Disjoint | https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ns-d3d11-d3d11_query_data_timestamp_disjoint |
 | ID3D11DeviceContext::GetData method | asynchronous query readback | https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-getdata |
 | IFileOpenDialog interface | native common file dialog | https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-ifileopendialog |
+| D3D11CreateDevice function (d3d11.h) | explicit feature-level array、device/immediate-context creation；11_1 必須明確請求 | https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-d3d11createdevice |
+| SHGetKnownFolderPath function (shlobj_core.h) | resolve FOLDERID_LocalAppData；returned PWSTR 以 CoTaskMemFree 釋放 | https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shgetknownfolderpath |
+| QueryPerformanceCounter function (profileapi.h) | high-resolution interval timing；與 QueryPerformanceFrequency 配對 | https://learn.microsoft.com/en-us/windows/win32/api/profileapi/nf-profileapi-queryperformancecounter |
+| BCryptOpenAlgorithmProvider function (bcrypt.h) | open CNG hash/RNG algorithm provider | https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptopenalgorithmprovider |
+| BCryptCreateHash function (bcrypt.h) | create CNG hash object | https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptcreatehash |
+| BCryptHashData function (bcrypt.h) | append input bytes to hash operation | https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcrypthashdata |
+| BCryptFinishHash function (bcrypt.h) | retrieve final hash bytes | https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptfinishhash |
+| BCryptCloseAlgorithmProvider function (bcrypt.h) | release CNG algorithm provider handle | https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptclosealgorithmprovider |
+| BCryptGenRandom function (bcrypt.h) | system-preferred cryptographically secure random bytes | https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptgenrandom |
 | WinHttpOpen function | Windows HTTP session | https://learn.microsoft.com/en-us/windows/win32/api/winhttp/nf-winhttp-winhttpopen |
 
 ## 9. MSYS2 UCRT64 build and standalone distribution
