@@ -102,7 +102,21 @@ References: [README](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa
 | ws@8.23.2 | Node WebSocket bridge | 若保留 paired editor bridge，改 Winsock WebSocket client/server 或另定 local IPC；不能假設純 Win32 有 WebSocket high-level API |
 | aws4fetch@1.0.20 | deploy/bucket.mjs release object-store request signing | deployment-only，排除 native app |
 
-### 3.3 Repository 內與 NPM 以外的 runtime dependency
+### 3.3 主要 transitive dependencies（package-lock）
+
+這些不是 package.json 的 direct dependencies。它們是 lockfile 解析出的 dependency closure；下表只列較有架構影響的群組。它們不能因此被當成 Humanoit browser editor 的 direct runtime imports。
+
+| Parent dependency | Transitive packages／lockfile evidence | Native implication |
+|---|---|---|
+| @modelcontextprotocol/sdk@1.32.2（dev） | @hono/node-server、hono、express、cors、express-rate-limit、jose、eventsource、eventsource-parser、pkce-challenge、raw-body、ajv、ajv-formats、json-schema-typed、zod-to-json-schema、cross-spawn 等 | 這些屬於 MCP SDK 的 Node/server/transport/schema dependency closure；保留完整 Node MCP server 才有意義。不要將這些 Node packages 搬入 native core。 |
+| vite@7.3.8（dev） | esbuild、fdir、picomatch、postcss、rollup、tinyglobby；optional fsevents | Web build/development toolchain，不是 native runtime dependency。 |
+| esbuild@0.28.2（dev） | @esbuild/* 各平台 optional binary packages | build host 專用；UCRT64 native project 不需要把這些 JS bundler binaries 帶入 runtime。 |
+| rollup@4.70.2（dev） | @types/estree、@rollup/rollup-* optional platform binaries | Web bundler dependency；不屬於 D3D renderer。 |
+| react-dom@19.2.7（production） | scheduler@0.27.0 | 唯一額外 production-marked transitive package；隨 React UI 移除，不需要獨立移植。 |
+
+package-lock v3 的 53 個 optional package entries 主要是 esbuild／Rollup 各平台 binaries 與 fsevents。這些 optional packages 不能被誤判為 Windows native app 必須攜帶的 runtime components。MCP SDK 間接依賴 Express/Hono 也不表示 Humanoit 主 editor 本身以 Express/Hono 作為 UI server；這裡記錄的是 package graph，而不是已證明的 source-level import。
+
+### 3.4 Repository 內與 NPM 以外的 runtime dependency
 
 | 元件 | 證據／用途 | Native 方案與 gate |
 |---|---|---|
@@ -254,6 +268,7 @@ Silk 的 docs/D3D_11_1_OPT_GUIDE 可作為 feature/capability 與量測索引；
 ### 8.1 Capability and shader level
 
 - 啟動時 request Feature Level 11_1；若 device creation 回傳 unsupported，顯示明確錯誤並記錄 adapter/driver；不要偷偷建立較低 feature level。
+- Direct3D 11.1 runtime/API 與 Feature Level 11_1 是不同概念：Numanoit 若要求完整 D3D11.1 interfaces/features，須同時確認 runtime interface（Device1/Context1）及 adapter FL 11_1。Microsoft 文件指出 D3D11.1 隨 Windows 8 起提供，Windows 7 只有 Platform Update 的 partial support；最低 Windows 版本仍須明確決定並實機驗證。
 - 檢查 ID3D11Device1、ID3D11DeviceContext1 availability，並對可選 feature 呼叫 CheckFeatureSupport。
 - HLSL 僅使用 SM5.0 profiles。FL 11_1 不表示可使用 D3D12、SM5.1 或 SM6 功能。
 - shader 使用離線 build tool 編譯；app 讀取已驗證的 CSO。執行檔不得因 build-time shader compiler 而引入 D3DCompiler runtime import。
@@ -295,6 +310,7 @@ Silk 的 docs/D3D_11_1_OPT_GUIDE 可作為 feature/capability 與量測索引；
 | How to: Use dynamic resources | dynamic buffer update patterns | https://learn.microsoft.com/en-us/windows/win32/direct3d11/how-to--use-dynamic-resources |
 | ID3D11DeviceContext1::VSSetConstantBuffers1 method | cbuffer range binding example | https://learn.microsoft.com/en-us/windows/win32/api/d3d11_1/nf-d3d11_1-id3d11devicecontext1-vssetconstantbuffers1 |
 | Registers - cs_5_0 | compute register/resource limits | https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/registers---cs-5-0 |
+| numthreads | cs_5_0 thread-group dimensions and maximum threads | https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/sm5-attributes-numthreads |
 | GroupMemoryBarrierWithGroupSync function | group synchronization semantics | https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/groupmemorybarrierwithgroupsync |
 | D3D11_QUERY enumeration (d3d11.h) | timestamp/disjoint query rules | https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ne-d3d11-d3d11_query |
 | D3D11_QUERY_DATA_TIMESTAMP_DISJOINT structure (d3d11.h) | Frequency/Disjoint | https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ns-d3d11-d3d11_query_data_timestamp_disjoint |
