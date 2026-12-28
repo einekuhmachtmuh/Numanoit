@@ -98,19 +98,22 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 
 以下順序是 Option B 的核准執行順序。Phase 1–6 組成第一個 body/editor milestone；Hair grooming 和 Clothing pattern/sewing 在 Phase 8 開始正式 authoring implementation，並且仍是必要交付項。
 
-### Phase 0 — Source/data contract freeze
+### Phase 0 — Source/data contract freeze and MHR upstream trace
 
 Deliverables:
 - 記錄已核准 Option B；將 Hair grooming 與 Clothing pattern/sewing 標記為 required-later，不能降為 optional。
-- 將 SOURCE_LOWER_LAYER_AUDIT.md 的 Momentum FMR1、solver、mesh seam、renderer draw-packet、C library 候選轉成可測試 data/API contracts。
-- 為資料輸入、數值運算、mesh、Win32/D3D 和 project formats 建立 synthetic fixtures；建立 asset provenance/license ledger。
-- 決定首發 engine（Momentum only / Epic compatibility）、MHR model data source、.humanoit compatibility、GLB/OBJ subset；未決項明確 BLOCKED。
+- 先完成 `MHR_SOURCE_TRACE_PLAN.md` 的 M0–M8 追溯工作：Meta MHR v1.2.2 raw/converted assets、PyMomentum v0.1.114、MHR pure-Torch/PyMomentum-backed paths、Humanoit FMR packer/JS port，以及每一層的 data/algorithm/license lineage。
+- 將 `SOURCE_LOWER_LAYER_AUDIT.md` 的 Humanoit Momentum FMR1、solver、mesh seam、renderer draw-packet、C library 候選與新的 MHR lineage trace 轉成可測試 data/API contracts；FMR1 Humanoit wrapper 不得被誤稱為 Meta MHR canonical format。
+- 為資料輸入、數值運算、mesh、Win32/D3D 和 project formats 建立可再散布的 synthetic fixtures；建立獨立的 source-code / model-data / generated-asset provenance and license ledger。
+- 決定首發 engine（Momentum only / Epic compatibility）、MHR local data source/use/redistribution policy、.humanoit compatibility、GLB/OBJ subset；未決項明確 BLOCKED。
 - 保留 groom/strand、pattern/panel/seam/sewing graph 及 rig/animation 可版本化的 schema extension points。
+- Win32 shell、D3D11.1 static renderer、C math/mesh 和 synthetic tests 可平行先行，不依賴 MHR data acquisition。
 
 Gate:
+- MHR-TRACE-READY 條件依 `MHR_SOURCE_TRACE_PLAN.md` 全部通過後，才可凍結最終 Momentum C solver/data contract；未通過不得宣稱 MHR numerical parity。
 - 第一 milestone 每個輸入、輸出、owner、error、cleanup、test expectation 均已定義。
-- 無必需的 Node/Python/JS/WASM runtime path。
-- 測試 fixtures 可再散布；MHR model archive 未取得前，不以它作 public test dependency。
+- 無必需的 Node/Python/JS/WASM/PyTorch/PyMomentum/Triton runtime path。
+- 測試 fixtures 可再散布；未取得並驗證授權的 MHR archive 不得作 public test dependency 或進入 repository/release。
 
 ### Phase 1 — Win32 shell and diagnostics
 
@@ -164,8 +167,8 @@ Deliverables:
 
 Gate:
 - Unit tests for each mathematical stage and a deterministic end-to-end fixture.
-- Real MHR model parity is BLOCKED until model data source/hash/license are confirmed and the data is supplied. Synthetic algorithm smoke tests cannot be named visual or model parity.
-- Compare source and C numerical outputs only with same authorized data, same input controls and defined tolerances.
+- Real MHR model parity is BLOCKED until MHR-TRACE-READY has passed, exact v1.2.2 asset bytes are locally verified, the embedded asset license/notice is reviewed, and the same model/input/reference revisions are used. The upstream release metadata being public is not proof that local bytes were downloaded or redistribution is permitted.
+- Compare source and C numerical outputs only with the same authorized data, same input controls, same coordinate/unit conventions and explicitly defined tolerances. Synthetic algorithm smoke tests cannot be named visual or model parity.
 
 ### Phase 5 — Project persistence and interchange
 
