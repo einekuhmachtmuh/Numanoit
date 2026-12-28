@@ -27,7 +27,7 @@
 | `docs/FEATURE_SCOPE_OPTIONS.md` | 產品範圍選項、已核准選擇及仍需獨立決策的範圍 | 涉及功能新增、刪除、延後、產品 parity 或範圍衝突時 | 不定義實作階段或 C API |
 | `docs/TRANSLATE.md` | Humanoit 全 repo 的來源結構、依賴、瀏覽器／平台替換、授權及移植總覽 | 涉及原 repo 結構、功能邊界、外部依賴、browser API、build/deployment 或跨模組移植時 | 不取代完整 source call-site audit 或低階演算法追溯 |
 | `docs/SOURCE_LOWER_LAYER_AUDIT.md` | Humanoit 下游實際呼叫鏈、Momentum FMR/solver、Three.js 責任拆解、目前已讀 source 的算法和資料證據 | 涉及 Humanoit source 行為、Momentum/FMR、mesh/rig、數值算法或 Three.js 去物件化時 | 不宣稱已完整追溯 Meta MHR/PyMomentum 上游；不保存新的上游追溯計畫 |
-| `docs/MHR_SOURCE_TRACE_PLAN.md` | Meta MHR → PyMomentum → MHR reference → Humanoit pack/JS port → Numanoit C 的上游追溯方法、證據表、階段與 gates | 涉及 MHR、PyMomentum、MHR assets、Momentum solver、FMR lineage 或 body numerical parity 時 | 不作已完成 audit、實際下載、資產授權結論或 C 實作證明 |
+| `docs/MHR_SOURCE_TRACE_PLAN.md` | Meta MHR/PyMomentum source semantics、上游 evaluator 分層、operation map 和 source differences | 涉及 MHR/Momentum 演算法、transform/FK/skin/pose-corrective 行為時 | 不要求下載 MHR assets、不定義 Numanoit C API、不代表 parity |\n| `docs/NATIVE_REIMPLEMENTATION_PLAN.md` | 不取得 MHR assets，以 C11 flat-data kernels 重建 Humanoit 實際 consumers 的權威方案、資料/算法界線、GPU 分工、stages 和 acceptance | 涉及 MHR 功能收編、OOP 拆解、native body solver 或整體移植方向時 | 不代表已有 C implementation、model data 或 MHR visual parity |
 | `docs/IMPLEMENT_PLAN.md` | 產品架構、phase 順序、依賴、每階段交付物和 acceptance gates | 設計或改變架構／實作順序、選擇下一個 milestone、調整 gate 時 | 不保存函式級完整 signature、逐日歷史或測試輸出 |
 | `docs/IMPLEMENT_DETAIL.md` | Proposed C API、資料 layout、owner/lifetime、錯誤、同步、shader ABI 和逐模組測試契約 | 修改／實作模組、binary format、resource ownership、threading 或 C/HLSL ABI 時 | 不把未實作介面寫成既存 source；不取代 source audit |
 | `docs/NAMING_CONVENTIONS.md` | C/HLSL identifier、type、file 與 public API 命名規則 | 新增或修改 C/HLSL source/header、模組或 API 時 | 不定義模組架構或執行流程 |
@@ -40,7 +40,7 @@
 |---|---|---|
 | 產品範圍、功能取捨、是否移植某 workflow | `FEATURE_SCOPE_OPTIONS.md`、`IMPLEMENT_PLAN.md` | `TRANSLATE.md`、實際 UI/call sites、license |
 | Humanoit 入口、模組、package、browser API、平台替換 | `TRANSLATE.md` | `SOURCE_LOWER_LAYER_AUDIT.md`、完整 source/call sites、`IMPLEMENT_DETAIL.md` |
-| MHR/PyMomentum/FMR/rig/skin/shape 數值算法或 parity | `MHR_SOURCE_TRACE_PLAN.md`、`SOURCE_LOWER_LAYER_AUDIT.md` | `TRANSLATE.md`、Meta MHR 與 Momentum pinned source、資產 manifest/license、`IMPLEMENT_DETAIL.md` |
+| MHR/PyMomentum 演算法與 source differences | `MHR_SOURCE_TRACE_PLAN.md`、`NATIVE_REIMPLEMENTATION_PLAN.md`、`SOURCE_LOWER_LAYER_AUDIT.md` | pinned Meta/Humanoit source、`IMPLEMENT_DETAIL.md`、數學 fixtures |\n| native C kernel/data-oriented body solver | `NATIVE_REIMPLEMENTATION_PLAN.md`、`IMPLEMENT_PLAN.md`、`IMPLEMENT_DETAIL.md` | `NAMING_CONVENTIONS.md`、pinned source、tests/build graph |
 | 模組／API／資料結構／ownership／錯誤處理 | `IMPLEMENT_DETAIL.md`、`NAMING_CONVENTIONS.md` | `IMPLEMENT_PLAN.md`、相關 source/header、全部 call sites 和 tests |
 | Win32/D3D11.1/renderer/shader/optimization | `IMPLEMENT_PLAN.md`、`IMPLEMENT_DETAIL.md`、`TRANSLATE.md` 的 D3D11.1/build 章節 | Silk 對應文件、Microsoft 官方 API 文件、shader/build/tests |
 | archive/project/GLB/OBJ/file format/migration | `IMPLEMENT_DETAIL.md`、`IMPLEMENT_PLAN.md` | `TRANSLATE.md`、source parser/writer、fixtures、license/security |
@@ -61,6 +61,6 @@
 - **歷史脈絡**：`WORK_LOG.md`、`LAST_WORK_REPORT.md`，不可覆蓋目前 source 證據。
 - **工程限制**：`WORKING_RULES.md`；若技術規格與工程限制衝突，先記錄並查證，不可自行略過。
 - **Silk**：只作純 C／Win32／D3D11.1 工程流程、文件結構和已驗證 native pattern 的參考；不得假設 Numanoit 有相同 source，也不得把 hosiery-specific design 當成通用規則。
-- **MHR/PyMomentum**：按 `MHR_SOURCE_TRACE_PLAN.md` 將 Meta 上游、Humanoit 下游、資產資料和 Numanoit 目標分開；不可把不同 implementation path 或不同 license 合併敘述。
+- **MHR/PyMomentum**：`MHR_SOURCE_TRACE_PLAN.md` 只負責上游 source investigation；`NATIVE_REIMPLEMENTATION_PLAN.md` 負責 no-asset 原生重建。算法 source、model data、Humanoit downstream consumers 和獨立 engine 路徑必須分開，禁止下載或引入 MHR assets。
 
 遇到文件矛盾，先列出矛盾項、各自的 commit/source 基準和可驗證證據，再修正真正負責該議題的權威文件。不得只為了讓文件一致而把尚未查證的假設寫成事實。
