@@ -6,7 +6,7 @@
 
 1. 每次工作啟動時，依序讀本文件、`docs/WORK_PROMPT.txt`、`docs/DOCUMENT_MAP.md` 和 `docs/WORK_STATUS.md`。先確認 repository 當前 branch、HEAD 與 tree，再依 `DOCUMENT_MAP.md` 的任務路由選讀文件；不得預設每次都必須讀完所有 docs。
 2. 涉及產品範圍、功能刪減／延後或 parity 時，讀 `docs/FEATURE_SCOPE_OPTIONS.md`；涉及 Humanoit repo 結構、依賴、browser I/O、平台替換或授權總覽時，讀 `docs/TRANSLATE.md`。
-3. 涉及 Humanoit 下游 Momentum/FMR、Three.js 去物件化或低階算法時，讀 `docs/SOURCE_LOWER_LAYER_AUDIT.md`；進一步涉及 Meta MHR、PyMomentum、MHR assets、converted arrays 或 numerical parity 時，還必須讀 `docs/MHR_SOURCE_TRACE_PLAN.md`。兩者是不同層次的文件，不可互相代替。
+3. 涉及 Humanoit 下游 Momentum/Three.js 去物件化或低階算法時，讀 `docs/SOURCE_LOWER_LAYER_AUDIT.md`；涉及 Meta MHR/PyMomentum source semantics、C kernels 或 consumer inventory 時，讀 `docs/MHR_SOURCE_TRACE_PLAN.md` 和 `docs/NATIVE_REIMPLEMENTATION_PLAN.md`。MHR trace 僅作 source investigation，不代表下載或引入 MHR assets。
 4. 涉及 phase/gate/架構順序時讀 `docs/IMPLEMENT_PLAN.md`；涉及 C API、資料 layout、ownership、lifetime、error、synchronization 或 shader ABI 時讀 `docs/IMPLEMENT_DETAIL.md`；新增／修改 C/HLSL symbol 時讀 `docs/NAMING_CONVENTIONS.md`。
 5. 需要近期工作連續性或追查決策歷史時，按需讀 `docs/LAST_WORK_REPORT.md` 和相關 `docs/WORK_LOG.md` 區段。歷史文件不能覆蓋當前 HEAD、source、tests 或 runtime evidence。
 6. 以 repository 當前 branch HEAD 為唯一 current source of truth。舊報告、舊 log、其他 branch 或外部對話中的描述不能代表目前 source 狀態；外部 repo 則必須固定並記錄實際查核的 tag/commit。
@@ -67,6 +67,8 @@
 
 ## 7. 資產與授權
 
+- Numanoit 的 MHR 移植路線是 source-code algorithm reimplementation，不是下載 MHR。禁止把 MHR NPZ、FBX、release bundles、FMR1、Humanoit private model packages 或其 parser/packer 列為 Numanoit 預設 build、test、runtime、release dependency；不得為了通過文件 gate 自行下載這些 assets。
+- MHR model data（mesh、topology、shape vectors、skin weights、inverse-bind transforms、trained corrective weights）不是由演算法 source 自動推導出的資料。沒有明確可用的資料就使用 Numanoit 自有 procedural/synthetic profile，並且不得宣稱 MHR visual/numerical parity。
 - 不得因 Humanoit repository 的 MIT code license 而假設其中所有 models、textures、data、artwork、weights、WASM、font 或第三方程式都可再散布。
 - 每項要複製、轉換、烘焙或打包的資產均需追溯來源、版本、license／terms、notice、限制和 derivative 規則。
 - 未明確允許再散布的資產不得加入 Numanoit source、test fixture、build output 或 release package。
