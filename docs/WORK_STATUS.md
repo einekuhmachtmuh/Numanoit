@@ -38,9 +38,11 @@
 - MHR PyMomentum-backed path：mhr/mhr.py 載入 PyMomentum geometry Character 並建立 pymomentum.torch.character.Character backend；與 pure-Torch adapter 分開。Parity test 受 MHR assets gate，本輪未執行。
 - 已直接檢查 Momentum 的 TransformT、JointStateT、SkeletonT/SkeletonStateT、ParameterTransformT、SkinWeights、applySSD，以及 Eigen aliases。精確資料表示、函式路徑與 source URL 集中記錄於 MHR_SOURCE_TRACE_PLAN.md。
 - Momentum primitive 的重要事實：TransformT 是 quaternion + translation + uniform scalar scale；joint channels 為 [tx,ty,tz,rx,ry,rz,sc]；parameter map 為 row-major sparse matrix operation；SkeletonState 是依 parent-before-child array 單 pass；Momentum skin binding 是固定 8 欄。
+- Momentum dependency boundary：CMake 接受 Eigen 5.0.x；Pixi constraint 為 >=5.0.0,<5.1，鎖檔在 win-64 等平台 resolve 到 5.0.1。Eigen 5.0.1 source docs 已核對 Quaternion Hamilton product、q×v optimized cross formula、row-major sparse compressed arrays 和 sparse×vector two-accumulator reduction；詳見 MHR_SOURCE_TRACE_PLAN.md §4.1–4.3。
 - **Rotation comment inconsistency**：Momentum joint_state.cpp loop 從 Z、Y、X 逐項右乘，實際 code multiplication sequence 為 qpre*qz*qy*qx；同段註解卻寫 Rpre*Rx*Ry*Rz，與 loop 不一致。MHR pure-Torch / Humanoit JS 可做代數對照，但 non-commuting rotation numeric fixtures 尚未建立，rotation convention 狀態仍 NUMERIC-TEST-PENDING。
 - Skin influence behavior 不能視為相同：MHR pure-Torch 以 weight > 1e-5 篩選；Momentum applySSD 遇 exact zero 就停止；Humanoit fixed-slot path 以 weight <= 1e-5 停止，另有 offsets/ragged path。Numanoit core 的既定方向是 validated variable-length influences，不複製 legacy fixed-slot truncation。
 - MHR pure-Torch FK 使用 pmi level schedule 並在計算區段轉 double；Momentum 使用已排序 joint array single pass；Humanoit JS 以 joint array 單迴圈。Root semantics、precision/accumulation order 和 normal behavior 仍需 fixtures。
+- 本輪未檢查 Eigen 所有 SIMD/architecture specializations，也未執行 Eigen/Momentum numeric tests；source trace 不等於 bitwise 或 cross-backend parity。
 
 ### Humanoit downstream consumers
 
