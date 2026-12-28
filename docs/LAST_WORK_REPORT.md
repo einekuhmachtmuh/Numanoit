@@ -51,7 +51,9 @@ MHR model 的 mesh、topology、identity/face shape vectors、skin weights、inv
 
 ## 驗證界線
 
-- GitHub file writes 均需以 read-back 結果確認；本報告不把 write success 當成 source audit 完成。
+- GitHub main 最終 read-back 基準（更新工作紀錄前）：`7ecd1c0e8db5c8e734ee6996e54007766a14de8b`；recursive tree 未截斷，15 個 tracked blobs。回讀本輪 13 份文件均成功，inline-code delimiter 均成對、沒有單行未配對 backticks、repository-relative link 檢查沒有缺檔，亦沒有殘留字面 `\\n` 表格分隔符。
+- 與本輪起始 HEAD `e7a7aae1a54beeeaeea193a0b4bdc72f0314eb0e` 比較：main ahead 18 commits、behind 0；本輪改動 13 個檔案，其中新增一份 native reimplementation plan。
+- 上述僅是 GitHub 文件 read-back / tree / diff 驗證，不代表 source audit 完成，更不是 build/test/runtime/parity 結果。
 - 未下載任何 MHR bundle/NPZ/FBX；這是本輪明確工作方向，不是技術阻礙。
 - 沒有 Numanoit C/HLSL/build/test implementation；沒有 UCRT64 build、C unit tests、Windows/D3D11 runtime、PE import audit 或 performance benchmark。
 - Source investigation / consumers inventory 仍是 PARTIAL；N0/N1（完整 consumer call-site inventory 和數值 convention fixtures）是下一個工作切片。
