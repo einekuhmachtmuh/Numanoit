@@ -21,7 +21,7 @@ Option B 第一個可驗證 slice 應以一條最小端到端資料路徑為目�
 1. Win32 建立視窗、輸入與診斷／錯誤路徑。
 2. D3D11.1 FL 11_1 建立 swap chain，繪製 deterministic static indexed mesh。
 3. C mesh/data core 能載入自製 synthetic fixture、算 bounds/normals，並將資料送至 renderer。
-4. 基礎 body model slice 能由明確的參數輸入產生 deterministic geometry；若核准的 Momentum Human Rig 資料尚未取得，先以 synthetic reference model 驗證資料流，**不得宣稱與 Humanoit/MHR parity**。
+4. 基礎 body model slice 以 Numanoit 自有 procedural/synthetic profile 產生 deterministic geometry；不取得 MHR assets，**不得宣稱與 Humanoit/MHR model parity**。
 5. 對應的最小 project state 能 save/reopen；其 .humanoit compatibility level 仍須獨立決策。
 
 這個順序刻意先建立平台和靜態 mesh，再接 CPU body solver。不要用一個大型 UI/scene framework 把 renderer、data model、solver 綁在一起。
@@ -60,7 +60,7 @@ src/app/models.js 的 getEngine('epic') 會呼叫 loadEpic({native:false})，並
 
 因此，本文件所寫的第一個 body solver slice 明確以 Momentum source 作演算法基線。它不等於 Epic high-detail Face creator 的完整移植。Momentum mesh 包含頭部幾何，且 rig API 有 optional expression inputs；但目前 app path 是否向一般 Body/Face UI 暴露所有 facial expression channels，仍要沿 UI controls 和實際 package data 另行核對。
 
-## 3. Momentum 最底層資料與運算順序
+## 3. Legacy MHR-derived body data 與演算法順序（僅作 source reference）
 
 ### 3.1 FMR1 container 與 array descriptors
 
@@ -80,7 +80,7 @@ src/body/archive.js 和 scripts/body/pack.py 共同顯示 FMR v1 layout：
 
 原始 loader 用 browser DecompressionStream('gzip') 和 typed-array view。Native C 不能把這些 wrapper 照搬；應寫明確 little-endian reader，做 checked-add/multiply、alignment、file-range、element-count、duplicate field、finite-value、schema version 和總解壓大小檢查。不可直接將 untrusted JSON offset cast 成 pointer。先驗證整個 descriptor table，才建立 borrowed span。
 
-**資產可用性阻塞：** 本次 recursive tree 查核，public/body/ 只見 LICENSE.txt 與 NOTICE.txt；未發現 momentum.fmr。Packer 的預設來源是使用者本機 ~/Humanoit/PrivateAssets/Models/Momentum/assets/{rig.npz,lod0.npz}，不是可從 Humanoit 公開 repo 直接 build 的 tracked input。故 MHR model data acquisition、exact hashes、redistribution permission 和生成流程仍是 BLOCKED/PENDING；在此之前只能用 synthetic fixtures 驗證 parser 與演算法。
+**移植方向修正：** FMR1、NPZ 和 private MHR packages 只用於解釋 legacy evaluator 的資料 layout，不是 Numanoit 輸入格式或開發 gate。Numanoit 不下載 MHR assets、不移植 FMR1 parser/packer；以自有 model profile 和 synthetic/procedural data 驗證 kernels。此處描述的固定 dimensions 只適用於被查的 legacy profile。
 
 ### 3.2 Mesh topology 與 render seam
 
@@ -110,7 +110,7 @@ src/body/rig.js 的底層步驟：
 4. 由 current world transforms 與 inverse bind transforms 建立每 joint 3×4 affine skin palette。
 5. 中間 joint/quaternion/affine 計算用 Float64 arrays，再將可輸出的 pose/mesh 存入 Float32 arrays。
 
-這表示 C implementation 至少要拆為 nm_mhr_parameters、nm_quaternion、nm_skeleton_fk、nm_skin_palette；不要建立一堆 C++-style Joint classes 或每個 vertex 各自 heap object。Parents 順序、根 joint 特例、quaternion normalization、scale composition、inverse-bind convention 和 matrix row/column memory order必須有獨立 fixtures。
+這表示 C implementation 應拆為 generic parameter-map、quaternion、skeleton-FK、skin-palette kernels；不要建立一堆 C++-style Joint classes 或每個 vertex 各自 heap object。Parents 順序、根 joint 特例、quaternion normalization、scale composition、inverse-bind convention 和 matrix row/column memory order必須有獨立 fixtures。
 
 ### 3.5 Corrective network、skinning 與 surface finish
 
@@ -160,8 +160,8 @@ Native core 以明確的 contiguous arrays + descriptor structs 表示：
 | Proposed C data | Contents | Owner |
 |---|---|---|
 | NmMeshData | vertex_count、index_count、positions/normals/uv/indices、attribute stride/format、bounds、topology mapping | geometry/feature owner |
-| NmMhrData | FMR descriptor、base vertices、indices、baseIndex、8 weights/joint ids、parents、offsets、inverse bind、packed shape/pose arrays | immutable asset owner |
-| NmMhrWorkspace | identity mesh cache、local channels、FK arrays、quaternion/affine palette、features/hidden/corrective scratch | solver instance; preallocated |
+| NmBodyProfile | 自有版本化 base mesh、morph/rig/skin spans、semantic joint map 和 model metadata | immutable profile owner |
+| NmBodyWorkspace | shape cache、local/world transforms、FK arrays、quaternion/affine palette、features/hidden/corrective scratch | solver instance; preallocated |
 | NmBodyState | normalized user controls、pose selection、optional angles/translations、generation counter | application/project state |
 | NmDrawPacket | borrowed mesh GPU buffers, material/shader id, transform, index count, draw flags | renderer frame list |
 | NmRendererState | device/context/swapchain/RTV/DSV/state/shader/buffer registries | single renderer owner thread |
@@ -242,8 +242,8 @@ All candidate C libraries remain **not vendored / not built / not linked**. Befo
 | nm_mesh.c/.h | mesh arrays, topology, UV seam mapping, normals, bounds, validation | no D3D resource ownership |
 | nm_json.c/.h | yyjson boundary and schema validation helpers | no arbitrary JS parsing/eval |
 | nm_compress.c/.h | zlib gzip/raw DEFLATE wrappers, strict output limits | no archive path extraction |
-| nm_mhr_archive.c/.h | FMR1 header/descriptor parse and typed spans | no project ZIP handling |
-| nm_mhr_solver.c/.h | Momentum params, shape, FK, corrective, 8-weight LBS, fairing stages | no renderer API calls |
+| nm_model_profile.c/.h | validate/read Numanoit-owned versioned profile arrays; no MHR NPZ/FMR1 parsing | no project ZIP handling |
+| nm_body_eval.c/.h | parameter mapping, morph, FK, generic corrective, variable-influence LBS and body finish kernels | no renderer API calls |
 | nm_project_zip.c/.h | ZIP central directory, limits, entry lookup, CRC/DEFLATE, project schema bridge | no generic extract-to-filesystem |
 | nm_project.c/.h | application project state, versioning, asset hashes, atomic save/open | no model solver implementation |
 | nm_gltf_import.c/.h | cgltf wrapper + supported GLB subset | no promise of full glTF extension coverage |
@@ -280,7 +280,7 @@ The current core rules already require explicit status, partial-init-safe destro
 
 Before porting full assets, create owned deterministic fixtures:
 
-1. FMR parser: valid minimal FMR1; bad magic; unsupported version; truncated header/payload; unknown array kind; duplicate descriptor/key; misaligned offset; offset/count multiplication overflow; span overlap; excessive counts; truncated gzip; wrong checksum; expanded-size limit.
+1. Native model profile validation: valid minimal self-owned profile; unsupported version; truncated arrays; duplicate fields; invalid offsets/counts; checked multiplication overflow; span overlap; excessive dimensions; invalid parent cycles; out-of-range skin joints; non-finite values.
 2. Mesh: one triangle with known RH/Y-up/+Z normal; degenerate triangle; isolated vertex; UV seam duplicates; welded/render index correspondence; bounds with negative/large coordinates.
 3. Quaternion/FK: identity, 90° axis rotation, parent-child translation, non-unit quaternion rejection/normalization rule, scale composition and singular inverse bind.
 4. Packed shapes: one nonzero channel/span, quantization extremes, signed values, zero scale and accumulation order.
@@ -295,7 +295,7 @@ No golden output, timing or performance number is asserted until tests are creat
 
 ## 10. Blockers and unresolved decisions
 
-- Humanoit public Git tree does not track the generated `momentum.fmr`; its packer reads local MHR v1.2.2 `rig.npz` and `lod0.npz`. Meta's official MHR v1.2.2 release metadata lists the common bundle (`rig.npz`) and LOD0 bundle (`lod0.npz`) with sizes/digests, so an upstream source has been located. The bundles have not been downloaded or locally re-hashed in this work; their embedded `LICENSE.txt`, exact NPZ contents and redistribution conditions remain pending.
+- Humanoit public Git tree does not track its generated `momentum.fmr`; its historical packer depends on local MHR NPZ arrays. Under the current user direction this is not a Numanoit blocker: do not download those assets and do not port the FMR parser/packer. Exact MHR model output parity is outside the no-asset scope.
 - Whether Option B's first Body/Face milestone uses Momentum as the only initial engine or must also load Epic-format projects remains a separate scope/compatibility decision. This audit recommends Momentum as the first algorithm source, not a claim of Epic parity.
 - .humanoit read-only import vs native format-only policy is still not explicitly selected by the user. Option B selection alone does not resolve this.
 - Exact ZIP feature subset, ZIP64/data-descriptor support, extension policy and legacy schema migration require fixture inventory before code.
@@ -327,18 +327,19 @@ Humanoit 1.4.0 pinned:
 - [MHR body NOTICE.txt](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/public/body/NOTICE.txt)
 
 
-## 12. Meta MHR / PyMomentum upstream lineage boundary
+## 12. Meta MHR / PyMomentum source boundary
 
-This document audits the **Humanoit downstream path** and its native translation implications. It does not claim a complete audit of Meta's MHR or Momentum/PyMomentum implementations. Their source relationships, pinned versions, field-level investigation procedure and MHR-TRACE-READY gate are specified in [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md).
+This document audits Humanoit downstream consumers. Upstream source semantics and implementation differences are tracked in [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md); the no-asset native extraction approach is authoritative in [NATIVE_REIMPLEMENTATION_PLAN.md](NATIVE_REIMPLEMENTATION_PLAN.md).
 
-Initial pinned upstream refs:
-- [Meta MHR v1.2.2](https://github.com/facebookresearch/MHR/tree/v1.2.2), commit `137525d1f27011afe65e475b9b3071518d43f954`.
-- [Meta Momentum/PyMomentum v0.1.114](https://github.com/facebookresearch/momentum/tree/v0.1.114), commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`.
+Pinned source refs:
+- [Meta MHR v1.2.2](https://github.com/facebookresearch/MHR/tree/137525d1f27011afe65e475b9b3071518d43f954).
+- [Meta Momentum/PyMomentum v0.1.114](https://github.com/facebookresearch/momentum/tree/d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6).
 - [Humanoit 1.4.0](https://github.com/azakhary/humanoit/tree/b802c2a8429c640fa871c23e3491e76a5778f9f4).
 
-Important distinction:
-- MHR pure-Torch evaluation (`mhr._model.MHR` + `mhr._torch_rig.TorchCharacter`) and MHR PyMomentum-backed evaluation (`mhr.mhr.MHR` + `pymomentum.torch.character.Character`) are separate implementations. Meta's v1.2.2 parity test compares them on real assets; neither may be confused with Humanoit's JavaScript port.
-- `scripts/body/pack.py` converts Meta's NPZ arrays into Humanoit FMR1. `src/body/rig.js` evaluates that repacked data; `src/body/index.js` adds Humanoit-specific shaping, fairing, normalization and rendering preparation.
-- The MHR v1.2.2 release lists `mhr-assets-v1-common.zip` and `mhr-assets-v1-lod0.zip`; release metadata exists, but the local binaries and embedded asset license were not verified in this task. Therefore the old statement "no upstream asset source found" is no longer accurate; the remaining blocker is local byte/license verification and full numerical lineage, not absence of a public release link.
+MHR pure-Torch and PyMomentum-backed evaluation are separate paths; Humanoit JS/FMR is a third downstream evaluator. FMR1 and MHR arrays remain legacy reference data layouts only, not Numanoit target formats. Numanoit reimplements selected operations in C over self-owned procedural/synthetic profiles; it does not download MHR bundles, parse FMR1, or promise MHR real-model parity.
 
-Do not freeze the final C Momentum solver contract or claim MHR parity until the upstream trace plan's MHR-TRACE-READY gate has passed.
+## 13. Scope correction: no-asset source reimplementation
+
+本文件中的 FMR1 layout、固定 vertex/joint/channel counts 和 MHR-specific packed arrays 都是 Humanoit legacy behavior evidence，不是 Numanoit binary contract。Numanoit core 必須使用 generic count/layout kernels 和自有 versioned model profile。實際納入的下游 consumers 已擴展到 pose preset generation、manual translation、auto-align joint mapping、skeleton overlay、region/material fields、body momentum calculations；這些分別屬於 build-time tool、geometry consumer、UI projection 或獨立 physics kernel，不能統稱 MHR solver。
+
+不因某個 service 使用 Momentum/Python virtualenv 就判定它屬於 MHR；services/character-head、character-dna、character-body 以及 Epic engine 必須按輸入格式和實際 imports 分別查核。Consumer inventory 目前仍是 PARTIAL。
