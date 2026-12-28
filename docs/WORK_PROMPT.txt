@@ -4,7 +4,7 @@ Numanoit 工作啟動指引
 1. ../WORKING_RULES.md
 2. WORK_STATUS.md
 3. IMPLEMENT_PLAN.md
-4. 與本次工作相關的 TRANSLATE.md、IMPLEMENT_DETAIL.md
+4. FEATURE_SCOPE_OPTIONS.md（當工作涉及功能範圍、刪除／延後建議時），以及本次工作相關的 TRANSLATE.md、IMPLEMENT_DETAIL.md
 5. 必要時 WORK_LOG.md、LAST_WORK_REPORT.md、NAMING_CONVENTIONS.md
 6. 本次修改涉及的完整 source/header、呼叫點、測試、build graph、資產及 license。
 
