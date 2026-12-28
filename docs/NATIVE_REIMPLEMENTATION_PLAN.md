@@ -114,7 +114,7 @@ rig.js 是已轉換資料上的 evaluator；index.js 還加入 Humanoit 自己�
 |---|---|---|---|
 | app/models.js calculate → body/index.js evaluate → body/rig.js | body controls、identity coefficients、rig parameters、pose/expressions、canonical mesh、joint state、skinned positions | REIMPLEMENT | profile validation、parameter mapping、shape accumulation、FK、correctives、LBS、geometry finish |
 | body/index.js → regions.js / creases.js / forefoot.js / shape.js | per-vertex influences、region masks、welded topology、bind-space positions、pose-dependent corrections | REIMPLEMENT | typed arrays + independent geometry kernels；profile constants 作資料而非全域人體常數 |
-| posing/translate.js translatePose | parent control frame、joint world rotation、manual offsets、skin influences、joint/palette/position arrays | REIMPLEMENT | parent-frame delta propagation + weighted vertex delta；不得混入 FK 或 render callback |
+| body/index.js / epic/stance.js → posing/translate.js translatePose | parent control frame、joint world rotation、manual offsets、skin influences、joint/palette/position arrays；Body 與 Epic 共用 helper | REIMPLEMENT | shared parent-frame delta propagation + weighted vertex delta；不得混入 FK 或 render callback |
 | app/auto-align/features.js、controls.js、appearance/projection.js、wizard/portrait-fit.js | joint ids、landmark/mark positions、camera projection、photo detections、fit parameter selection | NATIVE UI/PROJECTION REPLACEMENT；photo inference 可 OPTIONAL | stable semantic joint map、projection records、fit-input mapping；detection provider 獨立 |
 | app/overlay.js（由 app/editor.js 建立） | parents、joint names、current joint positions、side/digit filtering、projected lines | NATIVE UI REPLACEMENT | solver 輸出 joint spans + debug-line projection；不建立 skeleton objects |
 | app/control-finder.js → app/control-regions.js | neutral anchor、regions、joint influences、surface vertex id、UI control catalog | NATIVE UI REPLACEMENT | region classifier + semantic control id table；不得依賴 JS object catalog |
@@ -123,7 +123,7 @@ rig.js 是已轉換資料上的 evaluator；index.js 還加入 Humanoit 自己�
 | dynamics/body-momentum.js → dynamics/support-audit.js | selected joint positions、segment model、finite-difference history、force/moment/wrench/work | SEPARATE PHYSICS FEATURE | independent body-link mechanics module；這不是 Meta Momentum C++ character solver |
 | studio/rig-export.js skinSurface / GLTF export | canonical-to-render baseIndex、export skin attributes | EXPORT-ONLY | explicit export conversion；不得反向限制 CPU solver 的 influence count |
 
-關鍵更正：Humanoit body/rig.js 的 CPU LBS 使用原始 skin binding，支援最多 8 influences，且在固定槽路徑以 weight <= 1e-5 終止；若提供 skin.offsets，則逐 vertex 遍歷 offsets 範圍。body/index.js 另外生成 4-slot skinIndices/skinWeights；math/mesh.js applySkin4 只取每 vertex 前 4 個 influence，對保留權重重新 normalization，studio/rig-export.js skinSurface 將它們寫成 Three.js skinIndex/skinWeight，屬 GLTF/rig export contract，不是 CPU body solver contract。
+來源契約必須分 kernel 記錄：Humanoit Momentum body CPU LBS 在 `src/body/rig.js::skin()` 固定每 vertex 8 slots，並以 `weight <= 1e-5` 終止；`src/body/archive.js` 與 `scripts/body/pack.py` 的 body archive 也固定 `weights` 為 8 欄。`src/posing/translate.js` 的 optional `skin.offsets` CSR branch 是獨立 pose-edit helper 的介面，Body 與 Epic stance 共用它；Body archive 傳入時採 fixed-8 fallback，且 archive 的 `offset`（單數）是 joint translation offsets。`src/math/mesh.js::applySkin4` 才是讀取 CSR skin offsets 的 4-influence export adapter：它取前四項並重新正規化，再供 `studio/rig-export.js::skinSurface` 寫 GLTF/Three.js skin attributes。此 export contract 不限制 CPU body solver。
 
 Momentum C++ 的 SkinWeights 又是另一種表示：固定 8 欄；SkinWeights::set 將超過 8 個 influences 靜默截斷，且不 enforce weight normalization；applySSD 在第一個 zero weight 停止。Numanoit 不應複製這些限制：core 應使用 validated CSR/ragged influences，拒絕 invalid indices、NaN/Inf 和不符合 profile policy 的 weight rows，export adapter 才可按明確格式限制 influences。
 
@@ -172,6 +172,24 @@ bodyMomentum.js 是 Humanoit 自己的 mechanics：由指定 joint markers 建 l
 
 Function API 必須明示 counts、buffer length、aliasing 是否允許、finite/range rules、scratch capacity、mutation target 和 error return。沒有資料就傳空 span/NULL 的語意必須逐函式定義。
 
+### 4.3 將 source wrappers 下沉為 plain data 與 primitive kernels
+
+以下只定義 Numanoit 的去封裝映射；上游 class/function 的精確語意以 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md) 為準，下游 caller 以 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md) 為準。
+
+| Source wrapper / abstraction | 隱藏在 wrapper 內的狀態或工作 | Numanoit 去封裝形式 | 第一階段應排除的封裝責任 |
+|---|---|---|---|
+| Momentum `TransformT` | quaternion、translation、uniform scale；operator overload 執行 compose / point transform | 固定 layout 的 scalar/vector arrays；`nm_transform_compose`、`nm_transform_point`；需要保留一般 affine 時用明確 3×4 palette | C++ template、Eigen object/expression、implicit operator overload；不得把一般 inverse-bind 強制壓成 TRS |
+| Momentum `JointStateT` | local/world transform，加上 translation/rotation derivative axes 與 dirty flag | `parent_indices`、joint channels、pre-rotation arrays、local/world TRS arrays；分開 `nm_joint_local_build` 和 `nm_fk_evaluate` | 第一個只供視覺 FK 的 body slice 不建立每 joint object，也不計算 IK/Jacobian-only derivative arrays；未來 IK 另立 kernel |
+| Momentum `SkeletonT` / `SkeletonStateT` | hierarchy ownership、parent-order invariant、state vector 與單 pass FK | parent-index array + validated topological `fk_order`；`nm_fk_schedule_validate` 和 `nm_fk_evaluate` | 不遞迴建立 joint nodes；不以 source constructor precondition 代替 profile validation |
+| Momentum `ParameterTransformT` | sparse matrix、offsets、parameter names/sets、pose constraints、active masks、blend/expression/locator metadata | dense 或 CSR numeric arrays + 明確 dimensions；optional names/control metadata 由 editor profile 持有 | 不搬 `ParameterSet`、hash map、name lookup、solver active-set 或 optimizer abstractions 到數學核心 |
+| Momentum `SkinWeights` / `applySSD` | 固定 8 欄矩陣、setter truncation、parallel range loop、palette construction 與 output vector allocation | validated CSR `influence_offsets/joint_indices/weights`；獨立 `nm_skin_palette_build` 和 `nm_lbs_positions` 寫入 caller output | 不複製 8-slot limit、silent truncation、zero-terminated row、Dispenso、每次呼叫配置回傳 vector |
+| MHR `torch.nn.Module` rig components | registered buffers、batch dimensions、gather/index-select/index-add、autograd/module lifecycle | typed array views + explicit dimensions/strides；以 row/vertex loops 實作 parameter map、FK、morph、corrective、LBS | 不搬 Tensor、Module、autograd、device transfer、state_dict 或 framework dispatch |
+| Humanoit `createRig()` closure | closure 私有的 palette、local channels、features、hidden state、cached identity mesh 與 reusable typed-array scratch | `NmBodyWorkspace` 明確擁有所有 scratch/caches；`nm_body_state_build`、`nm_corrective_evaluate`、`nm_skin_palette_build`、`nm_lbs_positions` 分別呼叫 | 不用 closure 隱藏可變狀態；不把配置、cache invalidation、geometry output 和 renderer 綁成單一 `evaluate()` |
+| Humanoit `translatePose` | parent-frame offset、沿 parent 傳遞 joint delta、同步 optional palette 與 vertex positions | 獨立 `nm_pose_translate`，輸入 parent/control-frame map、world rotations、joint deltas、skin CSR rows；支援 caller-owned scratch | 不併入 FK 或 LBS；不依賴 Three.js Quaternion/Vector3 或 scene object |
+| Humanoit `applySkin4` / `skinSurface` | render/GLTF export 將 CSR influences 壓成前四項並重新正規化 | export-only adapter，輸出明確格式的 4-slot arrays | 不讓 GLTF 的 JOINTS_0/WEIGHTS_0 限制 core skin binding |
+
+特別注意：`NmSolverWorkspace` 是顯式 ownership boundary，不應成為另一個 OOP service locator。每個 kernel 只接受需要的 immutable views、mutable output spans 和 scratch spans；workspace 可由 caller 配置並傳入，亦可由一個明確 init/destroy pair 管理，但不得有 hidden global state。沒有被第一階段使用的 solver derivative、parameter authoring metadata、export material state 與 renderer resources 不放入 body numeric kernel。
+
 ## 5. 數學核心及必須驗證的語意
 
 ### 5.1 Parameter transform
@@ -207,7 +225,7 @@ Native contract（proposed）：
 - Root joint 要明確選擇 identity-parent 或 profile-defined root transform；多 root、空 skeleton、root translation/rotation/scale、parentless sentinel 都要有獨立 fixture。
 - Float32/Float64 的選擇、轉換邊界、accumulation order 和 tolerance 是各 kernel contract 的欄位，不可由「GPU」或「reference」標籤推定。
 
-Rotation semantics 目前仍屬 NUMERIC-TEST-PENDING：Momentum joint_state.cpp 的 loop multiplication sequence 與其 inline comment 不一致。先建立 non-commuting rotations、pre-rotation、parent composition 和 rotated basis vector fixtures，再凍結 C API 的 convention。
+Rotation semantics 仍屬 NUMERIC-TEST-PENDING，但 source-level discrepancy 已精確定位：`joint_state.cpp` 的 Z、Y、X 反向迴圈依序右乘，程式實際得到 `q_pre * q_z * q_y * q_x`；同檔 loop comment 卻寫 `R_pre * R_x * R_y * R_z`。`joint_state.h` 的總體說明寫 `rz * ry * rx`，與程式迴圈相符。MHR pure-Torch 與 Humanoit JS 的 Euler formula 可作代數對照，但尚未執行 Numanoit-owned non-commuting fixture。需先驗證 pre-rotation、parent composition、rotated basis vectors，再凍結 C API convention。
 
 ### 5.4 Pose correctives
 
@@ -369,7 +387,7 @@ D3D11 immediate context 僅 renderer owner thread 可操作。worker 可執行�
 - Source baseline pins: RECORDED.
 - First source implementation slices reviewed: PARTIAL.
 - Consumer inventory: PARTIAL; further search and call-site verification required.
-- Mathematical convention specification: NOT STARTED as a checked-in test spec.
+- N1.1 hand-calculable fixture manifest: SPECIFIED; machine-readable vectors and executable test source: NOT STARTED.
 - Native C/HLSL/build/test source: NOT STARTED.
 - Real MHR numerical or visual parity: OUT OF SCOPE under the no-MHR-asset direction.
 - MHR binary download/NPZ/FMR parser or model asset incorporation: NOT A TASK.
