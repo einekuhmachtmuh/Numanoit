@@ -349,22 +349,19 @@ MHR pure-Torch and PyMomentum-backed evaluation are separate paths; Humanoit JS/
 
 本節補充已讀 source 的實際行為；不表示整個 repository 的 call graph 已全部完成。上游 evaluator 分層與數學細節以 MHR_SOURCE_TRACE_PLAN.md 為準，native kernel/data design 以 NATIVE_REIMPLEMENTATION_PLAN.md 為準。
 
-### 14.1 MHR backend 身分
+### 14.1 Upstream evaluator 與 primitive 的權威界線
 
-- mhr/_torch_rig.py 的 module docstring 說明 TorchCharacter 是 pure-PyTorch evaluation adapter，並註記 MHR runtime 尚未使用它。
-- mhr/mhr.py 的 production-facing MHR subclass 載入 PyMomentum geometry Character，再以 pymomentum.torch.character.Character 建立 backend。
-- parity test 用 assets 比較兩者的 vertices、skeleton state 和 gradients；沒有 assets 會 skip。本輪只讀 source，沒有執行測試。
+本文件只保留 downstream 追溯所需的 backend 身分，不重複維護上游數學規格：
 
-### 14.2 Primitive 還原，而非移植 class
+- MHR pure-Torch reference adapter：mhr/_torch_rig.py 的 module docstring 明言 TorchCharacter 是 pure-PyTorch evaluation，MHR runtime 尚未使用它。
+- MHR production-facing path：mhr/mhr.py 載入 PyMomentum geometry Character，並建立 pymomentum.torch.character.Character backend；不可與 pure-Torch adapter 混為同一 evaluator。
+- Momentum C++ primitive 的資料表示、參數順序、TRS composition、FK precondition、skin-weight layout、LBS 與 source 註解不一致處，唯一詳細記錄見 [MHR_SOURCE_TRACE_PLAN.md §4.1–4.2](MHR_SOURCE_TRACE_PLAN.md)。
+- 三條 evaluator 的 normalization、FK schedule、skin influence threshold、precision 和 root behavior 差異，以及 PENDING numeric fixtures，均以 MHR_SOURCE_TRACE_PLAN.md 為準。
+- 本輪只讀 source，未執行受 MHR assets gate 的 parity test；Numanoit 不因此取得或要求任何 MHR model asset。
 
-- Momentum TransformT 保存 quaternion、translation、uniform scale；composition 是 t1 + R(q1)(s1*t2)、q1*q2、s1*s2。它不是任意 affine matrix；只有 IO boundary 才轉成 4×4 matrix。
-- ParameterTransformT::apply 的 ModelParameters overload 實際計算 transform * parameters + offsets；offsets 在 header 已標 deprecated。MHR pure-Torch adapter 只做 matrix multiplication，joint translation offsets 放在 skeleton local build 階段，兩種 offset 不可混用。
-- JointStateT::set 建立 local translation、pre-rotation、XYZ rotation quaternion 和 exp2(log2Scale)，然後 compose parent transform。三份 source 的 Euler quaternion product 目前可對應到 qpre * qz * qy * qx；數值 fixture 尚未建立。
-- SkeletonStateT::set 以 joint array 單 pass 計算，明確要求 parent precedes child。Numanoit 必須 validator check parent indices / acyclicity，不能默默使用錯誤 ordering。
-- SkinWeights 固定 8 influences，文件稱 weight sum 應為 1，但 setter 不 enforce normalization，並靜默 drop 超過 8 的 influences；applySSD 以第一個 zero weight 結束。Numanoit core 不應複製靜默截斷。
-- Momentum LBS 先建立 world * inverseBind palette，再做 weighted point accumulation；mesh normal branch 使用線性 3×3 block，註解承認 non-uniform scale 時非正確 inverse-transpose。
+Humanoit 下游的實際 consumer、資料流和 native replacement decisions 仍由本文件 §14.2 負責。
 
-### 14.3 Humanoit downstream 的實際 feature boundary
+### 14.2 Humanoit downstream 的實際 feature boundary
 
 | Consumer | 已查到的具體使用 | Native decision |
 |---|---|---|
@@ -385,7 +382,7 @@ translatePose 使用 controlFrame 找 parent，將手動 offset 由 parent rotat
 
 bodyMomentum.js 是 Humanoit 的獨立 whole-body mechanics implementation；它建立 trunk/head/limb links，從 pose history 計算 linear/angular rates、force、spin 和 wrench。它不是 Meta Momentum 的 SkeletonState / LinearSkinning wrapper；其 feature scope 應單獨決策和驗收。
 
-### 14.4 本輪仍未完成的部分
+### 14.3 本輪仍未完成的部分
 
 - Consumer call-site inventory 仍是 PARTIAL；尤其所有 runtime/editor entry points、auto-align subfeatures、studio materials、garment/hair bridges、Epic-specific branches 和 project persistence effects 尚未逐一閉合。
 - Euler algebra preliminary check 已完成；numeric fixtures、root behavior、FK schedule permutation、coordinate/unit boundary、precision/accumulation tolerance、normal behavior fixtures 尚未建立或執行。
