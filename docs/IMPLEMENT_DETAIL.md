@@ -46,6 +46,26 @@
 - Partial initialization must be unwindable. Each init routine has matching destroy and supports safe destroy after partial init.
 - Error messages include API/operation, relevant path or object id where safe, error code and recoverability.
 - Avoid global mutable error buffers; caller-owned error records or bounded logger.
+- C has no exceptions: expected failures return status; multi-resource routines use one cleanup path and preserve the first failure while releasing everything already acquired.
+
+### 0.5 Debug and validation macros
+
+Proposed compile switch:
+
+    #ifndef NM_DEBUG
+    #define NM_DEBUG 0
+    #endif
+
+    #if NM_DEBUG
+    #define NM_ASSERT(expr) assert(expr)
+    #define NM_DEBUG_LOG(...) nm_log_debug(__FILE__, __LINE__, __VA_ARGS__)
+    #else
+    #define NM_ASSERT(expr) ((void)0)
+    #define NM_DEBUG_LOG(...) ((void)0)
+    #endif
+
+NM_ASSERT is for internal invariants only. Every external-input validation remains active in both build modes. Macro arguments must be side-effect-free; never place COM calls, allocation, validation, file writes, GPU calls or cleanup inside debug-only macros. build.sh debug/release modes are proposed and do not exist yet. Debug can enable symbols, allocation counters, D3D object labels and the optional D3D debug layer; missing debug-layer runtime must not alter required FL 11_1 or release behavior.
+- C has no exceptions: expected failures return status; multi-resource routines use one cleanup path and preserve the first failure while releasing everything already acquired.
 
 ## 1. Win32 application and platform layer
 
@@ -143,6 +163,9 @@ Initial strategy: read-only .humanoit importer with synthetic fixtures, then wri
 - nm_geometry：normal/tangent generation, transforms, simplification adapter, welding.
 - nm_skin：skeleton, bone weights, morph and skin evaluation.
 - nm_fit：surface fit, nearest-point and projection operations.
+- nm_json / nm_compress：yyjson boundary 與 zlib gzip/raw-DEFLATE wrapper；候選 library 尚未採用。
+- nm_mhr_archive：FMR1 header、JSON descriptor、typed array spans、range/alignment/overflow checks。
+- nm_mhr_solver：packed identity/pose vectors、204 rig channels、45 identity coefficients、FK、corrective network、8-weight LBS、source-order body finish。
 
 ### 3.2 Geometry contracts
 
@@ -152,6 +175,17 @@ Initial strategy: read-only .humanoit importer with synthetic fixtures, then wri
 - BVH refit vs rebuild condition measured and validated; topology changes cannot use refit-only path.
 - CPU reference functions remain available for tests even when a GPU implementation is introduced.
 - All buffer sizes use checked multiplication/addition before allocation.
+
+### 3.3 Momentum source data contract
+
+The inspected source path is src/body/index.js → src/body/archive.js → src/body/rig.js → shape/region/fairing/forefoot modules. The proposed native implementation uses flat contiguous arrays and preallocated workspace, not per-joint/per-vertex heap objects.
+
+- FMR v1: gzip-wrapped FMR1 bytes; 4-byte magic, little-endian header size, UTF-8 JSON descriptor, aligned typed-array payload spans. Types seen are u8/i16/u16/u32/f32. Validate magic, version, header limit, duplicate descriptors, type, alignment, checked offset/count arithmetic, span bounds/overlap and expected dimensions before exposing any pointer.
+- Source dimensions include 73,639 canonical vertices, 8 weights and ids per canonical vertex, 127 joints, 204 rig parameter channels, 45 identity channels, 750 pose features and 3,000 hidden units. Do not hardcode these values as universal format rules; put them in the MHR v1 profile/version validator.
+- Keep welded canonical topology and UV-split render topology separate. Solver and normals use canonical topology; render attributes expand through baseIndex. Preserve all eight influences in the CPU solver; four-weight output is a separately named export limitation.
+- Preserve source order: parameter normalization/configuration → identity/shape blend → bind-space sculpt/corrections → FK/palette → corrective network (when enabled) → LBS → fairing → floor/height normalization → normals → render seam expansion.
+- Store immutable asset arrays separately from per-instance NmMhrWorkspace scratch. No per-frame allocation for fixed solver arrays. A result span is borrowed only until the next evaluation unless copied/transferred.
+- The actual FMR asset is not in the inspected Humanoit tree; tests start from synthetic fixtures. Model parity remains blocked until data/license/hash are verified.
 
 ## 4. D3D11.1 renderer
 
@@ -206,6 +240,10 @@ Only renderer owner thread uses immediate context. CPU workers may prepare array
 - nm_renderer_handle_device_removed
 - nm_gpu_profiler_begin_scope / nm_gpu_profiler_end_scope / nm_gpu_profiler_poll
 
+### 4.5 First renderer slice
+
+The first renderer owns one HWND-backed swap chain and draws one validated static indexed mesh. Use a plain NmDrawPacket plus explicit VB/IB/transform/material ids; do not mirror Three.js Scene/Group/Mesh inheritance. The renderer thread alone updates D3D immediate context. CPU solver output is a borrowed/owned span consumed through a bounded upload queue. Resize releases/recreates dependent back-buffer views before ResizeBuffers; device-removal returns a structured failure and triggers orderly recreation or shutdown.
+
 ## 5. Shader and C/HLSL ABI
 
 - Profiles fixed to vs_5_0, ps_5_0, cs_5_0.
@@ -258,4 +296,4 @@ Every result includes build type, commit, adapter, driver, OS, viewport, scene f
 
 ## 10. Current implementation state
 
-All module names and functions in this document are proposed. There are currently no Numanoit source files, no D3D resources, no C/HLSL ABI and no tests. Implementation status must be updated in WORK_STATUS.md and recorded in WORK_LOG.md only after source and evidence exist.
+All module names and functions in this document are proposed. Option B is approved; Hair grooming and Clothing pattern/sewing are required later-phase core. There are currently no Numanoit source files, no build.sh, no D3D resources, no C/HLSL ABI and no tests. Implementation status must be updated in WORK_STATUS.md and recorded in WORK_LOG.md only after source and evidence exist.
