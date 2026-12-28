@@ -47,22 +47,24 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 
 ### 3.2 功能分層
 
-- **Core geometry/editor**：body/head geometry、shape parameters、morph、surface fitting、picking、camera、material baseline。
-- **Character detail**：skin、eyes、face、extremities、portrait、hair.
-- **Garment**：wardrobe、pattern/sewing、fit、skirt、cloth and textile appearance.
-- **Rig and motion**：skeleton、skin weights、IK、pose、animation import/export.
+- **First native milestone**：Win32/D3D11.1、C mesh/data、Momentum-based basic body shaping、camera/picking、minimal project state、GLB/OBJ subset。
+- **Long-term required core (deferred after first milestone)**：Hair grooming authoring；Clothing 2D pattern/panel/seam/sewing authoring。兩者必須在資料 schema、asset id、undo/redo transaction 和 geometry ownership 設計中預留，不得縮減成 static-only optional feature。
+- **Later character detail**：完整 Face/portrait、skin/eyes/material layers、advanced facial corrective、extremities。
+- **Later rig and motion**：skeleton、skin weights、IK、pose、animation import/export；基本 body pose 與完整 rig authoring 分開驗收。
+- **Later simulation**：native C cloth solver、hair dynamics、contact/drape；CPU reference 先行，D3D compute 後評估。
 - **Optional integration**：MediaPipe auto-align、cloud provider APIs、voice、Companion、MCP、NeDO/Python/CUDA tools、publisher package installer。
 
 完整純 C parity 的界線：遠端 provider API 可透過 native HTTP/TLS client 呼叫；本機核心演算法、服務與協定實作必須是 C。若仍以 Node/Python/Blender/WASM interpreter subprocess 提供功能，該項只能列為 optional external integration，不能標示為完整純 C port。
 
 ### 3.3 Feature scope decision gate
 
-最終產品範圍由 [FEATURE_SCOPE_OPTIONS.md](FEATURE_SCOPE_OPTIONS.md) 列出的 Option A/B/C 及單項決策共同決定。這些選項目前皆為 proposal，尚未視為使用者批准。
+使用者已於 2026-12-28 明確核准 [FEATURE_SCOPE_OPTIONS.md](FEATURE_SCOPE_OPTIONS.md) 的 Option B，故產品範圍不再等待 A/B/C 決策。
 
-- P0 必須凍結：Hair grooming 是否屬於第一個產品 milestone、Clothing pattern/sewing 是否屬於第一個產品 milestone、cloth solver 時程、Rig/Animation parity、.humanoit compatibility level、base character asset acquisition/distribution policy。
-- 不需要等待範圍決策即可先完成：source inventory、license/provenance audit、synthetic fixtures、格式文件與 API research。
-- 未選定產品範圍前，不應大規模建立 renderer feature modules、hair/cloth solver 或 project schema，以免在尚未決定的功能上形成架構負擔。
-- 建議工程策略為 Option B：先建立可用 native character editor，保留 Hair/Clothing 長期擴充邊界；browser hosting、Companion/MCP、AI Wizard/cloud providers、voice、SAFE-Hair 與研究型 anatomy UI 暫不納入。
+- Hair grooming 與 Clothing pattern/sewing 是長期必要核心功能；實作排在第一個可驗證 body/editor milestone 之後。Phase 0 起必須保留 groom/strand 與 pattern/panel/seam/sewing graph 的資料擴充設計。
+- 第一 milestone 聚焦 Win32/D3D11.1、C geometry/data、基礎 body/editor、project state 與 GLB/OBJ subset。
+- 仍獨立待決：Momentum 是否為唯一第一個 body engine、Epic project import、.humanoit compatibility、MHR model data supply/right-to-redistribute、GLB/OBJ extension subset、Hair/Clothing solver detail、Rig/Animation parity。
+- Source-level 底層演算法與套件分析見 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md)。候選 library 未經 UCRT64 build/test 前，不列為已選 dependency。
+- 未解決的資產或格式 gate 不可藉由 scope approval 自動視為通過；沒有合法 MHR model data 時以 synthetic fixtures 測演算法，不宣稱原模型 parity。
 
 ### 3.4 Initial release exclusion
 
@@ -94,150 +96,175 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 
 ## 5. Implementation phases and gates
 
+以下順序是 Option B 的核准執行順序。Phase 1–6 組成第一個 body/editor milestone；Hair grooming 和 Clothing pattern/sewing 在 Phase 8 開始正式 authoring implementation，並且仍是必要交付項。
+
 ### Phase 0 — Source/data contract freeze
 
 Deliverables:
-- 與使用者確認 FEATURE_SCOPE_OPTIONS.md 中的產品範圍與單項決策；未決項目維持 UNKNOWN，不得默認採用最大 scope。
-- 完成 dependency closure（package.json + package-lock）、import/call-site index、Web API usage index。
-- 完成 initial feature scope，license/provenance register。
-- 對 .humanoit、GLB、OBJ、rig/animation、asset hash、project library 建立 format notes。
-- 設定 synthetic fixtures，不引用未核准 assets。
+- 記錄已核准 Option B；將 Hair grooming 與 Clothing pattern/sewing 標記為 required-later，不能降為 optional。
+- 將 SOURCE_LOWER_LAYER_AUDIT.md 的 Momentum FMR1、solver、mesh seam、renderer draw-packet、C library 候選轉成可測試 data/API contracts。
+- 為資料輸入、數值運算、mesh、Win32/D3D 和 project formats 建立 synthetic fixtures；建立 asset provenance/license ledger。
+- 決定首發 engine（Momentum only / Epic compatibility）、MHR model data source、.humanoit compatibility、GLB/OBJ subset；未決項明確 BLOCKED。
+- 保留 groom/strand、pattern/panel/seam/sewing graph 及 rig/animation 可版本化的 schema extension points。
 
 Gate:
-- 所有第一階段功能有具體輸入／輸出／錯誤契約。
-- 不存在未註明的 mandatory Node/Python/JS/WASM runtime dependency。
-- 每個隨附 fixture 均可再散布。
+- 第一 milestone 每個輸入、輸出、owner、error、cleanup、test expectation 均已定義。
+- 無必需的 Node/Python/JS/WASM runtime path。
+- 測試 fixtures 可再散布；MHR model archive 未取得前，不以它作 public test dependency。
 
-### Phase 1 — Win32 shell
+### Phase 1 — Win32 shell and diagnostics
 
 Deliverables:
-- WinMain、DPI-aware window、message pump、WM_SIZE/WM_DPICHANGED、input/focus/capture lifecycle。
-- QPC timing、logging、error reporting、clean shutdown。
-- IFileOpenDialog／IFileSaveDialog wrapper；LocalAppData path provider。
-- Memory/handle ownership utilities。
+- C11 WinMain、DPI-aware HWND、message pump、WM_SIZE/WM_DPICHANGED/input/focus/capture lifecycle。
+- QPC timing、bounded logging、caller-owned error record、NmResult、partial-init-safe cleanup。
+- build.sh debug/release mode；NM_DEBUG compile-time switch 僅控制 assertion/debug logs/diagnostic labels，不控制 runtime input validation。
+- IFileOpenDialog/IFileSaveDialog wrapper、LocalAppData path provider、memory/handle ownership utilities。
 
 Gate:
 - Debug/Release builds；window create/resize/focus/minimize/restore/close tests。
-- No leaked handles in repeated create/destroy tests.
+- Repeated init/failure/destroy tests show no leaked handles.
+- Release retains the same input validation and error cleanup behavior as Debug.
 - No long-running work inside WndProc.
 
-### Phase 2 — D3D11.1 baseline
+### Phase 2 — D3D11.1 static-mesh renderer
 
 Deliverables:
-- D3D11 device FL 11_1、ID3D11Device1/context1 query、DXGI swap chain、RTV/DSV。
-- ResizeBuffers lifecycle、viewport、clear/present、device-removal handling。
-- SM5.0 VS/PS；offline CSO compiler tool。
-- Basic static indexed mesh、camera、depth, culling, texture/sampler、simple lighting。
+- D3D11 device FL 11_1、ID3D11Device1/context1、DXGI swap chain、RTV/DSV、resize/device-removal handling。
+- One static indexed mesh, one SM5.0 VS/PS pair, input layout, constant buffers, depth/rasterizer states, camera and present.
+- Explicit draw packets; no general-purpose Three.js-style scene graph or class hierarchy.
+- Offline CSO compilation and versioned shader manifest.
 
 Gate:
-- Device creation reports exact adapter/feature level/driver.
-- Shader manifest and C/HLSL layout tests pass.
-- D3D objects release cleanly on resize/shutdown.
-- PE import audit: app does not import D3DCompiler or MSYS2 runtime DLLs.
+- Device creation reports exact adapter/driver/actual FL; no silent FL downgrade.
+- Shader C/HLSL layout and reflection checks pass.
+- Resize, partial initialization and shutdown release resources in dependency-safe order.
+- PE imports do not include D3DCompiler or MSYS2/Cygwin runtime DLLs.
 
-### Phase 3 — C data and geometry foundation
+### Phase 3 — C math, mesh and binary-data foundation
 
 Deliverables:
-- Explicit mesh/attribute/index format、vectors/matrices/quaternions、bounds、normal/tangent pipeline。
-- Ray/triangle and BVH build/refit/query.
-- Morph target and skinning CPU reference.
-- Geometry invariant tests and deterministic fixtures.
+- Vectors/quaternions/matrices/bounds/finite-safe normalization; mesh positions/normals/UV/index/attribute descriptors.
+- Welded topology ↔ UV-split render topology mapping; weighted normals, bounds, explicit dirty generations.
+- yyjson/zlib/cgltf remain candidates until their source is pinned, licensed, built and tested. Implement only wrappers actually needed.
+- FMR1 descriptor parser and strict gzip decode may be developed against synthetic archives; keep project ZIP parser separate.
+- Ray/triangle reference path; BVH build/refit/query as a later sub-slice if the first editor's selection requires it.
 
 Gate:
-- Fixed golden inputs match expected numeric outputs within defined tolerances.
-- BVH and brute-force queries agree on nearest hit, tie cases and degenerates.
-- Transform/normal/skin tests cover scale, handedness, coordinate conversion and finite values.
+- Deterministic fixtures cover valid/invalid arrays, overflow, alignment, mesh topology, normals, transforms and quantization.
+- All parser checks run in Debug and Release.
+- No MHR model asset is required for these tests.
 
-### Phase 4 — Project/storage foundation
+### Phase 4 — Momentum body solver baseline
 
 Deliverables:
-- Safe ZIP/DEFLATE reader/writer, .humanoit read-only importer.
-- Project schema versioning, assets SHA-256, content-addressed storage, atomic save.
-- GLB 2.0 and OBJ parser/writer subset; unsupported feature report.
-- File dialogs, recent projects, autosave/recovery.
+- FMR1 data decode; sparse packed shapes and pose spans; 45 identity coefficients and 204 rig parameters.
+- Parent hierarchy FK, quaternion/prerotation, inverse-bind affine palette, corrective features/hidden ReLU, 8-influence LBS.
+- Anatomical shape controls, regions, forefoot correction, crease fairing, height/floor normalization and UV expansion in the source-defined order.
+- Preallocated solver workspace and C numerical reference; renderer remains an independent consumer of output arrays.
 
 Gate:
-- Malformed archive rejection, traversal/zip-bomb/duplicate/path tests.
-- Synthetic project round-trip and hash verification.
-- Failure during save leaves previous valid project intact.
-- GLB reader/writer round-trip through independent validator/viewer.
+- Unit tests for each mathematical stage and a deterministic end-to-end fixture.
+- Real MHR model parity is BLOCKED until model data source/hash/license are confirmed and the data is supplied. Synthetic algorithm smoke tests cannot be named visual or model parity.
+- Compare source and C numerical outputs only with same authorized data, same input controls and defined tolerances.
 
-### Phase 5 — Core character/editor slice
+### Phase 5 — Project persistence and interchange
 
 Deliverables:
-- One baseline body/head asset that is license-cleared or synthetic.
-- Shape controls and morph/deformation pipeline.
-- D3D material/lighting/shadow baseline.
-- Picking, selection, camera and save/load.
-- Native parameter panels with stable command/state model.
+- Versioned Numanoit project model, safe file I/O, SHA-256 via Windows CNG, atomic save/reopen.
+- Strict ZIP32/DEFLATE layer for the selected project subset; .humanoit read-only importer only after the user-approved compatibility contract and fixture inventory.
+- GLB 2.0/OBJ subset import/export. cgltf is import candidate; writer is separately implemented and validated.
+- Content-addressed asset store; Hair/Clothing data schema slots remain versionable even before their authoring UI exists.
 
 Gate:
-- Fixed scene screenshots and numerical geometry checks.
-- UI/input regression; repeated project save/load.
-- No access to web/DOM/Node APIs; offline startup.
+- Malformed archive, traversal, duplicate, CRC, decompression ratio/size, hash, schema-version and partial-save tests.
+- GLB independent-validator and round-trip tests for every supported primitive/attribute.
+- Unsupported fields/extensions return explicit errors; no silent data loss.
 
-### Phase 6 — Face, skin and appearance
+### Phase 6 — First Body/Face editor milestone
 
 Deliverables:
-- Head/face geometry, eyes, skin maps, material layers, lighting/SSS approximation where justified.
-- Texture decode and asset pipeline using WIC or licensed C library.
-- Hair and face feature slices, each separately gated.
+- Minimal native editor state/command model with basic body controls and static head/body display.
+- Parameter controls invoke C solver; mesh changes become renderer upload ranges; camera, selection/picking, material baseline.
+- Save/reopen supported native project state; licensed or synthetic baseline asset only.
+- Basic pose preview may be included, but does not imply complete Rig/Animation authoring.
 
 Gate:
-- Fixed material/image reference scenes.
-- Numeric checks for texture coordinates, normals, color-space and alpha.
-- License check for every bundled map/font/model.
+- Win32 → command → solver → mesh → D3D draw → save/reopen vertical path passes.
+- Geometry numeric and visual fixtures pass.
+- Clean offline start; no browser/Node/Python/WASM runtime.
 
-### Phase 7 — Garment, hair and simulation
+### Phase 7 — Face, skin and character appearance
 
 Deliverables:
-- Garment mesh/pattern/seam model; fit and surface contact.
-- Hair curve/groom representation and strand/tube/card rendering.
-- Cloth/hair CPU solver baseline; fixed timestep, contacts and deterministic regression.
-- Selected compute-shader acceleration only after CPU reference.
+- Detailed face/eyes/skin maps/portrait and appearance material layers after source/data formats are mapped.
+- HLSL SM5.0 pass inventory by material, input/output, resource slots, blend/depth/rasterizer state.
+- WIC or selected licensed C image library; SSS only after baseline correctness.
 
 Gate:
-- Solver numerical tests independent of renderer.
-- CPU/GPU result tolerances documented.
-- Stability/convergence tests across step size, mesh density and contact conditions.
-- Performance report with baseline and post-change data.
+- Fixed geometry/material/lighting/colour-space reference scenes.
+- Every bundled texture/model/font has asset provenance and redistribution clearance.
 
-### Phase 8 — Rig, pose and animation
+### Phase 8 — Required Hair grooming and Clothing pattern/sewing authoring
+
+This phase is **required core scope**, not optional. Hair and Clothing may be implemented as independently testable sub-slices, but neither may be deleted from the roadmap.
 
 Deliverables:
-- Skeleton, bone mapping, skin weights, morphs, transforms, IK and animation curves.
-- GLB skin/animation roundtrip; external FBX only if subset defined.
+- Hair: groom/strand/lock data model, stable ids, selection and brush operations, curve/strand geometry, preview rendering, save/load/export.
+- Clothing: 2D pattern/panel model, seam graph and sewing constraints, pattern edits/transactions, garment mesh generation, static fit/contact data.
+- Project schema versioning, undo/redo transaction model and geometry/material linkage for both domains.
+- Keep imported static hair/garment display separate from authored groom/pattern/sewing capability.
 
 Gate:
-- Bone hierarchy and matrix convention tests.
-- Per-frame deformation parity against approved fixture.
-- Export re-import and independent viewer validation.
+- Hair strand/lock invariants, deterministic editing, round-trip and rendering fixtures.
+- Pattern topology, seam endpoints/edge orientation, sewing pair validity, panel triangulation and project round-trip fixtures.
+- One workflow cannot be marked complete merely because a static asset can be displayed.
 
-### Phase 9 — Optional integrations
+### Phase 9 — Native C cloth and hair dynamics
+
+Deliverables:
+- CPU reference solvers with fixed timestep, documented units/integration/constraints/contact and deterministic state.
+- Hair dynamics, cloth drape and fitting; only later evaluate D3D11.1 compute-shader passes.
+- External AnyHair/NeDO/Python/Blender/WASM processes remain excluded from pure-C completion.
+
+Gate:
+- Numerical stability/convergence/contact regression across step size, mesh density and test conditions.
+- CPU/GPU tolerance and benchmark evidence before acceleration claim.
+
+### Phase 10 — Rig, pose and animation
+
+Deliverables:
+- Full skeleton/skin authoring, IK/contact, clip and animation curve editing/import/export.
+- GLB skin/animation round-trip; FBX only for a named, tested subset.
+- Keep solver model data and render palette upload separate.
+
+Gate:
+- Hierarchy, matrix convention, weights, animation interpolation and per-frame deformation tests.
+- Export/re-import with independent viewer.
+
+### Phase 11 — Optional integrations
 
 Each feature receives a separate design/decision:
-- Face/pose model inference.
-- Native hair solver or optional process adapter.
-- Cloth bake, speech and external tools.
-- HTTP package download, signature/hash and license terms.
-- MCP and local IPC protocol.
+- Face/pose model inference and Auto Align.
+- External hair conversion, cloth bake, speech and external tools.
+- HTTP package download/signature/hash/license.
+- MCP/local IPC/automation.
 
 Gate:
-- Threat model, permission boundaries, data disclosure, update/rollback and uninstall tests.
+- Threat model, permissions, data disclosure, update/rollback and uninstall tests.
 - Optional service failure cannot corrupt editor/project data.
 - No background service starts without explicit user action.
 
-### Phase 10 — Optimization and standalone release
+### Phase 12 — Optimization and standalone release
 
 Deliverables:
-- CPU/GPU profiler, memory/IO telemetry for local diagnostics, regression baseline.
-- D3D11.1 optimization slices selected from measurements.
-- Release packaging, asset manifest, notices, PE audit.
+- CPU/GPU profiler, memory/IO telemetry for local diagnostics and regression baseline.
+- D3D11.1 optimization slices selected from measured bottlenecks.
+- Release packaging, asset manifest, notices, PE audit and clean Windows VM test.
 
 Gate:
-- Same workload benchmark before/after; performance claims limited to measured hardware/software.
+- Same workload benchmark before/after; performance claims limited to measured system.
 - Debug and Release test suites pass.
-- All PE imports reviewed; no MSYS2/Cygwin DLL.
+- Every PE import is reviewed; no MSYS2/Cygwin DLL.
 - Clean Windows VM with no MSYS2, source checkout, Node, Python or development server launches and uses shipped features.
 - Release archive contains only approved runtime files and licenses.
 
