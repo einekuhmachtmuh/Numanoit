@@ -21,7 +21,7 @@
 - MHR v1.2.2 release 存在，Meta MHR repository 標示 Apache-2.0。
 - MHR v1.2.2 release metadata 列出 common 和 LOD 0 converted bundles；Meta 的 `scripts/check_release_assets.py` 明確把 common bundle 對應到 `rig.npz`，LOD bundle 對應到 `lod<N>.npz`，並檢查 bundle 內容與原始 `assets.zip` 轉換結果一致。
 - MHR v1.2.2 `pixi.lock` 將 PyMomentum 固定在 0.1.114 的 platform-specific conda builds；`scripts/convert_assets.py` 會把安裝中的 PyMomentum version 寫入 `rig.npz` 的 `source_momentum_version`。
-- MHR 同時有兩種重要 evaluation path：純 PyTorch `mhr._model.MHR` + `mhr._torch_rig.TorchCharacter)，以及載入原始 FBX/Model 的 `mhr.mhr.MHR` + `pymomentum.torch.character.Character)。官方 parity test 會比較兩條路徑。
+- MHR 同時有兩種重要 evaluation path：純 PyTorch `mhr._model.MHR` + `mhr._torch_rig.TorchCharacter`，以及載入原始 FBX/Model 的 `mhr.mhr.MHR` + `pymomentum.torch.character.Character`。官方 parity test 會比較兩條路徑。
 - Humanoit 的 `scripts/body/pack.py` 使用 MHR v1.2.2 的 `rig.npz` 和 `lod0.npz` 產生 FMR1；Humanoit `src/body/rig.js` 自稱是 MHR v1.2.2 的 JS evaluation，並有額外 Humanoit body/editor 計算。
 - Humanoit Git tree 沒有追蹤 `momentum.fmr`；Humanoit package 文件稱 Legacy Momentum 模型及兩張 studio map 沒有 public site package download/build path。
 
@@ -150,9 +150,9 @@ Meta MHR raw release assets
 ### D. Reference implementation differences
 
 至少三種 reference 分開處理：
-- Meta MHR pure Torch：`mhr._model.MHR` + `mhr._torch_rig.TorchCharacter)；
+- Meta MHR pure Torch：`mhr._model.MHR` + `mhr._torch_rig.TorchCharacter`；
 - Meta MHR PyMomentum-backed：`mhr.mhr.MHR` + `pymomentum.torch.character.Character` 和實際 backend；
-- Humanoit JS：`src/body/archive.js` + `src/body/rig.js` + `src/body/index.js)。
+- Humanoit JS：`src/body/archive.js` + `src/body/rig.js` + `src/body/index.js`。
 
 Meta official parity test 的 vertices/skeleton/gradient tolerance 必須按測試原文記錄，不可移用成 Numanoit 的接受門檻；Numanoit 需要另外定義與理由。Humanoit output 與 upstream MHR output 不同時，先按額外 sculpt/fairing/scale/pose/editor operations 解釋，不可一概標成 port error。
 
