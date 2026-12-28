@@ -40,14 +40,14 @@
 |---|---|---|
 | 產品範圍、功能取捨、是否移植某 workflow | `FEATURE_SCOPE_OPTIONS.md`、`IMPLEMENT_PLAN.md` | `TRANSLATE.md`、實際 UI/call sites、license |
 | Humanoit 入口、模組、package、browser API、平台替換 | `TRANSLATE.md` | `SOURCE_LOWER_LAYER_AUDIT.md`、完整 source/call sites、`IMPLEMENT_DETAIL.md` |
-| MHR/PyMomentum/FMR/rig/skin/shape 數值算法或 parity | `MHR_SOURCE_TRACE_PLAN.md`、`SOURCE_LOWER_LAYER_AUDIT.md` | `TRANSLATE.md)、Meta MHR 與 Momentum pinned source、資產 manifest/license、`IMPLEMENT_DETAIL.md) |
+| MHR/PyMomentum/FMR/rig/skin/shape 數值算法或 parity | `MHR_SOURCE_TRACE_PLAN.md`、`SOURCE_LOWER_LAYER_AUDIT.md` | `TRANSLATE.md`、Meta MHR 與 Momentum pinned source、資產 manifest/license、`IMPLEMENT_DETAIL.md` |
 | 模組／API／資料結構／ownership／錯誤處理 | `IMPLEMENT_DETAIL.md`、`NAMING_CONVENTIONS.md` | `IMPLEMENT_PLAN.md`、相關 source/header、全部 call sites 和 tests |
 | Win32/D3D11.1/renderer/shader/optimization | `IMPLEMENT_PLAN.md`、`IMPLEMENT_DETAIL.md`、`TRANSLATE.md` 的 D3D11.1/build 章節 | Silk 對應文件、Microsoft 官方 API 文件、shader/build/tests |
-| archive/project/GLB/OBJ/file format/migration | `IMPLEMENT_DETAIL.md)、`IMPLEMENT_PLAN.md` | `TRANSLATE.md)、source parser/writer、fixtures、license/security |
-| 外部 library、compiler、build、PE import、package | `TRANSLATE.md)、`IMPLEMENT_PLAN.md` | upstream source/version/license、實際 build graph、PE audit |
-| 新增／修改 C/HLSL 檔案或 public symbol | `NAMING_CONVENTIONS.md)、`IMPLEMENT_DETAIL.md` | 完整 caller/callee、tests、build inputs |
-| 測試、效能量測、runtime acceptance | `IMPLEMENT_PLAN.md)、`WORKING_RULES.md` | `IMPLEMENT_DETAIL.md)、reference fixtures、相關 log、硬體／driver 紀錄 |
-| 工作交接、狀態修正、歷史查證 | `WORK_STATUS.md)、`LAST_WORK_REPORT.md` | `WORK_LOG.md)、實際 branch commits/source/tests |
+| archive/project/GLB/OBJ/file format/migration | `IMPLEMENT_DETAIL.md`、`IMPLEMENT_PLAN.md` | `TRANSLATE.md`、source parser/writer、fixtures、license/security |
+| 外部 library、compiler、build、PE import、package | `TRANSLATE.md`、`IMPLEMENT_PLAN.md` | upstream source/version/license、實際 build graph、PE audit |
+| 新增／修改 C/HLSL 檔案或 public symbol | `NAMING_CONVENTIONS.md`、`IMPLEMENT_DETAIL.md` | 完整 caller/callee、tests、build inputs |
+| 測試、效能量測、runtime acceptance | `IMPLEMENT_PLAN.md`、`WORKING_RULES.md` | `IMPLEMENT_DETAIL.md`、reference fixtures、相關 log、硬體／driver 紀錄 |
+| 工作交接、狀態修正、歷史查證 | `WORK_STATUS.md`、`LAST_WORK_REPORT.md` | `WORK_LOG.md`、實際 branch commits/source/tests |
 
 「優先讀取」不代表可以只看文件而不讀實際 source。凡聲稱原 repo 行為、API 語意、資料欄位或演算法順序，都要讀取對應 pinned source 和完整相關呼叫鏈。
 
@@ -57,8 +57,8 @@
 - **產品範圍**：使用者已核准的決策及 `FEATURE_SCOPE_OPTIONS.md`。
 - **實作順序與 gate**：`IMPLEMENT_PLAN.md`。
 - **C/API/resource contract**：`IMPLEMENT_DETAIL.md`，但未有 source 的介面一律是 proposed。
-- **目前狀態**：`WORK_STATUS.md)，且須與當前 repository HEAD/tree、source 和驗證證據一致。
-- **歷史脈絡**：`WORK_LOG.md`、`LAST_WORK_REPORT.md)，不可覆蓋目前 source 證據。
+- **目前狀態**：`WORK_STATUS.md`，且須與當前 repository HEAD/tree、source 和驗證證據一致。
+- **歷史脈絡**：`WORK_LOG.md`、`LAST_WORK_REPORT.md`，不可覆蓋目前 source 證據。
 - **工程限制**：`WORKING_RULES.md`；若技術規格與工程限制衝突，先記錄並查證，不可自行略過。
 - **Silk**：只作純 C／Win32／D3D11.1 工程流程、文件結構和已驗證 native pattern 的參考；不得假設 Numanoit 有相同 source，也不得把 hosiery-specific design 當成通用規則。
 - **MHR/PyMomentum**：按 `MHR_SOURCE_TRACE_PLAN.md` 將 Meta 上游、Humanoit 下游、資產資料和 Numanoit 目標分開；不可把不同 implementation path 或不同 license 合併敘述。
