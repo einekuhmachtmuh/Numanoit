@@ -2,12 +2,13 @@
 
 更新日期：2026-12-28
 工作 branch：main
-目前狀態：**Option B 已核准；MHR 功能移植方向已明確改為 no-asset source algorithm reimplementation；Humanoit/MHR source investigation 屬 PARTIAL；Numanoit native implementation 尚未開始。**
+目前狀態：**Option B 已核准；no-asset source algorithm reimplementation 已確立；MHR/Momentum/Humanoit source investigation 擴大但仍屬 PARTIAL；Euler quaternion product source-level 初步對齊；Numanoit native implementation 尚未開始。**
 
 ## 1. Repository baseline
 
 - Repository: https://github.com/einekuhmachtmuh/Numanoit
 - 本輪開始時 main HEAD：`e7a7aae1a54beeeaeea193a0b4bdc72f0314eb0e`。
+- 2026-12-28 深入 source audit 開始時 main HEAD：`b4cdbf6f1244c3e72e35d9350588c19aac005f46`；後續文件更新另有連續 commits，下一輪仍須重新查 HEAD/tree。
 - 本輪文件修改持續推進 main；請每次工作開始重新查詢 branch、HEAD 和 tree，不以本欄 SHA 作為當前 HEAD。
 - Repository 目前仍只有規劃／研究文件，沒有 Numanoit C source/header、HLSL、build.sh、test source、runtime executable 或已驗證的 model profile。
 - 沒有執行 MSYS2 UCRT64 build、Windows runtime、D3D11.1 device test、PE import audit 或 performance test。
@@ -34,11 +35,12 @@
 
 ### MHR / Momentum 上游
 
-- MHR pure-Torch：`mhr/_model.py`、`mhr/_torch_rig.py`、`mhr/utils.py`、`mhr/io.py`、`mhr/_rig_schema.py`。
-- MHR PyMomentum-backed：`mhr/mhr.py`，透過 PyMomentum geometry character 與 Torch character bindings 建立另一條 evaluator；不能和 pure-Torch path 混為一談。
+- MHR pure-Torch reference adapter：`mhr/_model.py`、`mhr/_torch_rig.py`、`mhr/utils.py`、`mhr/io.py`、`mhr/_rig_schema.py`；`_torch_rig.py` docstring 明確說明 runtime 尚未使用 TorchCharacter。
+- MHR PyMomentum-backed production-facing path：`mhr/mhr.py`，載入 PyMomentum geometry Character 並建立 `pymomentum.torch.character.Character` backend；與 pure-Torch adapter 分開。parity test 受 MHR assets gate，本輪未執行。
 - Momentum C++ primitives：`joint_state.cpp`、`skeleton_state.cpp`、`parameter_transform.cpp`、`linear_skinning.cpp`、`blend_shape.cpp`。
+- 已追至底層 primitive：`TransformT` = quaternion + translation + uniform scale；composition 為 `t1 + R(q1)(s1*t2), q1*q2, s1*s2`。`ParameterTransformT::apply` = sparse matrix-vector product + offsets；`JointStateT` = translation offset + pre-rotation + `qz*qy*qx` + `exp2(log2Scale)`；`SkeletonStateT` 單 pass 要求 parent-before-child。
 - MHR pose-corrective network architecture 在 `mhr/io.py` 可見：125×6 feature input、125×24 hidden layer、ReLU、dense output；weights/corrective vectors 是模型資料，不是 source 算法。
-- 已辨識必須 fixture 核對的差異：Euler rotation product order、quaternion convention、root joint、FK schedule/parent ordering、coordinate axes/units、precision/accumulation order、skin influence layout、normal transform。
+- Euler quaternion product 的三份 source formula 初步一致為 `qpre * qz * qy * qx`，但尚無 executable fixtures；仍待核對 root initialization、FK schedule/parent ordering、coordinate axes/units、precision/accumulation order、inverse bind、normal transform。
 
 ### Humanoit downstream consumers
 
@@ -46,6 +48,7 @@
 - FMR1 `archive.js` / `scripts/body/pack.py` 是 Humanoit legacy package loader/converter，只供理解歷史資料 layout；不屬 Numanoit target。
 - Pose/translation：`src/body/pose-data.js`、`scripts/body/poses.py`、`src/posing/translate.js`。
 - Additional consumers：`src/app/auto-align/features.js`（joint/landmark mapping）、`src/app/overlay.js`（skeleton overlay）、`src/app/control-regions.js`（region controls）、`src/studio/fabric.js` / `figure.js`（surface/material data）、`src/dynamics/body-momentum.js`（Humanoit body-link force/moment/work calculation）。
+- 進一步查明：`src/posing/translate.js` 是 parent-frame delta propagation 的獨立 kernel；`src/app/measurement-report.js` 消費 landmarks/keypoints；`src/studio/rig-export.js::skinSurface` 的 4-weight arrays 是 GLTF/export only；`src/dynamics/body-momentum.js` 是 Humanoit 自己的 body-link mechanics，不是 Meta Momentum solver。
 - `scripts/body/poses.py` 是離線 SciPy least-squares pose fitting；不可當成 runtime dependency。
 - `services/character-head`、`character-dna`、`character-body` 和 Epic engine 是獨立 data/engine paths；不能只依 virtualenv 名稱或 Momentum 字串把它們歸類成 MHR solver。
 
@@ -71,6 +74,7 @@
 
 **P0 — N0/N1: consumer inventory + mathematical convention fixtures**
 1. 逐一追完已找到 consumers 的 import/call sites、輸入、輸出和 UI feature mapping，標記 REIMPLEMENT / NATIVE UI REPLACEMENT / OPTIONAL / EXCLUDE。
+   - 分類已確認的主要群組：body evaluation/geometry/pose-edit = REIMPLEMENT；auto-align/overlay/control-region/measurement = NATIVE UI or projection replacement；bodyMomentum = separate physics feature；GLTF 4-influence conversion = export-only。
 2. 對照 MHR pure-Torch、Momentum C++ 和 Humanoit JS，寫出 Euler order、quaternion、root、FK schedule、scale、coordinate/unit 和 skin influence 的手算 fixtures；不可先假設三條 implementation 等價。
 3. 定義 generic C data model/profile view 與 scratch ownership；不採用 127/204/45/750/3000/8 作通用常數。
 4. 之後實作 scalar/math kernels，再進 parameter map、shape accumulation、FK、corrective、LBS、body finish。
@@ -80,7 +84,7 @@
 
 - Option B：已核准並記錄。
 - No-MHR-asset native direction：已寫入 WORKING_RULES、WORK_PROMPT、DOCUMENT_MAP、MHR trace、native plan、implementation plan/detail、source audit、TRANSLATE 和 README。
-- MHR/Momentum upstream source inspection：PARTIAL；關鍵函式已讀，仍需完整 caller/source review 和數值 fixtures。
+- MHR/Momentum upstream source inspection：PARTIAL；已查 MHR production/pure-Torch path、Momentum TransformT/ParameterTransform/JointState/SkeletonState/SkinWeights/LBS 和 Humanoit consumer details；尚未形成完整 source trace/fixed numeric fixtures。
 - Humanoit downstream consumer inventory：PARTIAL；本輪擴大了 inventory，未宣稱全 repo 完整。
 - C/HLSL/build/test implementation：NOT STARTED。
 - MHR real-model vertex/visual parity：在目前 no-asset 方向下 OUT OF SCOPE。
