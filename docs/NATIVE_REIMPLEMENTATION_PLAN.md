@@ -48,9 +48,11 @@ Numanoit 不以下載 Meta MHR、複製 MHR 模型資產、解析 Humanoit FMR1�
 
 ## 2. 必須分開的實作層
 
-### 2.1 Meta MHR pure-Torch reference
+### 2.1 Meta MHR pure-Torch reference adapter
 
-MHR 的 pure-Torch path 由 MHR model wrapper、TorchCharacter 與 tensor functions 組成。Numanoit 只研究各數學函式的輸入／輸出與資料相依，不移植 nn.Module、tensor batching、autograd、state_dict 或 file loader。
+`mhr/_torch_rig.py` 的 module docstring 明確指出：`TorchCharacter` 是依 converted assets 建立的 pure-PyTorch evaluation，提供 `pymomentum.torch.character.Character` 對應的方法，供 `MHR.forward` 呼叫；同一段註記亦寫明 MHR runtime does not use it yet。真正的 `mhr/mhr.py` production-facing `MHR` subclass 會載入 `pymomentum.geometry.Character`，再以 `pymomentum.torch.character.Character(character)` 建立 evaluator。`scripts/tests/test_torch_rig_parity.py` 是比較兩條路徑的 parity test，而且需要 `MHR_TEST_ASSETS`，未提供 assets 時會 skip。故 pure-Torch 應作為可讀的 reference adapter，而非誤稱 production backend。
+
+Numanoit 只研究各數學函式的輸入／輸出與資料相依，不移植 nn.Module、tensor batching、autograd、state_dict 或 file loader。
 
 主要 operation chain：
 
@@ -105,6 +107,29 @@ rig.js 是已轉換資料上的 evaluator；index.js 還加入 Humanoit 自己�
 | Developer QA | scripts/body/pack.py、parity.py、poses.py | conversion、reference comparison、offline pose fitting | 只保留測試/規格意義，不帶入 runtime |
 
 本表是已讀 source 的功能 inventory，不代表 Humanoit 全 repository 所有 MHR name/engine branches 已完成完整 call-graph audit。每個新增 consumer 都要補進此表或明確記錄排除原因。
+
+### 3.1 2026-12-28 深入查核：consumer 與 primitive 的實際邊界
+
+| 實際 consumer / 呼叫鏈 | 讀取或產生的資料 | Numanoit 分類 | 去封裝後的工作單位 |
+|---|---|---|---|
+| app/models.js calculate → body/index.js evaluate → body/rig.js | body controls、identity coefficients、rig parameters、pose/expressions、canonical mesh、joint state、skinned positions | REIMPLEMENT | profile validation、parameter mapping、shape accumulation、FK、correctives、LBS、geometry finish |
+| body/index.js → regions.js / creases.js / forefoot.js / shape.js | per-vertex influences、region masks、welded topology、bind-space positions、pose-dependent corrections | REIMPLEMENT | typed arrays + independent geometry kernels；profile constants 作資料而非全域人體常數 |
+| posing/translate.js translatePose | parent control frame、joint world rotation、manual offsets、skin influences、joint/palette/position arrays | REIMPLEMENT | parent-frame delta propagation + weighted vertex delta；不得混入 FK 或 render callback |
+| app/auto-align/features.js、controls.js、appearance/projection.js、wizard/portrait-fit.js | joint ids、landmark/mark positions、camera projection、photo detections、fit parameter selection | NATIVE UI/PROJECTION REPLACEMENT；photo inference 可 OPTIONAL | stable semantic joint map、projection records、fit-input mapping；detection provider 獨立 |
+| app/overlay.js（由 app/editor.js 建立） | parents、joint names、current joint positions、side/digit filtering、projected lines | NATIVE UI REPLACEMENT | solver 輸出 joint spans + debug-line projection；不建立 skeleton objects |
+| app/control-finder.js → app/control-regions.js | neutral anchor、regions、joint influences、surface vertex id、UI control catalog | NATIVE UI REPLACEMENT | region classifier + semantic control id table；不得依賴 JS object catalog |
+| app/measurement-report.js | body controls、measurements、landmarks、keypoints、library landmarks | NATIVE UI REPLACEMENT / feature layer | typed measurement/landmark records；index-space 明確區分 canonical/render/posed |
+| studio/fabric.js、figure.js、stage.js | anchor、regions、surface fields、geometry、materials、scene/render state | REIMPLEMENT data kernels + NATIVE RENDERER | CPU vertex-field generation + HLSL inputs + renderer-owned GPU resources；不搬 Three.js object graph |
+| dynamics/body-momentum.js → dynamics/support-audit.js | selected joint positions、segment model、finite-difference history、force/moment/wrench/work | SEPARATE PHYSICS FEATURE | independent body-link mechanics module；這不是 Meta Momentum C++ character solver |
+| studio/rig-export.js skinSurface / GLTF export | canonical-to-render baseIndex、export skin attributes | EXPORT-ONLY | explicit export conversion；不得反向限制 CPU solver 的 influence count |
+
+關鍵更正：Humanoit body/rig.js 的 CPU LBS 使用原始 skin binding，支援最多 8 influences，且在固定槽路徑以 weight <= 1e-5 終止；若提供 skin.offsets，則逐 vertex 遍歷 offsets 範圍。body/index.js 另外生成 4-slot skinIndices/skinWeights；math/mesh.js applySkin4 只取每 vertex 前 4 個 influence，對保留權重重新 normalization，studio/rig-export.js skinSurface 將它們寫成 Three.js skinIndex/skinWeight，屬 GLTF/rig export contract，不是 CPU body solver contract。
+
+Momentum C++ 的 SkinWeights 又是另一種表示：固定 8 欄；SkinWeights::set 將超過 8 個 influences 靜默截斷，且不 enforce weight normalization；applySSD 在第一個 zero weight 停止。Numanoit 不應複製這些限制：core 應使用 validated CSR/ragged influences，拒絕 invalid indices、NaN/Inf 和不符合 profile policy 的 weight rows，export adapter 才可按明確格式限制 influences。
+
+translatePose 是獨立於 FK/LBS 的 pose-edit kernel：把每個 joint 的手動 offset 先轉成 parent rotating frame，沿 parent 累加 translation delta，再同步更新 joints、skin matrices，最後按 skin weights 將 delta 傳播到 positions。它只用 Three.js Quaternion/Vector3 作向量運算包裝，底層可轉成 C scalar/quaternion/vector kernels。
+
+bodyMomentum.js 是 Humanoit 自己的 mechanics：由指定 joint markers 建 links，使用相鄰時間樣本建立速度／加速度、angular/spin terms，再累加 force 和 moment。support-audit.js、knee-surface.js 等 consumers 才把它接到支持力與 ankle audit；不能因模組名稱帶 Momentum 就歸入 Meta Momentum 的 skeletal solver。
 
 ## 4. 剝除物件導向封裝：原生資料核心
 
@@ -171,7 +196,13 @@ Identity、face expression 和 pose corrective 必須用不同 typed/count range
 
 每個 joint 的 local values 至少涉及 translation XYZ、rotation XYZ 和 log2 scale。正 scale 可以 exp2(log2Scale) 得到。World transform 依 parent chain 組合。
 
-目前 source 之間有必須釐清的 Euler order 差異：MHR pure-Torch 的 Euler-to-quaternion 公式及 Humanoit JS 的 quaternion construction 可逐項對照；Momentum joint_state.cpp 的 reverse-axis loop/comment 則有另一種順序描述。不可只看函式名稱或註解就宣告相同。先寫單軸、雙軸、三軸非交換旋轉 fixtures，以旋轉矩陣和旋轉向量驗證 product order，再選定 Numanoit convention 並記錄 deliberate compatibility differences。
+目前已讀公式顯示 Euler quaternion product 初步一致，不應把 Momentum 註解中的 reverse order 直接判成另一種 convention：MHR _euler_xyz_to_quaternion 的展開式對應 qz * qy * qx；Momentum JointStateT::set 先設 q = qpre，再按 Z、Y、X 依序執行 q *= q_axis，結果亦為 qpre * qz * qy * qx；Humanoit rig.js 的 mulQ 與 Euler 展開式對應相同 Hamilton product。這是 source-level algebra comparison，不是已執行的數值 parity test。仍須建立單軸、雙軸、三軸非交換 rotations，並驗證 quaternion、rotation matrix、rotated basis vectors、pre-rotation 和 parent composition 的一致性。
+
+Momentum 的低階 TransformT 在 momentum/math/transform.h 中不是一般 4×4 matrix object，而是分開保存 quaternion rotation、translation vector、uniform scalar scale；operator* 的 primitive 是 t = t1 + q1.rotate(s1 * t2)、q = q1 * q2、s = s1 * s2，即 first transform compose second transform。JointStateT::set 的 local translation 是 joint.translationOffset + parameter[0:3]，local rotation 是 preRotation * qz * qy * qx，scale 是 exp2(parameter[6])，再與 parent state compose。
+
+Momentum ParameterTransformT::apply(ModelParameters) 的實際運算是 transform * parameters + offsets；header 將 offsets 標為 deprecated。另一個 CharacterParameters overload 另有可選 offsets。MHR pure-Torch _ParameterTransform 只執行矩陣乘向量，joint translation offsets 另存在 _Skeleton；不可混淆 parameter-map bias 與 per-joint translation offset。
+
+目前仍待 fixtures 證明：MHR fk_indices/fk_sizes 的 level schedule 對不同 parent trees 的排列結果；Momentum SkeletonStateT 單 pass 的 parent-before-child precondition；Humanoit body/rig.js 的 parent-index ordering；root 的 local/world initialization；三者的 precision 與 accumulation order。
 
 另須驗證：
 - quaternion component layout、Hamilton product operand order、normalization time；
@@ -298,11 +329,11 @@ D3D11 immediate context 僅 renderer owner thread 可操作。worker 可執行�
 
 ## 9. 已知風險與待解差異
 
-- **Euler order mismatch risk**：MHR pure-Torch / Humanoit JS / Momentum C++ order must be proven with non-commuting rotations.
+- **Euler convention**：目前三份 source 的 quaternion product 展開可對應為 qpre * qz * qy * qx；hand-computable fixtures 尚未建立／執行，故仍不能標為 ACCEPTED。
 - **FK schedule**：MHR pure-Torch uses precomputed FK indices/sizes; Humanoit JS iterates parent array; Momentum C++ single pass requires parents-before-children. Numanoit must validate or prepare its own schedule.
 - **Root treatment**：Humanoit source root special case, reference implementation transform defaults, and Momentum behavior require fixtures.
 - **Quaternion precision**：MHR pure-Torch explicitly computes FK state in double before casting to input dtype; Humanoit JS uses Float64 scratch; C reference should define precision by kernel, not blanket float32.
-- **Skin influences**：Humanoit source solver consumes up to 8 fixed influences; renderer arrays truncate to 4 for a different consumer. Native core uses variable-length influences; any export cap is explicitly separate.
+- **Skin influences**：Humanoit body evaluator 的 binding 可走 offsets/ragged path 或固定 8-slot path；Momentum SkinWeights 固定 8 slots。Humanoit applySkin4 只為 GLTF/rig export 取前 4 並重新正規化。Native core uses validated variable-length influences; any export cap is explicitly separate。
 - **Normals**：Momentum's direct normal path has a non-uniform scale caveat; choose and test Numanoit behavior.
 - **Pose corrective data**：network architecture can be reimplemented; learned weights and output blendshape vectors cannot be reconstructed from code alone.
 - **Model profile**：no model-data parity without actual legally usable geometry and weights. First native baseline must be self-owned/procedural/synthetic and labeled accordingly.
