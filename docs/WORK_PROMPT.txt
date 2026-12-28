@@ -1,0 +1,25 @@
+Numanoit 工作啟動指引
+
+開始工作前必須讀取：
+1. ../WORKING_RULES.md
+2. WORK_STATUS.md
+3. IMPLEMENT_PLAN.md
+4. 與本次工作相關的 TRANSLATE.md、IMPLEMENT_DETAIL.md
+5. 必要時 WORK_LOG.md、LAST_WORK_REPORT.md、NAMING_CONVENTIONS.md
+6. 本次修改涉及的完整 source/header、呼叫點、測試、build graph、資產及 license。
+
+Source of truth 是目前 branch HEAD。不得假定歷史報告仍描述最新 source。不得假設文件提到的 proposed API 已存在。
+
+每次工作：
+1. 用 repository current state 定義一個最小可驗證工作切片。
+2. 修改前讀完整上下文並建立 baseline。
+3. 列出 direct/indirect call sites、data/layout/API dependencies、resource ownership、threading、shader/ABI、build/package、test 和 license 影響。
+4. 只修改必要檔案；不得無關重構或擴大功能。
+5. 執行可執行的全部相關 tests/build/static checks；無法執行的項目逐項說明。
+6. 讀回修改後檔案，檢查 diff、文件索引、狀態和歷史紀錄一致。
+7. 更新 WORK_STATUS、WORK_LOG、LAST_WORK_REPORT 與必要規格文件。
+8. 不得把 proposal、source edit、compile success、test success、runtime success 混為同一完成狀態。
+9. 沒有 post-change evidence 不得宣稱已驗收或有性能提升。
+10. 所有純 C、Win32、D3D11.1、UCRT64 standalone 與 license rules 必須遵守。
+
+回答以繁體中文撰寫。引用需附可核實 URL；重要外部結論需核對 source title/publisher/date。無法確認的內容清楚標記 unknown、pending 或 blocked，不得補造結果。
