@@ -299,3 +299,24 @@
 - 這些是文件／source read-back checks，不是 C build、unit test、numeric fixture execution、D3D runtime 或 parity test。
 
 - **狀態更正**：本節前一段「尚未完成該 read-back」是中途記錄；後續逐檔 read-back 已完成，以上檢查結果取代該暫時狀態。
+
+## 2026-12-29 — Eigen 5.0.1 primitive and reduction trace
+
+### Dependency resolution evidence
+
+- Pinned Momentum CMakeLists.txt uses find_package(Eigen3 CONFIG REQUIRED) and rejects versions lower than 5.0.0 or at least 5.1.0; this is a 5.0.x acceptance range, not an unconditional 5.0.1-only requirement.
+- Pinned pixi.toml requires eigen >=5.0.0,<5.1; pixi.lock resolves Eigen 5.0.1 packages, including win-64. This separates package-lock resolution from the broader CMake system-package boundary.
+- Eigen 5.0.1 release commit: bc3b39870ecb690a623a3f49149a358b95c5781d. Directly inspected versioned Eigen 5.0.1 source documentation for Quaternion.h, SparseMatrix.h, SparseDenseProduct.h (page banner: 5.0.1-dev+bc3b3987).
+
+### Primitive findings
+
+- Eigen Quaternion coefficients are stored xyzw; scalar constructor is wxyz; pointer map expects xyzw. Eigen default Quaternion constructor is uninitialized, while Momentum TransformT default constructor explicitly installs Quaternion::Identity().
+- Quaternion product is the Hamilton product with explicit component formulas. Quaternion × Vector3 uses u=2(q_vec×v), v'=v+q_w*u+q_vec×u; rotation interpretations require normalized q, and this path does not normalize.
+- TransformT point/operator semantics were confirmed directly in Momentum transform.h/.cpp; TransformT × Affine3 returns a general Affine3 to preserve possible shear/non-uniform scale. fromMatrix assumes uniform-scaled rotation and is not a general decomposition.
+- Eigen row-major SparseMatrix data has outer/inner index arrays, value array, and optional per-outer nonzero counts; compressed state is indicated by the optional counts being absent. For Momentum's RowMajor sparse matrix × dense vector path, SparseDenseProduct iterates each row and interleaves entries into two accumulators before adding tmp_a+tmp_b. Therefore floating-point result order can differ from a single sequential dot-product accumulation.
+- Numanoit native plan now specifies its own deterministic row reduction order and treats SIMD/pairwise/GPU reduction as an explicitly tested separate mode; no Eigen object/expression templates are proposed as a dependency.
+
+### Limits
+
+- This trace covers Eigen quaternion and row-major sparse × vector source paths exercised by the examined Momentum types; it does not cover every Eigen architecture/SIMD specialization, compiler lowering, or runtime codegen.
+- No standalone Eigen/Momentum binary tests or Numanoit numeric fixtures were executed. Mathematical source expressions and documentation are evidence for planning, not a claim of bitwise or cross-backend numeric parity.
