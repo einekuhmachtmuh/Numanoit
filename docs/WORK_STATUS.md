@@ -8,7 +8,7 @@
 
 - Repository: https://github.com/einekuhmachtmuh/Numanoit
 - 本輪開始時 main HEAD：a726d4dab7c8f1f0dfeb763206438c61d35aa751。
-- 最新 checked main HEAD：文件更新後會於最終 read-back 確認；請以 repository current HEAD 為準。
+- Source of truth：repository main branch current HEAD；歷史 commit 僅作為狀態起點，不覆蓋目前內容。
 - Repository 目前仍只有 Markdown/TXT 規劃文件，沒有 Numanoit C source/header、HLSL、build.sh、test source、binary asset manifest 或 runtime executable。
 - 沒有執行 MSYS2 UCRT64 build、Windows runtime、D3D11 device test、PE import audit 或 performance test。
 
