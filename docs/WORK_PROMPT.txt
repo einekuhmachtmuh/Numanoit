@@ -6,13 +6,13 @@ Numanoit 工作啟動與執行指引
 3. 按 DOCUMENT_MAP 的任務路由選讀相關文件；凡涉及 Humanoit MHR/Momentum 實際使用面、數學底層或 native body solver，必讀 SOURCE_LOWER_LAYER_AUDIT.md、MHR_SOURCE_TRACE_PLAN.md、NATIVE_REIMPLEMENTATION_PLAN.md 和 IMPLEMENT_PLAN.md 的相關章節。
 4. 讀本次相關完整 source/header、所有 direct/indirect callers、tests、build graph 和第三方 pinned source。文件不能代替 source audit。
 
-本專案固定移植方向：
-- 不是下載 MHR，不導入 MHR model assets，不以 MHR NPZ、FBX、FMR1 或 Humanoit private model package 作為 Numanoit data/runtime/build/test/release dependency。
-- 應把原 repo 實際用到的 MHR/Momentum 行為拆成 source-level operations、數學 primitives 和 data-flow contracts，再以 C11 + Win32 + D3D11.1 自行實作。
-- MHR / PyMomentum / Humanoit JS / Momentum C++ 是不同 layers 和不同 implementations；逐一追 source，不可將 class 名稱當作算法規格。
-- 去除 OOP/framework wrappers：優先使用 flat arrays、spans、CSR/ragged data、SoA state、preallocated workspaces 和 module-level functions；不移植 C++ hierarchy、Eigen、Python/Torch、Three.js 或 JS runtime。
-- 模型資料和算法分開。沒有原始 mesh、shape vectors、weights、inverse bind、trained corrective data 時，不得聲稱能重現 MHR model output。先以 Numanoit 自有 procedural/synthetic profile 驗證通用 kernels。
-- D3D11.1 首先負責 rendering；CPU C implementation 是 correctness reference。compute shader 只在 profiling 證明值得後加入。
+權威界線與閱讀路由：
+- 工程限制、no-MHR-asset 規則、證據與完成狀態以 WORKING_RULES.md 為準；本文件只規定工作程序，不重複維護另一份技術規格。
+- Humanoit 下游 caller、feature consumer、legacy data layout 與 Three.js responsibility：SOURCE_LOWER_LAYER_AUDIT.md。
+- Meta MHR pure-Torch、PyMomentum-backed evaluator、Momentum C++ primitive 及跨實作 source differences：MHR_SOURCE_TRACE_PLAN.md。
+- Numanoit C11 flat-data、SoA/CSR、preallocated workspace、kernel contract 與 N0–N8：NATIVE_REIMPLEMENTATION_PLAN.md。
+- 全 repository 平台／依賴／browser API／license 總覽：TRANSLATE.md；產品範圍：FEATURE_SCOPE_OPTIONS.md；產品 phase：IMPLEMENT_PLAN.md；具體 proposed API/ownership/shader ABI：IMPLEMENT_DETAIL.md。
+- 不得把 proposed interface 寫成已存在 source；不得把 source inspection 寫成 test/build/runtime pass。上游演算法 source 與 model data 分離，禁止下載 MHR model assets 或把 FMR1/NPZ/FBX parser/packer 當 Numanoit target。
 
 執行每項工作：
 1. 將任務切成可獨立驗證的最小 work slices；列出依賴與 gates。
@@ -26,12 +26,9 @@ Numanoit 工作啟動與執行指引
 9. 讀回變更、檢查 diff、連結、document map、WORK_STATUS、WORK_LOG 和 LAST_WORK_REPORT 的一致性。
 10. WORK_LOG append 歷史；LAST_WORK_REPORT 每輪完整覆寫；WORK_STATUS 只記目前可核實狀態。
 
-MHR 專項規則：
-- MHR source trace 是研究上游算法和行為，不是 asset acquisition。
-- 不下載 MHR bundles、NPZ、FBX、FMR；不把 FMR1 parser/packer 設為 Numanoit implementation target。
-- MHR pure-Torch、PyMomentum-backed MHR、Momentum C++、Humanoit JS port 要分別描述和測試。
-- 演算法可重寫；模型數據（mesh、morph basis、skin weights、inverse bind、trained corrective weights）不可憑 source code 虛構。
-- MHR real-asset numerical/visual parity 在 no-asset 路線下標為 OUT OF SCOPE；synthetic tests 只證明通用 kernel 行為。
-- 如要引用或改寫上游程式碼，依 license/NOTICE 規則處理；不要把 algorithm reimplementation 當成自動免除授權義務。
+MHR 專項工作路由：
+- 任何 MHR/Momentum 行為結論都要回到固定 commit 的實際 source；先辨明 pure-Torch reference、PyMomentum-backed production path、Momentum C++ primitive、Humanoit JS consumer，不可只依 class/function 名稱判斷等價。
+- primitive 的公式、資料布局、source 註解矛盾與尚未解決差異集中記錄於 MHR_SOURCE_TRACE_PLAN.md；Humanoit 的呼叫鏈和實際功能用途記錄於 SOURCE_LOWER_LAYER_AUDIT.md；Numanoit kernel 決策記錄於 NATIVE_REIMPLEMENTATION_PLAN.md。
+- 沒有 numeric fixture 就標 PENDING；沒有 source/build/test/runtime 證據就不可升級狀態。Synthetic tests 不代表 MHR real-asset parity。
 
 回答以繁體中文撰寫。引用需附可核實 URL；重要外部結論需核對 source title/publisher/date。無法確認的內容清楚標記 UNKNOWN、PENDING 或 BLOCKED，不得補造結果。
