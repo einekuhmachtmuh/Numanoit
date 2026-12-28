@@ -30,11 +30,12 @@
 - Companion 提供 HTTP/local package/native process/cloud service integration；不是 renderer dependency。
 - Humanoit license summary 明確排除或限制多類模型、資料、圖像、第三方程式與私有資產；不得整包複製 public assets 作為 Numanoit resources。
 - Silk 的 D3D11.1 guide 可作 API feature/optimization reference，但每項功能仍須 capability check、ownership analysis 與實機 profiling。
+- 補充查核 Microsoft Win32：D3D11CreateDevice 的 pFeatureLevels=NULL 預設清單不含 FL 11_1；若要 FL 11_1 必須明確提供 array。另核實 SHGetKnownFolderPath、QueryPerformanceCounter、BCryptOpenAlgorithmProvider/CreateHash/HashData/FinishHash/CloseAlgorithmProvider、BCryptGenRandom 的官方文件與 handle lifecycle。
 
 ## 驗證結果
 
 - GitHub create-file API 對上述新檔案均回傳成功與 commit SHA；其後已將十個 repository files 從 main branch 全數 fetch 回讀。TRANSLATE.md 的直接依賴數量更正及 source reference index 擴充亦已成功更新並 read-back。
-- 已核實 Microsoft Learn official pages 的標題／發布者／核心 API 說明，並將 URL 列入 TRANSLATE.md。
+- 已核實 Microsoft Learn official pages 的標題／發布者／核心 API 說明，並將 URL 列入 TRANSLATE.md；特別記錄 D3D11CreateDevice 對 FL 11_1 的明確 feature-level request 要求。
 - 本輪沒有修改 Humanoit 或 Silk repository。
 - 本輪沒有執行 Numanoit build/test，也沒有 Windows/D3D11 runtime 或 PE import audit。
 - 已解析 npm lockfile closure 的 package count，但尚未完成 transitive dependency consumer mapping、全部 imported call-site inventory、所有 shaders/material pass、localStorage key/IndexedDB migration audit、asset-by-asset redistribution clearance。
