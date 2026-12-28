@@ -53,6 +53,8 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 - **Rig and motion**：skeleton、skin weights、IK、pose、animation import/export.
 - **Optional integration**：MediaPipe auto-align、cloud provider APIs、voice、Companion、MCP、NeDO/Python/CUDA tools、publisher package installer。
 
+完整純 C parity 的界線：遠端 provider API 可透過 native HTTP/TLS client 呼叫；本機核心演算法、服務與協定實作必須是 C。若仍以 Node/Python/Blender/WASM interpreter subprocess 提供功能，該項只能列為 optional external integration，不能標示為完整純 C port。
+
 ### 3.3 Initial release exclusion
 
 除非有獨立批准與 license/security gate，初期不實作：
