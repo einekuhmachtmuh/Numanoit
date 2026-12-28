@@ -8,7 +8,7 @@
 
 - Repository: https://github.com/einekuhmachtmuh/Numanoit
 - 本輪開始時 main HEAD：a726d4dab7c8f1f0dfeb763206438c61d35aa751。
-- 本輪新增 source audit 文件後持續提交文件變更；請以目前 main HEAD 為準。
+- 最新 checked main HEAD：文件更新後會於最終 read-back 確認；請以 repository current HEAD 為準。
 - Repository 目前仍只有 Markdown/TXT 規劃文件，沒有 Numanoit C source/header、HLSL、build.sh、test source、binary asset manifest 或 runtime executable。
 - 沒有執行 MSYS2 UCRT64 build、Windows runtime、D3D11 device test、PE import audit 或 performance test。
 
@@ -64,7 +64,7 @@ Humanoit pinned source：b802c2a8429c640fa871c23e3491e76a5778f9f4（Humanoit 1.4
 
 ## 6. Acceptance evidence
 
-- Option B selection and roadmap state：文件已更新；本輪 read-back 還須最終確認。
+- Option B selection and roadmap state：已更新並從 main read-back 確認。
 - Low-level source audit：source files / upstream package source 已抽樣實讀；不是全部 Humanoit repository 或所有 shader/feature source 的完整 audit。
 - Numanoit native implementation：尚未開始。
 - No UCRT64 build, compiler/test, Windows/D3D11 runtime, PE import audit, clean VM run or performance benchmark has been executed.
