@@ -45,7 +45,7 @@
 - 已讀取並比較 pinned source files；source inspection 不是 executable parity test。
 - 本輪沒有 C/HLSL implementation、build script 或 tests 可供執行；沒有執行 UCRT64 build、Windows/D3D11.1 runtime、PE import audit、unit tests 或 benchmark。
 - 沒有下載 MHR assets、沒有加入模型資料，也沒有新增 runtime dependency。
-- 本報告建立時文件修改後的最終 main HEAD 尚待 GitHub ref/read-back 驗證；不得在取得 GitHub 回傳 SHA 前宣稱 commit sequence 或文件 read-back 已完成。
+- 本報告最後更新前，main HEAD 已重新查核為 a432e94d662554f01bdbb99aca1251a9aa96a1c8；recursive tree 為 16 entries / 15 tracked blobs。11 份修改文件已 read-back，relative-link scan 為 0 broken links，heading-level scan 為 0 level jumps；新增的 pinned source links 對應本輪實際讀取的 files。更新本報告本身會再產生一筆 handover commit，最終 HEAD 以該次 GitHub update 回傳值為準。
 
 ## 下一步
 
