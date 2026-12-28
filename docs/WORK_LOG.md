@@ -14,7 +14,7 @@
 ### Research completed
 
 - Read Humanoit repository tree and principal manifests/entrypoints.
-- Inspected package.json production and development dependencies.
+- Inspected package.json: 20 direct production dependencies and 7 direct development dependencies. The full package-lock transitive closure remains unaudited.
 - Inspected representative Three.js stage/figure, project storage/archive validation, browser folder/file adapters, MediaPipe detector, meshoptimizer call sites, BVH call sites, MCP server/bridge, Companion entry and service integrations.
 - Read Humanoit license summary and Companion documentation to identify third-party, model/data and external tool boundaries.
 - Read Silk D3D_11_1_OPT_GUIDE and sampled its README, Makefile, implementation plan/detail, work status/log/report and naming conventions as engineering/document structure references.
@@ -44,7 +44,7 @@
 
 ### Validation and limitations
 
-- GitHub create-file calls succeeded and returned commit SHAs; read-back verification is recorded in LAST_WORK_REPORT.md once performed.
+- GitHub create-file calls succeeded. All ten repository files were subsequently fetched from main for read-back verification; the TRANSLATE.md dependency-count correction and expanded source index were also read back.
 - No Numanoit C source or shader was created.
 - No MSYS2 UCRT64 compiler, Windows SDK/D3D runtime or Windows machine was used.
 - No build, test, D3D11 runtime, PE import audit, standalone run or performance measurement was executed.
