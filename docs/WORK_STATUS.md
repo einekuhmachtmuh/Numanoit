@@ -32,7 +32,7 @@
 
 | Workstream | 目前狀態 | 核心缺口 |
 |---|---|---|
-| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；47/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,915 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
+| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；47/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,891 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
 | Application / Editor / Workspace | PARTIAL | 所有 UI event/command、MCP permission、switch races、settings、worker edges |
 | Body / MHR / Momentum / Epic | PARTIAL | 完整 callers、model-data provenance、shape-finish branches、independent fixtures |
 | Rig / Pose / Motion | PARTIAL | 全 IK/retarget/clip/export callers 與數值 oracle |
@@ -63,7 +63,7 @@ Companion/MCP 已新增一輪 source-boundary sample：讀取 Companion HTTP ser
 
 ## 6. 下一步（依序）
 
-1. 繼續完成 SD-0：目前只核實 23/2,938 blobs；逐檔讀取其餘 2,915 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。
+1. 繼續完成 SD-0：目前核實 47/2,938 blobs；逐檔讀取其餘 2,891 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。
 2. 完成 SD-1 Application/Editor/Workspace 的 commands/events/settings/session/worker/caller closure。
 3. 完成 SD-8 所需 format writer/reader/migration/GLB extension/asset provenance closure。
 4. 依 SOURCE_DECOMPOSITION_PLAN.md 的 work package order 收斂 Hair、Clothing、Head/Face、Rig/Pose/Dynamics、Renderer、Services、Tests/Rights。
