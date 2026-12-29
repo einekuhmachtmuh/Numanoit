@@ -2,94 +2,89 @@
 
 ## 工作目標與界線
 
-依 `WORKING_RULES.txt` 與既有文件路由，繼續深化 Humanoit source decomposition，優先從 Hair 尚未閉合的 guide/follower authoring、brush/picking、import/local surface generation、SAFE-Hair 與 mesh-to-groom Worker 往下追。只做 source research、inventory 與規劃文件更新；沒有開始 Numanoit production implementation。
+依 WORKING_RULES.txt 與既有文件路由，繼續拆解 Humanoit Hair 主視窗的 strands renderer、adaptive preview、fine-strand GPU path 與 worker/lifecycle。只進行 source research、inventory 和規劃文件更新；沒有開始 Numanoit production implementation。
 
 ## 起始基準
 
-- Numanoit live `main` 起始 HEAD：`46a01d540caa839dd518c964d90253a2887bb90a`；tree SHA：`a32ba74c30ab8dc094db861e1341ba410dc895a5`。
-- Humanoit 1.4.0 pinned commit：`b802c2a8429c640fa871c23e3491e76a5778f9f4`，重新查詢後無 source-pin drift。
-- Humanoit tree：3,097 entries（159 directories、2,938 blobs），tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`，未截斷。
-- AnyHair source pin 由 Humanoit `public/hair-solver/NOTICE.txt` 固定為 `baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f`。
+- Numanoit live main task-start HEAD：360e07ef9e64cc63b1a24ab80558960c381ff20e。
+- Humanoit：1.4.0，pinned commit b802c2a8429c640fa871c23e3491e76a5778f9f4；重新查詢 live main，未發現 source-pin drift。
+- Humanoit recursive tree：3,097 entries（159 directories、2,938 blobs），tree SHA 9f87847df26956b0fce3f41dcf651f7eb47c0d71，未截斷。
+- AnyHair upstream pin：baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f，來自 Humanoit NOTICE；本輪未擴張到無 Humanoit consumer evidence 的 AnyHair renderer/card paths。
 
-## 新增完整讀取並核對 blob SHA 的 27 個 Humanoit blobs
+## 新增完整 read 並核對 pinned blob SHA 的檔案
 
-**Runtime source（20）**
-- `src/studio/figure.js`
-- `src/hair-studio/panel.js`
-- `src/hair-studio/author.js`
-- `src/hair-studio/brush.js`
-- `src/hair-studio/flow.js`
-- `src/hair-studio/flow-map.js`
-- `src/hair-studio/lock-picker.js`
-- `src/hair-studio/create.js`
-- `src/hair-studio/curves.js`
-- `src/hair-studio/import.js`
-- `src/hair-studio/line-field.js`
-- `src/hair-studio/locks/cluster.js`
-- `src/hair-studio/scissors.js`
-- `src/portrait/surface.js`
-- `src/portrait/scalp.js`
-- `src/hair-studio/surface-flow.js`
-- `src/hair-studio/mesh-solve.js`
-- `src/hair-studio/safe-hair.js`
-- `src/hair-studio/service.js`
-- `public/hair-solver/solver-worker.js`
+**Runtime source（18）**
+- src/hair-studio/render.js
+- src/hair-studio/strand-spans.js
+- src/hair-studio/strand-preview.js
+- src/hair-studio/strand-preview-worker.js
+- src/hair-studio/strand-lookahead.js
+- src/hair-studio/strand-order-worker.js
+- src/hair-studio/strand-budget.js
+- src/hair-studio/strand-preview-order.js
+- src/hair-studio/strand-reduction.js
+- src/hair-studio/strand-visibility.js
+- src/hair-studio/strand-detail.js
+- src/hair-studio/strand-light.js
+- src/hair-studio/locks/optics.js
+- src/hair-studio/root-pigment.js
+- src/hair-studio/guide-width.js
+- src/hair-studio/headwear.js
+- src/studio/rig-light.js
+- src/hair-studio/mannequin.js
 
-**Script（1）**
-- `scripts/fit/author-hair.mjs`
+**Test source（7；讀取，未執行）**
+- tests/hair-studio/strand-detail.test.mjs
+- tests/hair-studio/strand-preview.test.mjs
+- tests/hair-studio/strand-preview-worker.test.mjs
+- tests/hair-studio/strand-lookahead.test.mjs
+- tests/hair-studio/strand-playback.test.mjs
+- tests/hair-studio/strand-suspension.test.mjs
+- tests/hair-studio/guide-width.test.mjs
 
-**Test source（4；只讀未執行）**
-- `tests/hair-studio/author.test.mjs`
-- `tests/hair-studio/create.test.mjs`
-- `tests/hair-studio/cut-brush.test.mjs`
-- `tests/hair-studio/lock-picker.test.mjs`
-
-**Legal/notice（2）**
-- `public/hair-solver/LICENSE`
-- `public/hair-solver/NOTICE.txt`
-
-Exact blob SHAs for all 27 reads are recorded in `docs/SOURCE_FILE_INVENTORY.csv`. The 1,920-line `public/licenses/Native-Web.txt` response was truncated; it remains `NOT_READ_IN_CENSUS` and is not included in the 27-file count.
+Every one of these 25 paths was read in full and compared with the exact blob SHA from the pinned Humanoit tree before its inventory status was promoted. The SHA ledger is SOURCE_FILE_INVENTORY.csv; the detailed table is HAIR_CLOTHING_AUDIT.md §16.5.6.
 
 ## 新增 source findings
 
-1. **De-encapsulation is not just class removal.** `figure.js` is a composition root; `panel.js` uses context-keyed state, `WeakMap`, closures, AbortController and dynamic imports. UI routing, document/job state, async generation, resource ownership and numeric data need separate contracts.
-2. **Guide/follower authoring is already largely flat data.** `author.js` and `curves.js` produce typed arrays; `curves.js` contains guide styling, child/follower generation and spatial linking. Treat this as array kernels and explicit index domains, not object-per-point graph.
-3. **Flow/cluster are distinct numerical stages.** `line-field.js::alignFlow` forms a tangent tensor field and smooths estimated direction. `locks/cluster.js` uses descriptors, hard seams, representative refinement and motion probes; it is not plain k-means.
-4. **Brush/picker/scissors mix adapters with geometry.** Pointer events, projection, depth/occlusion and undo/edit state must be separated from spatial enumeration and exact distance/intersection kernels.
-5. **Three generation routes are distinct:** recipe→guide/follower arrays; local UV/scalp surface-flow strand construction; AnyHair mesh-to-groom Worker. SAFE-Hair is a separate external result parser/registration/collision-validation adapter.
-6. **AnyHair is source-traceable beyond WASM.** Humanoit Notice identifies the upstream revision and states worker/32-bit loader modifications while WASM files and 64-bit loader are unmodified. Upstream provides C++20 source, C ABI header and Emscripten build script.
-7. **AnyHair pipeline mapped from entry/source ranges:** mesh validation and source analysis → flow/features → geodesic → directed-flow correction → tracing → structural locks → clump synthesis → edits/rooting/refinement → bake/pack/free. This is not a complete per-function audit.
-8. **Numeric ID domains must remain distinct:** vertex, face, half-edge, component, feature, curve, lock, structural lock and scalp-face IDs are 32-bit upstream, but semantically distinct.
-9. **Candidate native design direction only:** pointer+count borrowed views; owner+capacity for owned buffers; explicit IDs/index ranges; worker generation/cancel state; independent renderer packing adapter. No C11 API/source implemented.
+1. **Factory/caller boundary** — hair-studio/index.js::hairStudio() is the confirmed production factory caller of render.js::strands(). figure.js composes the scene and panel.js owns editor/UI lifecycle. strands() is a closure-based renderer coordinator/resource owner, not a Hair domain model: it combines draw representation, camera order, GPU resources, preview and lookahead workers, portrait borrowing, suspend/resume and disposal.
+2. **Distinct draw representations** — ordinary ribbons, shared ribbons and fine strands have different geometry/data layouts. The fine path consumes cubic Hermite span subdivision, per-camera order and shader reconstruction. They must not be collapsed into one generic strand representation.
+3. **Fine-strand subdivision and order** — source uses 24 stations per fiber, 12 phase units per knot interval, 1–12 subdivisions, average target 3, 8192 depth bins and inner/outer order. Span selection and depth sorting are distinct operations; ordering also depends on motion, fractional trim and contact offsets.
+4. **Adaptive viewport preview** — private input snapshot → projected Hermite paths → opaque-body raster visibility / 26-direction angular visibility → visibility-weighted span reduction → grouped plan transition. This creates a view-dependent draw plan and does not mutate authoritative fitted fiber arrays.
+5. **Separate playback lookahead** — the preview worker computes visibility/LOD. The lookahead worker precomputes playback depth order and validates ticket, plan identity and transition state. Generation IDs and ticket IDs represent different state machines; transferred-buffer ownership and failure fallback also differ.
+6. **GPU layout** — fine path prepares rest path + arc length, per-fiber info, optional trim/width, per-guide root length/width, 3D extinction/light volume and per-view span/index maps. GLSL reconstructs curve position/tangent and applies motion/contact/root pigment/light. Three.js texture layouts do not automatically define a D3D11 contract.
+7. **Shared lower-level primitive boundary** — locks/optics.js::densityGrid() is consumed by the main fine-strand renderer; bakeOptics() in the same file remains lock-renderer-specific. root-pigment packDye() and guide-width packLockWidth() are separate lock/portrait representations.
+8. **Policy consequence** — Humanoit packs transient span/width/pigment data for renderer use. Numanoit explicitly excludes specialized bit-packing and quantization-for-size. A future approved native contract must use explicit semantic fields/arrays and isolate the GPU upload layout from authoritative data.
+9. **Adapters** — headwear.js handles beanie/scalp shader clearance; rig-light.js computes studio lighting directions; mannequin.js provides temporary portrait rendering and restoration. These are not guide-generation kernels.
 
-Selected AnyHair source files/ranges are documented with exact upstream blob SHAs in `HAIR_CLOTHING_AUDIT.md §16.5.3`. The large C++ translation units were not all read end-to-end; no complete AnyHair audit is claimed.
+## Test source coverage
 
-## 文件與 inventory
+The seven test sources inspect span coverage/tip boundaries, subdivision and transition budgets, fractional trim/contact-aware sorting, adaptive worker cache/generation behavior, lookahead ticket/plan invalidation, dense/compact contact paths, renderer resource suspension/resumption, thumbnail failure cleanup, and guide-width/root mapping. These are existing regression assertions, not results from this session. No test was executed and no pass is claimed; independent numeric oracles remain required.
 
-- `HAIR_CLOTHING_AUDIT.md §16.5`：新增 authoring/geometry/picking/import/local surface/SAFE-Hair trace 與 AnyHair native boundary。
-- `SOURCE_FILE_INVENTORY.csv`：本輪新增 27 個 CONTENT_VERIFIED rows；20 個標為 RUNTIME_SOURCE，script/test/legal roles 依內容確認；public worker 從 ASSET_OR_DATA 修正為 RUNTIME_SOURCE，LICENSE 修正為 DOCUMENTATION_OR_LEGAL。
-- `SOURCE_DECOMPOSITION_PLAN.md`：coverage/gate register 更新；global gate 維持 CLOSED。
-- `SOURCE_LOWER_LAYER_AUDIT.md`：更新 §16 路由與 Hair status。
-- `WORK_STATUS.md`：更新 live baseline、coverage、下一步。
-- `WORK_LOG.md`：追加本輪紀錄。
+## 文件更新與計數
 
-## 數量、驗證與限制
+- HAIR_CLOTHING_AUDIT.md §16.5.6: added exact pinned source/test table, caller chain, draw representation, Hermite subdivision, adaptive visibility/reduction, the two worker state machines, GPU texture/GLSL layout, density/light/root/width data, resource ownership and remaining closure.
+- SOURCE_FILE_INVENTORY.csv: promoted 18 runtime source rows to RUNTIME_SOURCE/CONTENT_VERIFIED and 7 test rows to CONTENT_VERIFIED with TEST_SOURCE_OR_FIXTURE retained.
+- SOURCE_DECOMPOSITION_PLAN.md: updated Hair evidence, workstream gaps, census and role counts.
+- SOURCE_LOWER_LAYER_AUDIT.md: updated the §16 route.
+- WORK_LOG.md: appended this source audit record.
+- WORK_STATUS.md: refreshed the current task-start HEAD, Hair source coverage, census counts and next work order.
 
-- Inventory rows：3,097。
-- Directories：159/159 `TREE_TYPE_VERIFIED`。
-- Blobs：320/2,938 `CONTENT_VERIFIED`；2,618 remain `NOT_READ_IN_CENSUS`。
-- All 27 newly promoted paths were checked against exact pinned Humanoit blob SHA before promotion.
-- Four new Humanoit test files were read only; none executed.
-- No Humanoit/Numanoit build, browser runtime, numerical benchmark, independent oracle, native compiler or parity test was run.
-- AnyHair C++ review covers selected ranges/declarations, not all native units/tests. Third-party license/toolchain/dependency/rights review remains open.
-- `Native-Web.txt` was not fully read; no legal inventory completion is claimed.
-- No private/model assets downloaded, no upstream code copied, and no production C11/HLSL/Win32/D3D/runtime/build/test implementation started.
-- Hair remains PARTIAL; global implementation-readiness gate §8 remains CLOSED.
+Inventory after verified read-back is expected to be 345/2,938 CONTENT_VERIFIED and 2,593 NOT_READ_IN_CENSUS; 159/159 directory objects remain TREE_TYPE_VERIFIED. Hair is still PARTIAL. Global SOURCE_DECOMPOSITION_PLAN.md §8 gate remains CLOSED.
 
-## 下一步
+## Validation and limits
 
-1. Continue Hair consumer closure: trace exact callers/data contracts for guide/follower, surface-flow, brush/scissors/picker, each import version and SAFE-Hair service.
-2. Complete AnyHair native source audit file-by-file: all geometry/BVH/topology helpers, flow/features, geodesic/clump, rooting, precision postpasses, SIMD/scalar paths, threading, memory/error semantics and independent upstream tests.
-3. Continue Hair GPU/render/format reader/writer/migration paths and rights/toolchain/asset provenance.
-4. Continue SD-0 bounded batches for the remaining 2,618 Humanoit blobs and all other required workstreams.
-5. Do not start Numanoit production implementation until every requirement in `SOURCE_DECOMPOSITION_PLAN.md §8` passes.
+- Source reads were pinned to Humanoit 1.4.0; all 25 new files matched their recorded blob SHAs.
+- Tests were read but not executed. No compiler, build, runtime, benchmark, visual parity or independent oracle was run.
+- No Numanoit C/HLSL/Win32/D3D/runtime/build or executable test implementation was created.
+- AnyHair native review remains selected ranges, not complete translation-unit coverage. Native-Web.txt remains unverified because its read response was truncated. Third-party source/toolchain/rights audit remains incomplete.
+- Persistent HAI/GLB/project/library/portrait/runtime readers/writers/migrations and full renderer/GPU consumer graph remain open.
+
+## Required next work
+
+1. Continue SD-0 bounded batches: 2,593 blobs remain unverified; update only after complete read and exact SHA match.
+2. Close main strands callers through all panel/editor callbacks, other scene/portrait/game paths, export/package and format readers/writers.
+3. Complete shader/material/pass/texture/upload/shadow consumers and derive D3D11 formats, synchronization and owner-thread contracts from the exact dependency source.
+4. Complete HAI/GLB/project/library/portrait/runtime writer-reader-migration mapping without introducing archive codec or packed persistent fields.
+5. Read all remaining AnyHair pinned C++ translation units/helpers, SIMD/scalar/thread/error/allocation/free paths and relevant tests in full.
+6. Build independent hand-checkable Hermite/span, voxel splat, counting-sort and visibility fixtures.
+7. Do not begin production implementation until every requirement in SOURCE_DECOMPOSITION_PLAN.md §8 passes.
