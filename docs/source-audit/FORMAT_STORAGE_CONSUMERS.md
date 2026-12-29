@@ -76,7 +76,8 @@ JSON preferences. GLB 2.0 is a separate external-standard exception. The source 
 read for these paths include `src/app/storage.js`,
 `src/platform/project-file.js`, `services/character-body/archive.mjs`,
 `src/epic/archive.js`, `src/body/archive.js`,
-`src/motion/depth-sequence.js` and `scripts/speech/metahuman.py`.
+`src/motion/depth-sequence.js`, `scripts/speech/metahuman.py`,
+`src/portrait/creator-eyes.js` and `src/content/accessories.js`.
 This count is not exhaustive for the 2,544 Humanoit blobs still
 `NOT_READ_IN_CENSUS`, nor does the 29-file `.json` tree-extension
 count imply 29 runtime file formats.
@@ -102,11 +103,12 @@ A pinned-commit code search for static `type:'json'` imports returned
 88 matching paths: 28 under `src/`, 19 under `services/`, 13 under
 `scripts/`, 25 under `tests/`, two under `companion/` and one under
 `docs/`. This is a search-hit distribution, not 88 distinct data formats
-or a full content audit. A separate `JSON.parse` search reached the
-100-result query limit, confirming that dynamic parse paths remain beyond
-the currently verified subset. The four empty source assets above and
-their eight direct consumers were read in full and matched against the
-pinned inventory; other static resources (including locale files,
+or a full content audit. A separate `JSON.parse` search returned 100 results (the query limit);
+its exact total is therefore unknown, and the dynamic parse-path audit
+remains incomplete. The four empty source assets above and
+their six direct import sites were read in full and matched against the
+pinned inventory; the relevant source modules were also read in full.
+Other static resources (including locale files,
 package/recipe manifests and remaining JSON-using source modules) still
 require per-file producer/consumer and feature-scope review.
 
