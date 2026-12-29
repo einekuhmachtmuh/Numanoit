@@ -161,7 +161,7 @@ Contract:
 - nm_geometry：normal/tangent generation, transforms, simplification adapter, welding.
 - nm_skin：skeleton, bone weights, morph and skin evaluation.
 - nm_fit：surface fit, nearest-point and projection operations.
-- nm_json：只有在 manifest 確實採用 JSON 且完整 parser consumer/validation contract 已核實時才保留；不包含壓縮／解壓縮 wrapper。
+
 - nm_model_profile：Numanoit 自有版本化資料模型、flat-array spans、schema/range/overflow/finite checks；不讀 MHR NPZ、FBX 或 Humanoit FMR1。
 - nm_parameter_map / nm_morph：dense/CSR parameter mapping 與 generic shape-basis accumulation。
 - nm_rig / nm_skin：joint-local transforms、verified FK schedule、pose features、optional generic corrective network、inverse-bind palette、variable-length LBS。
@@ -282,7 +282,7 @@ Simulation contract:
 
 ## 7. GLB, OBJ and interchange
 
-- GLB 2.0 support must validate magic, version, declared total length, chunk type/length/alignment, JSON, BIN bounds, accessor offsets/strides and every referenced buffer view.
+- GLB 2.0 is the sole currently approved JSON boundary: validate magic, version, declared total length, required first JSON chunk type/length/alignment, JSON schema semantics, BIN bounds, accessor offsets/strides and every referenced buffer view; immediately map validated content into native arrays. Do not reuse GLB JSON as an internal project schema or add a general-purpose native JSON module.
 - glTF extension support is an explicit allow-list; unsupported required extension is a hard error or clearly documented skip, not silent corruption.
 - OBJ parser supports a defined subset (v/vt/vn/f, index forms, groups/material references as approved); negative indices and triangulation need test coverage.
 - Export uses deterministic ordering where possible, stable float serialization policy, correct coordinate and winding conversion, and independent viewer validation.
