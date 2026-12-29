@@ -189,6 +189,9 @@ evidence.
   scope for every performance result.
 - Handle GPU timestamp query disjoint/frequency/not-ready/dropped/error
   states correctly. GPU pass time is not end-to-end frame time.
+- Accept GPU optimizations only after functional correctness, numerical
+  correctness, synchronization correctness and reproducible measurements.
+  API availability, theory or one test run is not a general performance proof.
 - Without post-change evidence, mark the item PENDING. Old logs are not
   acceptance evidence for a new change.
 
