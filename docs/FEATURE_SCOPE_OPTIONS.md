@@ -4,7 +4,7 @@
 
 查核基準：
 - Humanoit source：main，commit b802c2a8429c640fa871c23e3491e76a5778f9f4（Humanoit 1.4.0）。
-- Numanoit 工作規則：本 repository main branch 的 WORKING_RULES.md 與 docs/WORK_PROMPT.txt。
+- Numanoit 工作規則：本 repository main branch 的 WORKING_RULES.txt 與 docs/WORK_PROMPT.txt。
 - 原始功能依據：Humanoit README、docs/editor.md、docs/packages.md、docs/companion.md、docs/browser-and-mcp.md、LICENSES.md，以及下列 source modules。
 
 ## 1. 先決定要移植的是哪一種產品
