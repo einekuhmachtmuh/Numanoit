@@ -2,8 +2,9 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 live main HEAD：516f5d7fa145bd6a0a2a676223bd6d82680480b8；本狀態檔本次同步前 main HEAD：41e4e0370c2445ce693904e331147249f50ed259。本檔更新後仍以 GitHub 實際 branch ref/read-back 為準。
-目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 已確立；MHR/Momentum/Humanoit source 已追至主要資料表示與 primitive loop；Humanoit shared translatePose 已拆成 scalar operations，並確認 controlFrame 與 FK parents 必須分開；N1.1 已有七項 machine-readable vectors（新增 POSE-TRANSLATE-15），expected values 已獨立核算但尚未對 Numanoit implementation 執行；其餘 fixtures、executable oracle/test harness 與 tolerance calibration 待完成；Humanoit consumer inventory 仍 PARTIAL；animation/GLTF object graph 已分類為後續 adapter；Numanoit C/HLSL/native implementation 尚未開始。**
+本輪開始時 live main HEAD：b662644830900a8b16d6e6e1c20a4884e3a81fe5；tree：6354e006a17d0d2c3b5f5a14c545afcf911b93b8。
+本狀態檔本次同步前 live main HEAD：c1ef06304b0561f79267bfade46e70a6f9166e5a。本檔更新後仍以 GitHub 實際 branch ref/read-back 為準。
+目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 已確立；MHR/Momentum/Humanoit body primitive 與 translatePose scalar trace 已有既定 evidence；N1.1 七項 machine-readable vectors 已獨立核算但尚未對 Numanoit implementation 執行；其餘 fixtures、executable oracle/test harness 與 tolerance calibration 待完成；Humanoit whole-repository / downstream consumer inventory 仍 PARTIAL。另已抽查 Humanoit project ZIP、FRMA/FMR1、state/HAI binary、hair L1、dynamics frame cache 和其他壓縮 payload，建立 FILE_FORMAT_DESIGN.md；Blender 5.3 glTF importer extension list 已核對，GLB profile 仍 PROPOSED。Numanoit C/HLSL/native implementation 尚未開始。**
 
 ## 1. Repository baseline
 
@@ -56,6 +57,9 @@
 - scripts/body/poses.py 是離線 SciPy least-squares pose fitting，不是 runtime dependency。
 - services/character-head、character-dna、character-body 和 Epic engine 是獨立 data/engine paths；不能依 virtualenv 名稱或 Momentum 字串將它們歸類成 MHR solver。
 
+- Project/archive path：`src/app/storage.js` / `src/platform/project-file.js` 將 `.humanoit` 以 ZIP 封裝 JSON sidecars 和 `assets/<sha256>`，並驗證 entry/expanded-size/hash。這是 project container，不等於 numeric-array schema 的最終設計。
+- Binary/codecs：已對照 FRMA v1 writer/reader、舊 FMR1 reader/writer、`src/state/binary.js`、HAI1–HAI5、hair L1 motion cache、`src/dynamics/cache.js` 和 pose solver Base64/gzip reader；它們分別屬 binary serialization、歷史 package、quantized cache 或 DEFLATE，不可混為一種 compression requirement。
+- Blender-facing format：Blender 5.3 官方 glTF importer 文件列出 `KHR_mesh_quantization`、`EXT_meshopt_compression` 和 `KHR_meshopt_compression`；此為文件查核，不是實際 Blender import pass。Native project schema 和 GLB interchange 規劃集中於 FILE_FORMAT_DESIGN.md。
 以上是已讀 source sampling 和已找到的 consumers，不代表所有 call sites/features 已逐一追完。完整分工與下游細節依 SOURCE_LOWER_LAYER_AUDIT.md；上游 primitive evidence 依 MHR_SOURCE_TRACE_PLAN.md；native design 依 NATIVE_REIMPLEMENTATION_PLAN.md。
 
 ## 5. 文件權威與工作路由
@@ -72,6 +76,8 @@
 4. 補上 precision/accumulation order、inverse-bind palette、normal transformation 和 coordinate/unit fixtures；source comments 與程式不一致之處不得以註解作為唯一依據。
 5. 持續沿所有 downstream consumers 補全 entry points、indirect callers、UI feature mapping、engine branches、inputs/outputs 和 REIMPLEMENT / NATIVE UI REPLACEMENT / OPTIONAL / EXCLUDE classification。
 6. 完成後才凍結 native joint/FK API 和 profile data contract，進入 N2 scalar/math kernels。Win32 shell、D3D11.1 static renderer 與 C mesh foundation 可按獨立依賴平行準備。
+7. **Format F0（規劃研究，不是實作）**：依 FILE_FORMAT_DESIGN.md 逐項追完 archive/binary writer、reader、indirect consumers、GLB extensions、migration、asset manifest 和 license；F0 未完成前不凍結 `.numanoit` 或 GLB schema。
+8. F1 之後先做 glTF 2.0 core GLB + Blender 5.3 import fixtures；quantization 需要 per-attribute error budget，meshopt 需要符合 pure C11 的 encoder/decoder 和 license gate。未通過測試不宣稱 Blender compatibility 或壓縮收益。
 
 ## 7. Acceptance evidence / limitations
 
@@ -79,6 +85,9 @@
 - No-MHR-asset native direction：已固定；MHR assets、NPZ/FBX/FMR1 parser/packer 不是 implementation gate。
 - MHR/Momentum upstream source inspection：PARTIAL；已直接讀 primitive headers/implementation，精確定位 joint_state.cpp inline comment error；已分開 Humanoit fixed-8 body LBS、translatePose optional CSR helper 和 4-weight export adapter。Three.js r181 quaternion normalization/vector rotation 已下沉到 scalar equations；control-frame mapping 與 FK parent 已明確分開。N1.1 七項 machine-readable vectors（含 POSE-TRANSLATE-15）已寫入並核算，但尚未對實作執行。
 - Humanoit downstream consumer inventory：PARTIAL；已確認 Body 與 Epic 共用 translatePose helper，補查 controlFrame consumers、animation/GLTF adapter boundary；仍未閉合全 repository call graph、所有 feature/UI consumers、garment/hair bridges、Epic/DNA/IK/conform branches 和 project persistence dependencies。
+- Humanoit format/compression audit：PARTIAL；已直接對照 project ZIP、FRMA、FMR1、state binary、HAI、hair L1、dynamics cache 和部分 pose/cloth payload 的代表性 writer/reader；所有 GLB extensions、hair/cloth generators、asset manifests、migration 和間接 consumers 仍未閉合。
+- Blender interchange：已依 Blender 5.3 official manual 建立 GLB core / quantization / meshopt planning；尚未在 Blender executable 中 import/export/round-trip。GLB 不取代原生可編輯 project。
+- FILE_FORMAT_DESIGN.md、DOCUMENT_MAP、IMPLEMENT_DETAIL、TRANSLATE、SOURCE_LOWER_LAYER_AUDIT 和本輪 report/log 已更新；其 schema、codec 和 precision 都是 PROPOSED。
 - Numanoit C/HLSL/build/test implementation：NOT STARTED；NATIVE_REIMPLEMENTATION_PLAN.md §4.3–4.4 是 source wrapper／pose-edit kernel 的去封裝規劃，不是實作；N1_CORE_FIXTURES.json 是 machine-readable specification，不是 executable test source。
 - MHR real-model vertex/visual parity：在 no-asset route 下 OUT OF SCOPE。
 - 本輪沒有執行 UCRT64 build、C tests、Windows/D3D11 runtime、PE audit 或 benchmark；沒有下載 MHR bundles、加入 model assets 或新增 runtime dependency。
