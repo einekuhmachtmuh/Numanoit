@@ -471,7 +471,7 @@ stage.js 使用 WebGLRenderer、OrbitControls 和 requestAnimationFrame；figure
 
 本文件只負責 Humanoit 全 repository 的來源結構、外部依賴、browser/platform 替換、授權與跨模組功能總覽。詳細 body solver source facts 不在此重述，避免與專門文件分岔：
 
-- Humanoit 下游 caller、legacy MHR-derived body data path、FMR1 historical layout、feature consumers、Three.js 去物件化與 native responsibility mapping：見 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md)。
+- Humanoit 下游 caller 與 feature evidence：由 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md) 索引；Body/Rig/Pose/Dynamics、Renderer、Format/Storage、Hair/Clothing、Application/Workspace 五個 specialist analyses 位於 `docs/source-audit/`。
 - Meta MHR pure-Torch / PyMomentum-backed evaluator、Momentum C++ primitive、operation-level source evidence 與 backend differences：見 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)。
 - Humanoit 全 repository inventory、跨 feature source/call graph、OOP 去封裝工作包與實作前 global gate：見 [SOURCE_DECOMPOSITION_PLAN.md](SOURCE_DECOMPOSITION_PLAN.md)。
 - No-asset C11 flat-data kernel、profile/workspace contract、CPU/GPU split 與 N0–N8 technical gates：見 [NATIVE_REIMPLEMENTATION_PLAN.md](NATIVE_REIMPLEMENTATION_PLAN.md)。
