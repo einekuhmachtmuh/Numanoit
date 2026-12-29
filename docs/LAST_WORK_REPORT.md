@@ -131,3 +131,17 @@ The worker produces GpuPrepacked and scalp arrays, but sampleFibers(), followMes
 3. Produce independent fixtures for source classification, flow, geodesic, path tracing, clump/lock synthesis, root fitting, curve refinement and bake/pack.
 4. Continue the remaining Humanoit source inventory and close persistent HAI/GLB/project/Alembic consumers.
 5. Keep Hair PARTIAL until full caller/source/test/rights/oracle closure; do not pass §8 or start production code prematurely.
+
+
+---
+
+## Follow-up — AnyHair geometry / topology / Flow / geodesic decomposition (2026-12-29)
+
+- Added HAIR_CLOTHING_AUDIT.md §16.5.8 from the pinned AnyHair v1.3.0 source. It records data ownership and index domains, canonical frame, exact half-edge welding/twin rules, binary BVH/BVH4 and KD support queries, texture/curvature Flow, feature aggregation, face-based Dijkstra, barycentric surface tracing, scalp/core routing, root eligibility predicates, Cards API boundary and test evidence classes.
+- Source files were fully retrieved and SHA-pinned; the large spatial_and_manifold.cpp, flow_and_features.cpp, geodesic_and_clumps.cpp, groom_internal.hpp, strand_root_fitting.cpp and precision_postpass.cpp were only semantically inspected in selected ranges. structural_evidence.cpp/.hpp and explicit_root_support.hpp were read fully. This is not a complete AnyHair native audit.
+- solve_geodesic() is a face graph Dijkstra using twin/neighbor adjacency and validated links, not vertex graph shortest path. trace_arm() crosses triangle interiors using barycentric derivative and exact edge fractions. scalp_route() reconstructs a support-checked core path and rejects unsafe shortcuts.
+- ManifoldTopology creates twins only from exactly two non-degenerate, oppositely directed exterior face incidences; boundaries/non-manifold/same-wound/cavity edges remain cuts.
+- Cards v2 exports are a separate MTG_BUILD_CARDS_V2 API. The current Humanoit importer Worker has no observed Cards export call; this does not globally exclude Cards from AnyHair.
+- Existing tests were classified as synthetic integration, scalp asset integration, ABI/AST contracts, Cards output geometry, CLI/filesystem and facial integration. No test was run. Independent oracle backlog includes exhaustive BVH, SIMD/scalar parity, topology truth tables, analytical tensor, hinge transport, exact Dijkstra, barycentric crossing and scalp/root support fixtures.
+- Updated lower-layer route, Hair status row, plan and WORK_STATUS. Humanoit inventory remains 348/2,938 blobs verified, 2,590 unverified; no new Humanoit blobs were read in this AnyHair-only source batch.
+- No build/runtime/benchmark/production implementation occurred. Hair remains PARTIAL; global §8 implementation gate remains CLOSED.
