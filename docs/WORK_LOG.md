@@ -789,3 +789,33 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - `SOURCE_FILE_INVENTORY.csv`: 31 exact rows promoted to CONTENT_VERIFIED with their pinned blob SHAs and semantic descriptions. Total coverage is now 86/2,938; 2,852 blobs remain NOT_READ_IN_CENSUS. The Humanoit source audit is still partial.
 - `SOURCE_DECOMPOSITION_PLAN.md` and `WORK_STATUS.md` refreshed to the same 86/2,938 count. Per-file inventory remains stricter than source sampling: only the 31 complete reads above were promoted; `src/motion/frame.js` was only partially inspected and remains NOT_READ_IN_CENSUS.
 - No tests, build, runtime, benchmark, native compiler or renderer were run. No implementation or model assets were added. Global implementation-readiness gate §8 remains CLOSED.
+
+
+## 2026-12-29 — Motion/Pose retargeting, capture dispatch and secondary dynamics peel-down
+
+### Pinned sources and verified reads
+- Re-queried live refs before work: Numanoit main started at `ab0bfbcab31ac0f64a290f9154e733a95a83ac75`; Humanoit main remains exactly `b802c2a8429c640fa871c23e3491e76a5778f9f4`; no Humanoit source-pin drift.
+- Read `src/motion/frame.js`, `retarget.js`, `retarget-data.js`, `retarget-pbik.js`, `clip.js`, `external.js`, `foot-place.js`; `src/rig/body-fit.js`; `src/motion/sitting.js`; `src/motion/face-player.js`; `src/posing/poses.js` (re-read, unchanged); `src/dynamics/air-toes.js`, `toe-spring.js`; `src/epic/soft-body.js`, `tissue.js`, `torso.js`; `src/extremities/foot-shape-distance.js`, `relax.js`, `foot-contact.js`, `local-normals.js`, `angles.js`, `controls.js`, `rest-profile.js`, `folds.js`, `captured-toes.js`; and `tests/motion/retarget.test.mjs`, `tests/motion/playback.test.mjs`.
+- Promoted 26 previously unread blobs to CONTENT_VERIFIED after full reads and checking the returned blob SHAs against the pinned inventory. `src/posing/poses.js` had already been CONTENT_VERIFIED and was not counted again.
+- `animateIdentity` code search indexed direct references in playback, bake, rig export, calf dialog, live/section preview, automation, sitting, app motion, QA scripts and tests. This remains an indexed direct-reference set, not a proof of complete dynamic/indirect callers.
+
+### Lower-layer findings
+- `animateIdentity` is a closure-backed integration/session facade. It owns reusable 9-value-per-joint channels, normals scratch, last sampled frame/time, sampler and optional face/toe/tissue state; separates ordinary pose sampling, deferred dynamics sampling and project-pose application. Capture dispatch precedence is seated → Footsie → foot-test.
+- Built-in Idle uses a procedural absolute-time sampler (30 Hz body / 60 Hz face). Its internal path compiles target bind data, converts source FK channels, applies four endpoint goals through a separate PBIK pass, then performs analytical planted-knee reconstruction and emits poser channels.
+- PBIK is now traced to rigid-body centroid/weight setup, pin/joint/hinge constraint corrections, bounded quaternion updates, subtree/full iteration order, progressive un-stretch and final endpoint reconstruction. `createRetargeter` is also used by `src/rig/body-fit.js::bodyMotionBasis`, not only playback.
+- External GLB/FBX import is a distinct path: Three.js loaders + AnimationMixer, name normalization/mapping, bind transforms, height scale, channel extraction and optional analytical two-link `footPlacer`; it does not route through internal PBIK. Loader/parser internals remain a third-party boundary.
+- Seated capture independently interpolates 4,655 × 60 finite Float32 values at 30 Hz, maps captured foot channels, blends upper body Idle channels, runs pose/fold, measures/corrects each sole, adjusts the supporting arm, re-solves and applies contact.
+- Toe relaxation was traced through rest profile, spring moment, 14-step static bisection, 240 Hz periodic implicit integration, toe skin-weighted vertex transforms, AABB triangle-gap search, floor/neighbor clearance and local normal update. `createFootContact` remains a wrapper around unread `dynamics/pad-contact.js::createContactStep`.
+- Soft-body was traced from 27-node/48-tetra cage and Gaussian skin bindings through particle state, seek/reset/snapshot logic to tetrahedral deformation-gradient evaluation, coupled 2×2 XPBD multipliers, alternating passes and global volume correction. `epic/torso.js` is another preview/sculpt consumer.
+- Tests inspected: seven retarget tests and five playback tests. They were not executed; the suites use repository QA rig/Epic/head data and are not yet independent portable native oracles. The tissue source comment includes a Macklin & Müller MIG 2021 attribution, whose full bibliography/equation mapping still needs separate verification.
+
+### Documentation and inventory
+- Expanded `docs/source-audit/BODY_RIG_POSE_DYNAMICS.md` §17.8 rather than creating a duplicate specialist document. It records frame/session lifetime, two retarget paths, exact PBIK sequence/profile, direct caller index, seated/toe/contact and tissue XPBD paths, plus explicit remaining boundaries.
+- Updated `docs/SOURCE_FILE_INVENTORY.csv`: 26 new exact blob rows now CONTENT_VERIFIED. Current count is 112/2,938; 2,826 remain NOT_READ_IN_CENSUS; all 159 directory objects remain TREE_TYPE_VERIFIED.
+- Updated `docs/SOURCE_DECOMPOSITION_PLAN.md` and `docs/WORK_STATUS.md`. Body/MHR, Rig/Pose/Motion and Dynamics remain PARTIAL. `SOURCE_DECOMPOSITION_PLAN.md` §8 remains CLOSED.
+- Replaced `docs/LAST_WORK_REPORT.md` with this complete handoff.
+
+### Validation and limits
+- Re-read edited files and confirm their returned blob SHAs after writes.
+- No Humanoit tests were run. No Numanoit test, build, benchmark, compiler, renderer, C11, HLSL or Win32 implementation was created. No Humanoit model/package/motion assets were downloaded.
+- Remaining lower-layer work includes `src/extremities/lower-leg.js` and its submodules, `dynamics/pad-contact.js`, folds/pad rig/contact dependencies, complete face/head projection/attachment, Three.js loader internals, and caller/worker/service closure. Global implementation gate remains closed.
