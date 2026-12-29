@@ -609,3 +609,29 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - Some tests require local/private Epic character assets. No Humanoit model data, MHR/FMR1 package or private asset was downloaded.
 - Only selected files and ranges were read; no claim of full 3,097-blob content verification or complete caller closure. Hair/Clothing remain INITIAL SAMPLE; App and Platform remain PARTIAL.
 - No Numanoit implementation source, test, build integration, runtime, 7-Zip converter or benchmark was created or run. The global implementation gate remains closed.
+
+
+## 2026-12-29 — Source-audit architecture refactor and existing-analysis reuse rule
+
+### Baseline and required reading
+- 本輪文件重組開始時 Numanoit main HEAD：`c737b735a452edc952af49f612234ae511873568`。
+- 依使用者指定順序讀取 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md。
+- 檢查 README、FEATURE_SCOPE_OPTIONS、TRANSLATE、SOURCE_DECOMPOSITION_PLAN、SOURCE_LOWER_LAYER_AUDIT、MHR_SOURCE_TRACE_PLAN、NATIVE_REIMPLEMENTATION_PLAN、FILE_FORMAT_DESIGN、IMPLEMENT_PLAN、IMPLEMENT_DETAIL、NAMING_CONVENTIONS、N1_CORE_FIXTURES、WORK_LOG 和既有交接／狀態頁。
+- 原 SOURCE_LOWER_LAYER_AUDIT.md 約 80 KB；其 §1–§18 包含 Body/Rig/Pose/Dynamics、Renderer/dependencies、Format/Storage、Hair/Clothing、Application/Workspace 等不同閱讀單位，且已有可辨識的主題邊界。
+
+### Changes
+- 新增 docs/source-audit/BODY_RIG_POSE_DYNAMICS.md，承接原 §1–4、§12–14、§17。
+- 新增 docs/source-audit/RENDERER_NATIVE_BOUNDARIES.md，承接原 §5–11。
+- 新增 docs/source-audit/FORMAT_STORAGE_CONSUMERS.md，承接原 §15。
+- 新增 docs/source-audit/HAIR_CLOTHING_AUDIT.md，承接原 §16。
+- 新增 docs/source-audit/APP_WORKSPACE_PERSISTENCE.md，承接原 §18。
+- SOURCE_LOWER_LAYER_AUDIT.md 改為穩定索引，保留舊章節編號路由、權威邊界、目前 coverage 和既有 source analysis 的重用原則。
+- WORKING_RULES.md / WORK_PROMPT.txt / DOCUMENT_MAP.md 加入閱讀既有分析、比對 source pins、優先回填同一 owner、只有真正新增獨立主題才建新檔的規則。
+- WORK_STATUS.md 改為 current-only 狀態頁；過去研究／歷史依舊留在本 append-only log。
+- README、SOURCE_DECOMPOSITION_PLAN、NATIVE_REIMPLEMENTATION_PLAN、IMPLEMENT_PLAN、TRANSLATE、LAST_WORK_REPORT 的文件路由已同步。
+
+### Verification boundaries
+- 本輪是文件結構重組和既有 source findings 搬移；不是新增 source audit completeness，也不是產品實作。
+- 原章節內容搬移時保留原始段落與章節編號；僅修正拆入子目錄後的 root-relative Markdown links。
+- No Numanoit production source/build/test changes; no Humanoit source or asset changes.
+- C/UCRT64 build、numeric test execution、Windows/D3D runtime、PE audit、Blender app test、7-Zip conversion 和 benchmark 均未執行。
