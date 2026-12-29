@@ -176,7 +176,7 @@ Function API 必須明示 counts、buffer length、aliasing 是否允許、finit
 
 ### 4.3 將 source wrappers 下沉為 plain data 與 primitive kernels
 
-以下只定義 Numanoit 的去封裝映射；上游 class/function 的精確語意以 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md) 為準，下游 caller 以 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md) 為準。
+以下只定義 Numanoit 的去封裝映射；上游 class/function 的精確語意以 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md) 為準。Humanoit 下游 caller 由 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md) 索引，Body/Rig/Pose/Dynamics 的細節見 [BODY_RIG_POSE_DYNAMICS.md](source-audit/BODY_RIG_POSE_DYNAMICS.md)。
 
 | Source wrapper / abstraction | 隱藏在 wrapper 內的狀態或工作 | Numanoit 去封裝形式 | 第一階段應排除的封裝責任 |
 |---|---|---|---|
@@ -418,7 +418,7 @@ D3D11 immediate context 僅 renderer owner thread 可操作。worker 可執行�
 
 ## 9. 已知風險與待解差異
 
-上游事實與三種 evaluator 差異集中維護於 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)；Humanoit 下游 consumer/use-site 集中維護於 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md)。本節只記錄對 native reconstruction 的未解影響，避免再複製 source facts。
+上游事實與三種 evaluator 差異集中維護於 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)；Humanoit 下游 consumer/use-site 由 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md) 索引至 specialist files，其中 body/pose/rig/dynamics 見 [BODY_RIG_POSE_DYNAMICS.md](source-audit/BODY_RIG_POSE_DYNAMICS.md)。本節只記錄對 native reconstruction 的未解影響，避免再複製 source facts。
 
 - **Rotation semantics — NUMERIC-TEST-PENDING**：Momentum joint_state.cpp 的實際乘法 loop 與 inline comment 對 product order 的敘述不同；需以非交換旋轉 fixture 判定，而非從註解擇一。
 - **Root and FK schedule — PENDING**：為多 root、root local/world transform、topological/level schedule、錯誤 parent order 和 permutation 建立 deterministic tests。
