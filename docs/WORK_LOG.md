@@ -1341,3 +1341,56 @@ The source-derived independent fixture backlog now includes: exhaustive triangle
 2. Fully trace strand_root_fitting.cpp and precision_postpass.cpp, then strand_rooting.cpp, precision_edits.cpp, precision_curve_refiner.cpp, facial_hair.cpp and headers.
 3. Close all C/WASM exports and consumers including Cards/facial APIs; distinguish AnyHair feature scope from Humanoit mesh import.
 4. Derive independent numeric fixtures only once each kernel's input/output invariants and degeneracy cases are explicit.
+
+
+## 2026-12-29 further source peel-down — AnyHair clump / root / rooted refinement pipeline
+
+### Pinned source and semantic coverage
+- AnyHair v1.3.0 pin: baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f.
+- Full pinned blobs + symbol index: geodesic_and_clumps.cpp (3,786 lines; f359f646a45a8f89879f864d94cb022ffb884c2e), strand_rooting.cpp (2,536; 9fac5f3406263651cda5ee114c4649e2ee9fd3b5), strand_root_fitting.cpp (3,892; 22a5332d167c60d784b9e7c940748238a1009a37), precision_postpass.cpp (2,996; 0f6b05f07cce4d7465036daa2fe679e4215b9850).
+- These files were fully retrieved and function-indexed, but only selected ranges received semantic review. Do not mark full semantic audit.
+
+### Stage order and data transformation
+- c_api.cpp::solve_draft/refine_draft confirms ordinary path: analyze_structure → prepare_structure_field → trace_geodesic_paths → build_structural_locks → synthesize_clumps → open_ahoge_tips/snap_bang_rim/bridge_crown_gaps → root_groom → shaft_ceiling → refine_rooted_curves → finish.
+- When source.strips is non-empty, solve_draft takes a dedicated root_hair_strips path then only clear_and_compact; it bypasses ordinary trace/structural lock/clump/root_groom stages.
+- build_structural_locks groups lane routes by source component/raised region/direction/adjacency under part/aperture/scalp support constraints.
+- synthesize_clumps translates supported lane sections into macro guide candidates and render fiber candidates with point spans, profile and budgets; it does not instantiate one opaque Clump object.
+- group_motion_locks runs later after emit_rooted_groom. Its IDs group playback/DCC motion and are not structural locks, clump groups, guide indices or render fiber IDs.
+
+### Root construction and ownership
+- root_groom is master-first rather than direct scalp projection of every render fiber.
+- fit_root_masters builds rooted master paths using profile/stream repair/root route/compaction, route caches and fallback/graft. These masters provide shaft/exterior profiles.
+- fit_render_batches handles bounded 256-candidate batches, preserving each follower's own root pin/emergence while using master exterior profiles for shaft fitting.
+- undercoat_matches uses deterministic area-weighted scalp triangle sampling and exterior cloud support; grow_authored_loft/grow_head_bed/grow_recessed_bed/grow_wall_fill create distinct fill fiber classes.
+- select_and_refill_roots enforces component/island, lock, layer, spacing and budget. emit_rooted_groom remaps indices and produces new curve/point arrays; original draft point arena/route scratch can then be released.
+
+### Curve fitting lower layers
+- fiber_profile derives fitting policy from curve/source metadata.
+- repair_stream enforces path order, source support, return, part/cavity and chord safety.
+- root_on_route resolves scalp pin, launch and gather; root eligibility predicates remain separate.
+- fit_fiber constructs position/tangent/curvature follicle jets and adaptively resamples by curvature, arc/spacing, launch and gap constraints; sampled points must satisfy support/clearance/turn/segment rules.
+- bind_fiber computes cumulative normalized stream_u and gather/rail/radius/depth metadata.
+- compact_fiber is constrained path simplification plus fillet/bevel repair, preserving root/gather, support, chord, turn and cavity constraints; not arbitrary polyline decimation.
+
+### RootedRefinement ordinary path
+- Exact call order in refine_rooted_curves(): fit_and_comb → recover_siblings → refine_silhouettes → resolve_sampling → reseat_and_pack → clear_and_compact.
+- Strip source path skips all except clear_and_compact to preserve UV/paint lane continuity.
+- fit_and_comb creates crown/part reference and performs 4 coupled comb sweeps under same component/surface-layer and geometric constraints.
+- recover_siblings borrows donor shaft shape from same lock/component while preserving the receiving curve's own root.
+- refine_silhouettes fits local shell envelope and supports Windows non-Emscripten D3D11 resident GpuSurfaceAccel for >=4096 curves, with CPU fallback. This is optional acceleration, not WASM core.
+- resolve_sampling repairs residual angle/terminal sampling faults using bounded reparameterization, bevel/fillet, local relaxation and fallback candidates.
+- reseat_and_pack supplies bounded local shell/crown/rear samples and compacts curve spans into d.points with new offsets/gather ends.
+- clear_and_compact validates authored/ordinary tube clearance, root prefix/lower-launch support; rejects blocked roots, remaps guide/lock IDs and compacts curves/points.
+
+### Documentation and remaining scope
+- Added HAIR_CLOTHING_AUDIT.md §16.5.9.
+- Updated SOURCE_LOWER_LAYER_AUDIT.md Hair route, SOURCE_DECOMPOSITION_PLAN.md Hair row, WORK_STATUS.md Hair summary and next source order.
+- Humanoit inventory unchanged at 348/2,938 CONTENT_VERIFIED and 2,590 NOT_READ_IN_CENSUS; no Humanoit source blobs were added in this AnyHair-only batch.
+- No tests/build/runtime/benchmark or implementation ran. Hair remains PARTIAL; §8 gate remains CLOSED.
+- Independent fixture backlog: deterministic lane grouping, distinction of structural/motion IDs, area-uniform scalp sampling, root/gather boundaries, stream_u monotonicity, fiber fit arc-length convergence, compact_fiber error/fillet/support, master/follower pin independence, batch compaction, comb residual change, sibling donor determinism, CPU/D3D11 envelope parity, sampling repair termination and strip UV/alpha seam invariance.
+
+### Next source order
+1. Finish semantic audit of the four fetched large TUs (remaining ranges and helpers) and trace complete allocation/thread/exception/SIMD paths.
+2. Read precision_edits.cpp, precision_curve_refiner.cpp and facial_hair.cpp plus their headers/dependencies.
+3. Close C/WASM export consumers for Cards/facial and all Humanoit callers.
+4. Derive independent numeric fixtures only after all relevant kernel invariants and degeneracies are explicit.
