@@ -2,29 +2,27 @@
 
 ## 本輪完成內容
 
-- 重新核對 Numanoit live `main` 與 Humanoit live `main`；Numanoit 本輪起始 HEAD 為 `548f1855cf2ce42c5a433d297c3dab9feaadb11b`，Humanoit `main` 仍為 pinned 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`。
-- 重新查核 Humanoit recursive tree：tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`，3,097 entries（159 directories、2,938 blobs），`truncated=false`。
-- SD-0 首批內容核對完成：完整讀取 23 blobs（8 個根目錄 policy/legal/project files、6 個 HTML pages、3 個 package/build files、6 個 GitHub governance/CI files）；159 個 directory objects 標為 `TREE_TYPE_VERIFIED`；2,915 個未讀 blobs 保持 `NOT_READ_IN_CENSUS`。沒有宣稱 SD-0 完成。
-- 確認 root page routing：`index.html` 與 `editor.html` 是相同 Git blob；`body-preview.html`、`lab.html`、`face-lab.html` 設定不同 `data-entry`；`face.html` 是舊 URL query redirect。
-- 確認 npm lockfile v3 完整 JSON 可解析，含 20 direct production deps、7 direct dev deps、182 package instances／178 distinct names。讀取 `vite.config.js` 與 GitHub workflows，區分 browser build、local development services、dev-only MCP process 和 CI test subset。
-- 核對 upstream LICENSE／LICENSES／AGENTS：MIT 原始碼授權不能延伸推論大多數 model/data/artwork 或第三方內容可再散布。
-- 按既有 owner 回填 `SOURCE_FILE_INVENTORY.csv`、`SOURCE_DECOMPOSITION_PLAN.md`、`TRANSLATE.md` §9、`APP_WORKSPACE_PERSISTENCE.md` §18.1、`WORK_STATUS.md`、append-only `WORK_LOG.md)；沒有新增重複 specialist file。
+- 依規定順序讀取 Numanoit 的四份啟動文件，並先搜尋既有 SOURCE_DECOMPOSITION_PLAN、TRANSLATE、SOURCE_LOWER_LAYER_AUDIT、HAIR_CLOTHING_AUDIT、APP_WORKSPACE_PERSISTENCE 和 MHR_SOURCE_TRACE_PLAN 分析；未建立重複 specialist 文件。
+- 更新 `WORKING_RULES.txt` 的 SOURCE READING AND REUSE，要求跨 Humanoit／dependency 比較功能語意，並沿 callers 檢查資料契約、units、coordinate spaces、precision、state/lifetimes、failure behavior，再決定合併 kernel、分立 module/backend 或排除。Commit：`65df621c1e6ad0ee6882c0e83f903bbc9ccc93ad`。
+- 深入閱讀 Humanoit 1.4.0 pinned Companion source：HTTP composition/server/pairing/native probes、browser Companion client、Companion Projects adapter、filesystem service、MCP WebSocket bridge、release build/install/update/unpack、Windows/macOS launcher/setup。
+- 檢查 selected Companion test source declarations，涵蓋 HTTP security/routing、reconnect/no-replay、native probes、projects conflict、release integrity、platform packaging；僅讀取，未執行。
+- 核對 community README 與四個空目錄標記。對 19 個 Companion files + 5 個 community entries 更新 `SOURCE_FILE_INVENTORY.csv` 的 semantic role / evidence / CONTENT_VERIFIED 狀態。Commit：`3935b6f09c84904cd64df6781ad7b2b1160864c9`。
+- 同步 `TRANSLATE.md` §6、`SOURCE_DECOMPOSITION_PLAN.md` SD-0 counts、`WORK_STATUS.md`，並在 append-only `WORK_LOG.md` 留下 source evidence、去重判斷和限制。
 
-## 重要未完成事項
+## 關鍵判斷
 
-- SD-0 仍未完成：只有 23/2,938 blob contents verified；餘下 2,915 blobs 仍需逐檔分類、連結 workflow/source/test/build/manifest 與 rights/provenance。
-- SD-1 Application/Editor/Workspace 仍為 PARTIAL：root HTML routing 已補充，但 start.js 下游所有 event/command/feature callers、worker/service edges、settings、session races 和 lifecycle 尚未閉合。
-- SD-8 storage/formats 仍有 schema migration、所有 producer/reader/writer、GLB extensions、asset provenance 等缺口。
-- Hair 保持 INITIAL SAMPLE；Clothing、Head/Face、Renderer、Conform、Services、Scripts/Tests/Assets/Rights 等仍未完成 source closure。
-- `SOURCE_DECOMPOSITION_PLAN.md` §8 global implementation-readiness gate 仍關閉；任何 Numanoit production C11/HLSL/Win32/D3D/runtime/build/test implementation 仍禁止。
+- Companion HTTP bearer-token pairing 與 MCP WebSocket nonce/challenge/proof 是不同協定及 trust/lifecycle boundaries，不能合併成單一 auth/session protocol。
+- Browser `companion-projects.js` 是 ProjectStore adapter；實際 filesystem/path/security/revision/atomic-write logic 位於 `services/projects.mjs`。Browser directory、Companion adapter 和 local service 介面相似但 semantics 不同。
+- Companion build/install/update/ZIP 是外圍 distribution plane，NeDO/speech 是 optional subprocess backends；不屬 Numanoit first executable，也不推翻 no-compression、no-Node/Python core policy。
+- Hair 的 60 Hz Hybrid lock solver 和 120 Hz dense guide/XPBD solver 即使都屬 hair dynamics，也有不同 state/integrator/contact contracts；不得因名稱或共同 frame primitives 就合併。
 
-## 驗證範圍
+## 現況與限制
 
-- 已從 GitHub read-back 確認根目錄政策、HTML、package/build/CI files；lockfile 完整 JSON 成功 parse。
-- 更新後各 owner documents、CSV、status/log/report 已提交；未執行 Humanoit 或 Numanoit tests/build。
-- 沒有修改 Humanoit repository；沒有下載 model assets、private packages 或第三方 binaries。
-- 沒有執行 Windows/D3D runtime、PE import audit、Blender round-trip、7-Zip conversion 或 benchmark。
+- SD-0：47/2,938 blob contents CONTENT_VERIFIED；2,891 仍 NOT_READ_IN_CENSUS；159/159 directories TREE_TYPE_VERIFIED。尚未完成。
+- Companion/MCP、Hair、Clothing、Body/MHR/Momentum/Epic、Rig/Pose/Dynamics、Renderer/Storage 等整體 source workflows 仍未閉合；本輪只增加 Companion source-boundary sample，不表示整個 Humanoit 已追溯完成。
+- Selected tests are source inspection only. No Humanoit or Numanoit tests/builds were run. No assets or private binaries were downloaded. No Numanoit production implementation was started.
+- `SOURCE_DECOMPOSITION_PLAN.md` §8 global readiness gate remains CLOSED. 不得開始 production C11/HLSL/Win32/D3D/runtime/build/test implementation。
 
 ## 下一步
 
-繼續按照 SD-0 → SD-1 → SD-8 → SD-2… 的既定依賴順序：先完成剩餘 Humanoit blobs 的內容角色與來源映射，再閉合 application entry/caller graph 和 storage/format consumers；其後才按功能把 OOP wrappers、framework APIs、typed-array loops、geometry/math primitives、workers/services 和所有 writer/readers 追到最低可驗證層級。Global gate 通過前不開始任何 production implementation。
+繼續 SD-0：按 tree inventory 逐檔讀取其餘 2,891 blobs，將 source/build/test/data/asset/license roles 連到實際 producers、consumers、callers 和 tests；然後依序閉合 SD-1 Application/Editor/Workspace 與 SD-8 storage/formats。遇到功能重疊時執行 WORKING_RULES.txt 新增的 semantic-overlap 檢查。只有全部通過 SOURCE_DECOMPOSITION_PLAN.md §8 才能開始正式移植。
