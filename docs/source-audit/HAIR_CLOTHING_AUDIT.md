@@ -1365,7 +1365,7 @@ lock-refine.js 的資料契約是每列四個 integer：[guideId, gatherPercent,
 數值 kernel 可拆成以下 primitive：
 
 - distance(out,k) 對相鄰 XYZ samples 做三項差平方、加總及平方根。
-- gatherStrand 先以原始 follower spans 累加 arc length，再取 guide 上相鄰 station 的 tangent-like axis。它以投影係數 (a·x)/(x·x) 扣除沿 axis 的分量，只留下橫向 displacement；因此不會沿 guide tangent 拖動 follower。Signed gather 對應 8.5 mm／6 mm 的比例尺度，並以 u²(3-2u) 由根部平滑增加；單點移動上限為 15 mm 與目前累積弧長四分之一兩者的較小值。axis 平方長度小於 10^-15 時略過。
+- gatherStrand 先以原始 follower spans 累加 arc length，再取 guide 上相鄰 station 的 tangent-like axis。它以投影係數 (a·x)/(x·x) 扣除沿 axis 的分量，只留下橫向 displacement；因此不會沿 guide tangent 拖動 follower。gatherPercent 是無因次係數（正值每百分點乘 0.0085、負值每百分點乘 0.006），不是 8.5 mm／6 mm 的固定位移；位移向量另受 min(15 mm, 目前累積弧長四分之一) 限制，並以 u²(3-2u) 由根部平滑增加。axis 平方長度小於 10^-15 時略過。
 - softenStrand 執行兩次 snapshot-based relaxation。對每一個內部 station，以左右相鄰 chord 長度作反向權重，建構長度加權的兩鄰目標；轉角越尖，權重越大。兩端不更新；左右 chord 長度乘積小於 10^-14 時跳過。這不是 Catmull-Rom 重建，也不是無條件 Laplacian smoothing。
 - refineFollowers 先把 row table 建成 guide ID lookup，再逐 follower 以 ids[i] 找該 guide 的 recipe；單次配置一條 stride 大小的 scratch row，先 gather 後 soften，直接改寫 follower out。輸入 guide path 是 styled.out，而不是修改 guide 本身。
 
@@ -1429,7 +1429,7 @@ locks/support.js 把 near/far 支援面轉成 renderer 可讀的兩側 support m
 
 #### 16.5.11.7 View-dependent section selection 和 Three.js renderer boundary
 
-render-sections.js::sectionSelection 依 camera direction 取三個 view bins，對應 exposure masks 做 union；對 section block 和 3-bit mask 建 histogram，計算每個 lock 的 represented optical mass，並在 view cell、LOD level 或 support-enabled state 變更時重建 compact draw list。Fade weights 在來源程式的 0.23–0.75 interval 平滑過渡。它產生 drawList/represented DataTexture，並依 section risk、chord error、body flag 及 round/Hermite case 擴充 2/4/8 等 lane choices。這是視角相關的 geometry selection 和 optical-mass preservation，不是單純 frustum culling。
+render-sections.js::sectionSelection 依 camera direction 取三個 view bins，對應 exposure masks 做 union；對 section block 和 3-bit mask 建 histogram，計算每個 lock 的 represented optical mass，並在 view cell、LOD level 或 support-enabled state 變更時重建 compact draw list。Fade weights 在來源程式的 0.23–0.75 interval 平滑過渡。它產生 drawList/represented DataTexture，並依 section risk、chord error、body flag 及 round/Hermite case 選取 base lane、2 或 4 個 correction lanes，或專用 lane codes 7/8；7/8 是 lane identifiers，不代表 8 條一般 correction lanes。這是視角相關的 geometry selection 和 optical-mass preservation，不是單純 frustum culling。
 
 render-shaders.js 是 GLSL shader source。Card/detail/shadow passes 讀取 frame/path/fiber/support/coverage/flow textures；fine detail 在支持開啟時，對最後 endpoint 使用 guardTip，對 span midpoint 使用 support projection 或 Hermite reconstruction。CPU projectSpan/guardTip 主要供 diagnostic/tests，實際每幀路徑是 vertex shader 的 GLSL。因而需分開追蹤 CPU data preparation、texture encoding、shader decode、vertex lane selection、raster pass 和 resource disposal；不能只讀 CPU helper 就宣稱完整 GPU equivalent。Native D3D11 HLSL 尚未建立，不可把 GLSL 字串改名當成 HLSL spec。
 
@@ -1466,3 +1466,41 @@ locks/render.js::hybridHair 是 Three adapter/resource owner：建立 Group、�
 仍未閉合：index.js、preview.js、anime-motion.js、portrait/game player、export/bake、all tests and scripts 的完整 direct/indirect graph；所有 shader variants、material/atlas upload 和 D3D stage mapping；所有 groom edit operations、save/load migrations；worker race/failure paths 和 resource allocation error contracts；獨立於 Humanoit 本身的 Hair geometry/reference fixtures。AnyHair native solver 的 upstream branch 仍是另一條 source track，不代表 Humanoit Hair audit 可以標 SOURCE-TRACED。
 
 **結論：** 本節將一個 bounded Hair slice 從 editor controls 追到 edit records、typed-array curve kernels、stable fiber identity、worker/cache ownership、rest-space section classification、moving material support、shader correction 和 disposal boundary；這是 source decomposition 的增量，不是 Hair workflow 完成。Hair 保持 PARTIAL，SD-0 仍有 2,511 個 blobs 未完成 content verification，SOURCE_DECOMPOSITION_PLAN.md §8 global gate 繼續 CLOSED。不得開始 production implementation。
+
+
+#### 16.5.11.10 Exact pinned source and test blobs
+
+以下每個瀏覽連結都固定到同一個 Humanoit 1.4.0 commit；SHA 欄是本輪 fetch_file 回傳並與 Numanoit inventory 核對的 Git blob SHA。已讀 source 不等於整個 repository 已完成 inventory。
+
+| Pinned source path | Git blob SHA | Source |
+|---|---|---|
+| src/hair-studio/curves.js | 5f5adfc96cf87867bcce7d15e0e96e38d83bb59a | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/curves.js) |
+| src/hair-studio/trim.js | 017e46148b4c85b9892e81da667e0986ec69542a | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/trim.js) |
+| src/hair-studio/lock-refine.js | c48689ba6e17e3154fbb787615c066979a969d4e | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/lock-refine.js) |
+| src/hair-studio/lock-refine-panel.js | 58a8060c0ac2c04dac6a750abac7e447ac28a833 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/lock-refine-panel.js) |
+| src/hair-studio/lock-shape.js | f73aab1846fc3f2e4a6294e2bac5d07b6dd88536 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/lock-shape.js) |
+| src/hair-studio/shape-stroke.js | e4cc26c48f2c867dbb1c6a2fbd9c039591d8131c | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/shape-stroke.js) |
+| src/hair-studio/contact.js | 961849d18f2891842dafe7f377464f265e7941a1 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/contact.js) |
+| src/hair-studio/locks/contact-bends.js | 789a1a03f326cebdecb7e48666dbf07493d113d4 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/contact-bends.js) |
+| src/hair-studio/locks/exposure.js | 16dc3ae910cb2c4b86868141e4e5b8bbe690d431 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/exposure.js) |
+| src/hair-studio/locks/section-bindings.js | b0d460e0f59f96bc921d99dd84c1671be0f37008 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/section-bindings.js) |
+| src/hair-studio/locks/support.js | b9dd27625ffa2aa46ea28d36f3953c1fb28d6c7e | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/support.js) |
+| src/hair-studio/locks/view-bins.js | 54bef11d3c80da94fe10df6db6e9f06891d1ae80 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/view-bins.js) |
+| src/hair-studio/locks/render-shaders.js | 4a60a0b390cae3d0789b2cf40ae721b48f6c9c8e | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/render-shaders.js) |
+| src/hair-studio/locks/build.js | b66f312c24c92f4d2a92b2c01d3fc20845574ea2 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/build.js) |
+| src/hair-studio/locks/render-sections.js | 4c4bf531195094e5d2e9fd6eba429bb21d5efa6b | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/render-sections.js) |
+| src/hair-studio/locks/field.js | f25d450d77c96c78ab4f7cdd69d20bdeadf6cfcb | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/field.js) |
+| src/hair-studio/locks/render.js | 544a84488f0b3259fad62fb0c84978691ca00501 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/render.js) |
+| src/hair-studio/locks/session.js | 19291b981e18082487d359fb0ac13cdf1ac18cef | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/session.js) |
+| src/hair-studio/locks/prepare.js | 7df7cb6b2a035e9279bcb5748ba03edbb60f8e35 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/prepare.js) |
+| src/hair-studio/locks/worker.js | a6ff672f6c0528071fc50187b48ed9484703a0e2 | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/worker.js) |
+| src/hair-studio/locks/cache.js | 2aa1a8e8f38d426a887e727ea6c1dab23074325b | [source](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/cache.js) |
+| tests/hair-studio/lock-refine.test.mjs | 4cf3705c7670fdaafd072d171e91006e9f04396f | [test](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-refine.test.mjs) |
+| tests/hair-studio/lock-shape.test.mjs | d9078c87a7155316b0170574df6510f7b6ca9a8a | [test](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-shape.test.mjs) |
+| tests/hair-studio/lock-bends.test.mjs | 336329de0c1d6792af9c5675faf5e4893a6f5d81 | [test](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-bends.test.mjs) |
+| tests/hair-studio/lock-exposure.test.mjs | 693eddd81c334abe78c4d3c8c790c6cc3a0de132 | [test](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-exposure.test.mjs) |
+| tests/hair-studio/lock-sections.test.mjs | 7ae7b98632227baf705a8ce8c24b4b5390ee85bc | [test](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-sections.test.mjs) |
+| tests/hair-studio/lock-support.test.mjs | cc0315e5e3d55d627f28615c909d3e8238987561 | [test](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-support.test.mjs) |
+| tests/hair-studio/lock-field.test.mjs | 9dd7803952fef800c553b1fb56e5cd1a1306e920 | [test](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-field.test.mjs) |
+| tests/hair-studio/lock-field-motion.test.mjs | 4d276c4e03ecc15e354b58c3770842f5b022f415 | [test](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-field-motion.test.mjs) |
+| tests/hair-studio/lock-render.test.mjs | 5977baaf19f727b45b57664a87824086ddf55556 | [test](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-render.test.mjs) |
