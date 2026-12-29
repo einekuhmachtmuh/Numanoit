@@ -1338,3 +1338,131 @@ Pinned source links: [precision_curve_refiner.cpp](https://github.com/baitouwuya
 
 **本輪結論與尚待完成事項。** CurveRefiner 的核心演算法鏈、scratch-state、主要 local/global repair、source-support guard 與 postpass caller 已由 selected ranges 擴展到 method-level semantics；但不能標記整份 Hair source closure 完成。仍需逐一 closure precision_edits 的所有 fallback/trim branches、precision_postpass 其他 stage/exception/allocation/thread edges、各 source file 的 scalar/SIMD parity、facial/Cards exports and consumers、Humanoit 實際 UI→native→renderer/persistence 的完整 direct/indirect call graph，並以自製 reference oracle 驗證 degenerate vectors、duplicate stations、near-zero chords、closed/open surfaces、multiple sheets、part seam、ribbon、return hook、control-cap saturation、non-monotone stream_u 與 line-search fallback。No native implementation or tests have been run; Hair remains PARTIAL and global §8 remains CLOSED.
 
+
+
+### 16.5.11 Humanoit Hair refinement、adaptive lock sections 與 moving garment support 的底層拆解
+
+本節把 Humanoit 1.4.0 的 Hair authoring、lock bake、動態 garment support 和 GPU detail rendering 接成一條可追查的路徑。Source 固定為 azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4；本節只記錄已讀取的 pinned source 與 tests，沒有修改或執行 Humanoit。
+
+#### 16.5.11.1 兩個不同的 refinement workflow
+
+Humanoit 有兩個名稱相近但資料語意完全不同的 refinement：
+
+1. Groom refinement：修改 follower curve 的 gather、bend smoothing 和 tip length，是 authoring recipe 的一部分。
+2. Lock-section refinement：保留部分 render fibers 的額外 geometric spans，並在 moving garment support 下修正 span/tip，是 bake/render-time 的幾何與視圖選擇。
+
+前者的輸入是 guide-keyed groom edit 和 follower arrays；後者的輸入是 fitted/trimmed fiber paths、lock rig、曝光視圖遮罩、camera view 和 support field。兩者不能共用一個泛稱的 refine kernel。
+
+#### 16.5.11.2 Groom refinement：UI recipe 到 typed-array curve mutation
+
+直接入口已由 src/hair-studio/panel.js 查到：panel 匯入 refineLocks，對應 src/hair-studio/lock-refine-panel.js；Shape/Sculpt 則由同一 panel 依 tool mode 建立 shapeTool。refineLocks 的 selection 來源是 studio.styled.zones、ui.zone 與 ui.guideFilter，不是 persisted recipe。它把四個 UI 欄位分成兩種 state：
+- Gather、Soften bends、Stagger tips 三欄呼叫 setRefinement，寫入 groom.edits 的唯一 {op:'Refine', locks} table。
+- Local thickness 另呼叫 setGuideWidth，不寫入 Refine row。
+- Mixed values 由 UI 的 pending、mixed 和當前 guide values 管理；null 代表保留各 guide 舊值。按 Apply 時透過 ctx.edit 建立 undo checkpoint，完成後 refresh studio；若前三欄造成 refit 且 motion 正在運行，另外 refresh motion。寬度-only 變更被刻意分離，不觸發同一條 motion-bake invalidation。
+
+lock-refine.js 的資料契約是每列四個 integer：[guideId, gatherPercent, bendPercent, staggerMillimetres]。驗證條件為 guide ID 唯一且位於有效範圍、gather 在 [-100,100]、bend 在 [0,100]、stagger 在 [0,30] mm。Recipe 不保存 selection。清除最後一列會刪除整個 Refine edit；更新時建立替換 row，避免直接改寫先前 undo checkpoint 指向的 row。
+
+數值 kernel 可拆成以下 primitive：
+
+- distance(out,k) 對相鄰 XYZ samples 做三項差平方、加總及平方根。
+- gatherStrand 先以原始 follower spans 累加 arc length，再取 guide 上相鄰 station 的 tangent-like axis。它以投影係數 (a·x)/(x·x) 扣除沿 axis 的分量，只留下橫向 displacement；因此不會沿 guide tangent 拖動 follower。Signed gather 對應 8.5 mm／6 mm 的比例尺度，並以 u²(3-2u) 由根部平滑增加；單點移動上限為 15 mm 與目前累積弧長四分之一兩者的較小值。axis 平方長度小於 10^-15 時略過。
+- softenStrand 執行兩次 snapshot-based relaxation。對每一個內部 station，以左右相鄰 chord 長度作反向權重，建構長度加權的兩鄰目標；轉角越尖，權重越大。兩端不更新；左右 chord 長度乘積小於 10^-14 時跳過。這不是 Catmull-Rom 重建，也不是無條件 Laplacian smoothing。
+- refineFollowers 先把 row table 建成 guide ID lookup，再逐 follower 以 ids[i] 找該 guide 的 recipe；單次配置一條 stride 大小的 scratch row，先 gather 後 soften，直接改寫 follower out。輸入 guide path 是 styled.out，而不是修改 guide 本身。
+
+curves.js 在 children() 內呼叫 refineFollowers(out,ids,styled.out,rows,stride)，然後回傳 {out,ids,shade,inner,widths}。固定 N=24、stride=72，所以每條曲線為 24 個 XYZ station；這裡的 out 是 fitted follower data，不是 renderer vertex buffer。
+
+Tip stagger 是另一個時間點的 operation。UI 雖容許 30 mm，但 staggerEnd 對單條 curve 先計算總弧長，再用 stable source key 的 32-bit multiplicative hash 產生 u∈[0,1)，實際縮短量不超過 min(0.03 m,0.2L)u。它由 tip 向 root 反向遍歷 chord，回傳 fractional station；不直接把末端變成某個整數 knot。
+
+trim.js::trimFibers 將這個結果與 Scissors cut 合併：Scissors 使用 fiberKey(base,count,i) 對回原始 source ID；refinement stagger 則使用 ids[i] 對回 guide row。最終 end 是 scissor end 和 stagger end 中較早者。若需縮短，shorten 由後往前重取樣，輸出 fractional times，並同步插值 strand width。這裡至少有四種 index/identity：原始 archive fiber key、rendered follower index、guide ID、lock cluster ID；不能用一個 integer ID 取代全部。
+
+#### 16.5.11.3 Shape stroke：數值 kernel 與 UI/event adapter 分離
+
+shapeTool 是 lock-shape.js 中的 browser interaction adapter，不是 shape geometry algorithm。它擁有 DOM ring/canvas、pointer capture、event listeners、requestAnimationFrame、AbortController、orbit enable state、brush state 和 drag snapshot。Pointer move 只排入 preview frame；pointer up 才經 ctx.edit 提交；pointer cancel、lost capture、Escape、blur、resize、tool change 和 disposer 都走清理路徑。這些 lifecycle 在 C11/Win32 不能被當成一個 shape class 原樣搬移，必須拆成明確 input state、preview command、commit command、cancel/reset 和 event subscription ownership。
+
+純資料運算在 shape-stroke.js::shapeStroke：
+- Stroke 開始時固定 inverse(root.matrixWorld) * camera.matrixWorld 與 projection matrix，並由 picked hit 的 fiber/segment/station 建立可追蹤 suffix path。
+- Drawn path 和原 strand path 都按累積 screen-space arc length 插值；binary search 找到 distance interval，避免 pointer sampling frequency 直接改變 station 對應。
+- 使用 Float64Array(stride) 累積 local displacement；只移動 hit station 之後的 suffix，保留 root 與未命中的 prefix。對 fractional trim endpoint，以 least-squares 權重把 residual 分給最後兩個 guide stations。
+- 以兩輪 neighbor smoothing 降低 stroke kink；最後用 10^5 scale 將 metre displacement 轉成 integer edit units，且將最大單點變位限制在 0.18 m 內。輸出是 {op:'Shape',hits} recipe，不是直接持有 Three Vector3。
+- commitShape 依 guide ID 合併 additive stroke；Tint/Untint/Refine/Scissors/Pin/Cut/Grow 等獨立 edits 不必切斷 Shape coalescing，但 positional brush edit 會阻止跨越合併。合併超出 50,000 integer units 時保留獨立 stroke，而不是溢位後截斷。
+
+#### 16.5.11.4 Lock preparation：穩定 identity、worker ownership 與 cache state machine
+
+locks/session.js::lockInput 由最終 fitted/trimmed fibers 建立 downstream input。它將 fiberKey 轉成 keys，依需要建立 sourceLocks 和 wisps，並連同 out、ids、inner、holds、zones、cut 傳入 bake。這一步把 archive identity、render order 與 lock topology 分開。
+
+lockSession 是 per-viewport closure 狀態：fit/job/timer/hybrid/bake/status/listeners。其 state machine 是 idle → building → ready/error；新 fit 會 cancel 舊 job、dispose 舊 hybrid；重建時舊有效 mesh 保持可見，直到新 render 已成功加入 root 並通過 ready()，才 dispose 舊資源。若 attach/ready 中途錯誤，會 rollback 到舊 bake/mesh；若 viewport 已 rebound，則不能復活舊 fit。C11 端應將 session state、job generation、cancel token、renderer resource owner、observer registrations 明確列為不同資料，而不是模擬 closure。
+
+prepare.js 的 revision 為 5，hash input fields 是 out、ids、keys、holds、zones、sourceLocks、inner、wisps。它在第一次 await 前複製所有輸入 view，避免原 owner 在 digest 期間改寫/釋放陣列；以 SHA-256、constructor name、length、cut 和 dynamic version 建立 ephemeral cache key。相同 key 可共享 worker job，但每個 client 有各自的 AbortSignal；最後一位 client 取消時才 terminate worker。多 client 時以 structuredClone 複製結果，隔離各 client 對 returned buffers 的 ownership。
+
+worker.js 先嘗試讀 IndexedDB cache，檢查必要 bake fields 及 validBindings/validExposure；miss 才動態載入 buildLocks。之後 bakeStorage 以 backing ArrayBuffer identity 去重，建立 transferable buffer list 和 bytes tally。Cache forma.hair-locks 只儲存可重建的 geometry bake，容量 128 MiB、最多 12 entries；usage + geometry 在同一 transaction 做 publication/eviction。這不是 project/authoritative groom store。
+
+Numanoit 的 binary-only/no-compression policy 不允許直接複製 Humanoit IndexedDB implementation、JSON.stringify key schema 或任何舊 ZIP/JSON .hair archive compatibility。SHA-256 content identity 可作 native cache key 的候選，但 native cache layout、eviction、lifetime、crash recovery 和 cancellation contract 仍須在 SD-8/SD-9 核准；不能因來源已有 cache class 就自動複製。
+
+#### 16.5.11.5 Build pipeline：rest-space risk、exposure、section layout
+
+buildLocks 的資料流程是：
+
+lockInput → clusterLocks → buildFrames → bakeOptics → buildCards → bakeExposure → bindSections。
+
+這些步驟只建立 lock/atlas/section bake data；hybridHair 之後才把它轉成 Three Group、BufferGeometry、DataTexture、ShaderMaterial 和 uniforms。
+
+每條 fiber 有 N-1=23 spans；view-bins.js 的 blockSize=4，故每條 fiber 分成 6 個 section blocks。View lattice 是 66 個方向（4r²+2，r=4），viewWeights 在 L1/octahedral sphere 上找到相鄰三方向與 barycentric weights，而不是每次 camera change 對全部方向做排序。
+
+contact-bends.js::sectionRisks 對每個 fiber/block 掃描該 block 的 chords。候選判斷使用約 12 mm 短跨度、24 mm 長跨度、front-side z 與 body/contact gap 等條件；低於 head/body exclusion height 的 span 可被 body mask 標記。重要的是 build.js 呼叫 bindSections(input,rig,fiberLocks) 時沒有傳 contact，因此 bake 階段採保守候選：只要符合 front/long 風險類型，便不能假定衣物沒有造成幾何危險。真正 pose-time correction 在後續 renderer 取得 moving support 後才有資料。
+
+sectionLayout 對每個兩-span replacement 計算 chord approximation 的 perpendicular error，並存入 error/body/round/risks byte arrays；curly/braid/wave 類型可用 Hermite midpoint 分支；每 section 的 capacity 依風險保留 2 或 4 lanes。這是 rest-space geometric simplification policy，不是 collision response。
+
+exposure.js::exposureClassifier 對指定 view direction 將 fiber spans 投影成 occupancy/continuity grids，考量 contour、part/hairline、tip、facing 和 depth；以 deterministic priority/histogram 控制每個方向的 section budget，預設上限約為全部候選 sections 的 12%，避免每個 view 都保留所有被遮蔽的 detail。輸出 per-view section flags，bakeExposure 將 66 個方向的 flags 打包成 Uint32 masks。測試以 synthetic curtain、occluded sheet、asymmetric excursion、part gap 和 isolated long strand 覆蓋 selection 行為；這些是合成視覺幾何 fixture，不是實際人物/服裝的獨立視覺 oracle。
+
+section-bindings.js::bindSections 以 frame basis 將 fitted paths 轉為 local path/tangent buffers，供 texture path 使用；octahedral tangent 以兩個 11-bit component 編碼後裝入可精確表示的 float integer。這是 GPU transport representation，應獨立記錄精度誤差和 shader decode，不應與 source geometry 的 canonical coordinates 混用。
+
+#### 16.5.11.6 Moving garment support：從 triangle scalar rasterization 到 shader correction
+
+Humanoit 有兩套相關但不同的 contact field：
+
+- contact.js::contactField 是較完整的 reference path。它依 cell=0.006m、origin [-0.24,0.96,-0.222]、size 81×97×89 建立 near/far depth；把三角形投影到 XY cell 並用 barycentric coordinates 求 Z，接著做 Y/X directional sweep、7-point weighting（center 權重 6，六鄰點各 1）與 U8 signed-distance representation。fromContact 透過 trilinear interpolation 取 gap，對 XYZ 做 h=4 mm 的 finite difference gradient，最多 4 次 projection，預設 margin 6 mm；gradient 近零時往 +Y 12 mm fallback。
+- locks/field.js::createLockField 是 per-motion-stream incremental workspace。Closure 隱藏 near/far/lastNear/lastFar/column/raw/flags/data/flow/history/v/clip arrays。它逐 mesh vertex 和 triangle rasterize depth extrema，保存 surface ID、index topology 與 previous positions；用 triangle barycentric coordinate 對應上一個 pose 的 material point，記錄 tangential displacement。Moving query 只混合同 owner、同 depth side、深度相近的相鄰 cell，避免在 folds / hidden garment layers 之間跨面插值。它也有 dirty-row invalidation、cached gap samples、support export 和 reset。這個 closure 至少應拆成明確 LockFieldWorkspace（所有 array/capacity）、surface-history records、raster/update/query functions 和 reset/destroy lifecycle；不能把 273-line closure 翻譯成一個 C struct method bag 而仍保留隱藏所有權。
+
+lock-field.test.mjs 把 stateful field 與 contactField reference 在三個 rotation/shape updates 下比較：每次 5,000 個 deterministic random gap samples，gap tolerance 0.51 mm；另比較每回合 200 個 project samples 的 moved flag 與座標，座標 tolerance 0.51 mm。這證明 pinned implementation 對該 reference path 的一致性，不是獨立於兩份同源算法的 physical oracle。Vertex-only seam、head anchor exclusion、topology/cache invalidation 亦有 synthetic test。
+
+locks/support.js 把 near/far 支援面轉成 renderer 可讀的兩側 support map。其 RGBA8 transport 使用 scale 64、bias 32768 表示 signed depth；6 mm cell 對應約 0.09375 mm 一個 code step。CPU projectSupport/projectSpan 和 shader drapeSupport/spanProjection 執行有限輪 clearance correction；長 chord 可插入中間 row，原始 endpoint 保持不變。這個 depth encoding 是來源的 GPU transport quantization，不是 canonical source geometry；Numanoit 現行規則禁止 lossy quantization / size-only packing，故不能直接照搬。Native renderer 應先採明確精度 contract，再決定用 float texture/buffer 或其他無損表示；不能將此 RGBA8 packing 當成通用 native cache/file format。
+
+#### 16.5.11.7 View-dependent section selection 和 Three.js renderer boundary
+
+render-sections.js::sectionSelection 依 camera direction 取三個 view bins，對應 exposure masks 做 union；對 section block 和 3-bit mask 建 histogram，計算每個 lock 的 represented optical mass，並在 view cell、LOD level 或 support-enabled state 變更時重建 compact draw list。Fade weights 在來源程式的 0.23–0.75 interval 平滑過渡。它產生 drawList/represented DataTexture，並依 section risk、chord error、body flag 及 round/Hermite case 擴充 2/4/8 等 lane choices。這是視角相關的 geometry selection 和 optical-mass preservation，不是單純 frustum culling。
+
+render-shaders.js 是 GLSL shader source。Card/detail/shadow passes 讀取 frame/path/fiber/support/coverage/flow textures；fine detail 在支持開啟時，對最後 endpoint 使用 guardTip，對 span midpoint 使用 support projection 或 Hermite reconstruction。CPU projectSpan/guardTip 主要供 diagnostic/tests，實際每幀路徑是 vertex shader 的 GLSL。因而需分開追蹤 CPU data preparation、texture encoding、shader decode、vertex lane selection、raster pass 和 resource disposal；不能只讀 CPU helper 就宣稱完整 GPU equivalent。Native D3D11 HLSL 尚未建立，不可把 GLSL 字串改名當成 HLSL spec。
+
+locks/render.js::hybridHair 是 Three adapter/resource owner：建立 Group、幾何、DataTexture、ShaderMaterial、uniforms、render callbacks；framePalette closure 持有 rest/current frames、center/twist arrays 和上傳 texture；useSupport 會先 copy support bytes 至 texture 自有 backing storage，防止 decoder reuse/transfer 後覆寫已上傳的 snapshot；dispose 釋放各 material、texture、geometry。這些應拆成 renderer-thread-owned resource handles 與純 bake arrays。Native D3D immediate context 只能由 renderer owner thread 操作，worker 只產生可轉移的 CPU bake data。
+
+#### 16.5.11.8 測試覆蓋與可信程度
+
+| Pinned test source | 覆蓋範圍 | 證據限制 |
+|---|---|---|
+| lock-refine.test.mjs | mixed fields、validation、gather/soften、stagger/scissors、fractional times/widths、motion/render contacts、HAI5 round trip | archive path 使用 Humanoit legacy ZIP/JSON；不可推導為 Numanoit 必須相容 |
+| lock-shape.test.mjs | orthographic/perspective stroke、trimmed endpoint、Shape edit merge、worker-vs-local simulation、DOM pointer/cancel/RAF lifecycle | worker-vs-local 是實作互相比較；沒有真實使用者輸入/獨立外觀 oracle |
+| lock-bends.test.mjs | support span correction、terminal tip guard、rest-space risk masks | synthetic boxes/straight/curl fixture |
+| lock-exposure.test.mjs | sparse contour、tip/roots、occlusion、part gap、budget/validation | synthetic curtain sheets；不是 production haircut reference |
+| lock-sections.test.mjs | 66-view lattice、mask/draw-list、represented mass、packed tangent、dynamic lanes | 多數是 deterministic algebraic fixtures；尚未提供獨立 shader output comparison |
+| lock-support.test.mjs | depth encoding、ridge extension、two-sided projection、interpolated support、span threshold | source CPU kernel only; no GPU readback parity |
+| lock-field.test.mjs | dynamic field/reference comparison、seams、head exclusion、cache invalidation | reference contactField 同屬 Humanoit；不是獨立物理 truth oracle |
+| lock-field-motion.test.mjs | sliding/deforming surface material-point correspondence、owner/side/topology/reset | synthetic surface tests；沒有完整 cloth solver coupling |
+| lock-render.test.mjs | rest path geometry、frame palette reset、dye/coverage、view/zoom、support snapshots、dynamic rows、dispose | Three/mock camera-level test；沒有 D3D device/debug-layer/GPU pixel oracle |
+
+以上 test source 全部只讀取，沒有執行。特別是沒有跑任何 Humanoit tests、build、WebGL shader compile、GPU readback 或 visual benchmark。測試數量和 test title 不能取代 independent reference data。
+
+#### 16.5.11.9 去物件化後的候選資料責任與未閉合項
+
+| 現有 closure/object | 拆開後應顯示的資料／函式責任 | 尚須驗證 |
+|---|---|---|
+| Refine panel / shapeTool | UI selection + pending edit state；event command records；preview buffer；commit/cancel/dispose；groom edit arrays | 全 panel route、undo/history、tool switch、tab unmount 和 late callback |
+| refineFollowers | immutable guide span + mutable follower span + row lookup + one scratch curve | 所有 guide styles、missing tangent、NaN/degenerate and large-count behavior |
+| LockField closure | voxel grids、surface history/topology、material flow、cache flags、raster/update/query scratch arrays | multiple surfaces/layer IDs、reentrant use、allocation failure、all reset/rebind/seek paths |
+| lockSession / worker client | explicit phase/job/generation/cancel/listener/result state; immutable job input; owned output buffers | multi-viewport race、abort after worker completion、render failure、postMessage transfer and process shutdown |
+| sectionSelection closure | bins/masks, histogram, lock counts, draw-list and mass buffers, current view/LOD/support key | all camera transitions, zero/invalid view input, maximum capacity and overflow |
+| framePalette / hybridHair | rest/current frame arrays, upload staging, texture/geometry/material handles and owner thread | all shader variants, context loss/recovery, D3D binding/resource lifetime, draw order and readback |
+| IndexedDB cache | disposable bake records + LRU metadata + size budget | native cache format and crash/eviction policy; cache is not authoritative project state |
+
+仍未閉合：index.js、preview.js、anime-motion.js、portrait/game player、export/bake、all tests and scripts 的完整 direct/indirect graph；所有 shader variants、material/atlas upload 和 D3D stage mapping；所有 groom edit operations、save/load migrations；worker race/failure paths 和 resource allocation error contracts；獨立於 Humanoit 本身的 Hair geometry/reference fixtures。AnyHair native solver 的 upstream branch 仍是另一條 source track，不代表 Humanoit Hair audit 可以標 SOURCE-TRACED。
+
+**結論：** 本節將一個 bounded Hair slice 從 editor controls 追到 edit records、typed-array curve kernels、stable fiber identity、worker/cache ownership、rest-space section classification、moving material support、shader correction 和 disposal boundary；這是 source decomposition 的增量，不是 Hair workflow 完成。Hair 保持 PARTIAL，SD-0 仍有 2,511 個 blobs 未完成 content verification，SOURCE_DECOMPOSITION_PLAN.md §8 global gate 繼續 CLOSED。不得開始 production implementation。
