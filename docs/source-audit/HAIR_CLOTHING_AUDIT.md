@@ -893,3 +893,146 @@ Pinned source links:
 - [structural evidence helpers](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/structural_evidence.cpp)
 - [explicit root support predicates](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/explicit_root_support.hpp)
 - [front/BVH4 regression test](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/tests/test_front_auto_bvh4.py)
+
+
+### 16.5.9 AnyHair structural locks、clump synthesis、root fitting 與 rooted postpass
+
+本節由 §16.5.8 的 face-geodesic/core routes 繼續追到 groom draft、rooted fibers 與最後的 path validation。固定 AnyHair v1.3.0 commit：77e1a58f20c695d42f1124364e97740c1180e09f。以下大型 translation units 均已取得完整 pinned blobs，但只對列出的 stage/function ranges 做語義檢查；不能視為完整逐行 audit。此節不代表 AnyHair Hair solver 已完成。
+
+#### 16.5.9.1 Native pipeline 的實際 stage boundary
+
+由 c_api.cpp::solve_draft() / refine_draft() 可確認 ordinary head-hair path 的順序：
+
+\`\`\`text
+analyze_structure()
+  -> prepare_structure_field()
+  -> trace_geodesic_paths()
+  -> build_structural_locks()
+  -> synthesize_clumps()
+  -> open_ahoge_tips()
+  -> snap_bang_rim()
+  -> bridge_crown_gaps()
+  -> root_groom()
+  -> shaft_ceiling()
+  -> refine_rooted_curves()
+  -> finish()/publish output
+\`\`\`
+
+這個順序有實質資料依賴：geodesic traces 與 structural locks 先存在，clump synthesis 才能產生 macro guide/render candidate draft；crown/parting postpasses 在 root fitting 前修改 draft；root_groom 再把 guide/root path 變成有 scalp pin、gather/rail boundary 與 sampled control points 的 rooted curves；最後 rooted refinement 才能對所有實際 fiber path 做 comb、repair、clearance 和 compaction。不能把整串折成一個 HairGenerator class 或一個「mesh-to-strands」函式。
+
+若 source.strips 非空，solve_draft() 走另一條專用路徑：root_hair_strips() 後只呼叫 refine_rooted_curves() 的 strip branch，再 finish；不會進入普通 prepare_groom() / geodesic trace / structural-lock / clump / root_groom pipeline。這不是普通 mesh 路徑的簡單參數分支。
+
+#### 16.5.9.2 Structural lock、macro guide、render fiber 與 motion lock 是四種不同概念
+
+build_structural_locks() 以 Lane 為主要輸入：先整理 posterior columns / undercoat support、primary/fallback scalp routes 與 lane continuity，再依 source component、raised region、方向和鄰近距離建立 lane groups。Group 邊界受到 part bank、aperture、scalp support 等條件限制；結構性 lock 是後續 clump / guide organization 的幾何分組，不是最終 strand ID，也不是 physics lock。
+
+synthesize_clumps() 將 lane sections 展開成 GroomDraft：
+- 建立結構用 macro-guide candidates，供後續 render fibers 對齊、crown flow reference、root master/follower 與 motion grouping 使用；
+- 依 section、lane、feature、width/plume 等資訊生成 render-fiber candidates；
+- 以 source budgets、control-point budgets 與 deterministic lane/section allocation 控制輸出數量；
+- 保留 guide/render 的分界、lock/component/feature metadata、point spans 和 profile data。
+
+它不是把每束髮封裝成一個 clump object；本質是把 supported surface paths 轉成一份具索引、span、profile 與 group metadata 的暫存陣列資料。後續應把 lane grouping、macro guide selection、render candidate generation、budget allocator 和 draft writer 分成不同可驗證步驟。
+
+group_motion_locks() 在 emit_rooted_groom() 後才執行；它把 curve 按 root/guide 的空間鄰近、tier、updo、side 等 key 分組，並在需要時合併至有限 group count。這是 DCC/physics playback 的 motion-group ID，不等於前述 structural lane lock、clump grouping、guide curve ID 或 render fiber ID。這四種 index domain 不可互相代用。
+
+#### 16.5.9.3 root_groom：master-first fitting、render batches 與 undercoat
+
+root_groom() 的主要工作不是一次把每條 render curve 投影到 scalp，而是建立一組 ownership/lifetime 不同的 rooted data：
+
+1. **Route/lane staging**：普通 geodesic paths 依 scalp route / bridge metadata 分 lane；每條 stream 綁定來源 guide、feature、component、lock 與 candidate priority。
+2. **Master rooted fibers**：fit_root_masters() 先為每條 structural stream 嘗試 primary scalp route；經 fiber_profile()、repair_stream()、root_on_route()、compact_fiber() 建立有 root pin/gather 的 master。失敗的 stream 會保留待選 route/candidate，之後由 route cache、forced fallback 或 graft-distal path 重試。Master 提供自己的外部 shaft profile 與 guide reference。
+3. **Render batches**：fit_render_batches() 以 bounded batches（source 中每批 256）處理大量 render candidates。每個 batch 擁有獨立暫存 points/spans；先檢查 follicle footprint、thin-tier eligibility 和 source support，再嘗試以 master exterior profile / offset 建立 follower。這裡會保留各 follower 自己的 scalp pin 與 root emergence，而不是直接複製 donor 的 root。
+4. **Root coverage/refill**：select_and_refill_roots() 按 scalp component/island、lock、inner/canopy layer、spacing 和 budget 選取 roots；若 coverage 不足，會以受限 lateral/nearby scalp shifts 尋找候選並重新驗證 footprint、head/part/cavity/support。這是 root placement/budget policy，不是 curve fitting 本身。
+5. **Undercoat / scalp bed**：undercoat_matches() 以 scalp triangle area 建立 deterministic area-weighted samples，並配合 exterior cloud 找 wall-fill candidates；candidate 分類包含 authored loft、head bed、follicle seat、visible seat、wall patch 等。對應生成器 grow_authored_loft()、grow_head_bed()、grow_recessed_bed()、grow_wall_fill() 依不同幾何空間與支撐條件產生填補纖維。這些不是普通 render-fiber 的同義詞。
+6. **Emit/ownership transfer**：emit_rooted_groom() 將 master guides 與 render batches 排成輸出 d.curves / d.points，重新映射 curve/guide/lock indices，並建立 motion groups。當 master/batch 已持有自己的 fitted point arrays 後，原始 draft point arena 與暫存 scalp-route data 可以釋放；後續只使用新的 rooted representation。
+
+應分別記錄 source route、master root、render follower、undercoat fiber、scalp pin、gather index、surface rail start、point span、structural lock、motion lock 的 owner 和 index domain。不要將這些欄位包在單一 opaque HairObject 中。
+
+#### 16.5.9.4 fit_fiber / bind_fiber / compact_fiber 是受幾何約束的曲線建立，不是任意 spline wrapper
+
+strand_root_fitting.cpp 的主要低層流程：
+
+- fiber_profile() 從 curve kind、source feature、root/shaft/tip、lock、undercoat/thin/raised 等 metadata 派生 fitting constraints；profile 決定 radius/depth、return clearance、repair reach、stem/scalp-fill 等行為。
+- repair_stream() 檢查 route/core/exterior samples 的順序、return/self-nearness、part/cavity crossing、source support 與不合理的 chord；必要時用受支撐的 route stations 或 bypass 修復，不允許單純以直線跨過缺失 surface support。
+- root_on_route() 把 geodesic/scalp route 結果與 exterior stream 接起來，找出合法 scalp pin、launch 和 gather boundary；explicit scalp/head 時還要通過 cranial_follicle()、supported_lower_launch() 等 root predicates。
+- fit_fiber() 從 root/core/exterior knots 構造 follicle-jet（position/tangent/curvature）資料，依 tangent bend、curved-section arc estimate 和 spacing 適應性地插入 control samples。每段先以多個 section probes 估計弧長，再按 curvature / launch / gap-span 情況決定 sample count；生成點必須滿足 segment length、turn、cavity clearance、head/part guards、scalp approach、exterior source support 與 near-return 限制。其輸出仍是 draft-point path，不是 GPU curve texture。
+- bind_fiber() 將最終 path 的 cumulative arc length 正規化成嚴格遞增的 stream_u∈[0,1]，記錄 gather/rail offsets，並補齊 radius、volume-depth、root/guide metadata。這是對 path 資料做綁定與 reparameterization，不是 memory ownership/garbage collector 的 bind。
+- compact_fiber() 是 constrained path simplification + fillet repair：只有在相鄰 chord、turn angle、source support、cavity/part 和 fixed root/gather constraints 都成立時才能刪除或合併 control；不夠圓滑時會插入 bevel/fillet controls，必要時把修正點 re-seat 到同一 exterior sheet。其目標包含 control-count/gather-index ceiling（一般最多 56 controls，並偏好壓到約 50），不能視為單純 Ramer–Douglas–Peucker decimation。
+
+因此未來若有核准的 native implementation，應把 path sampling、surface-supported chord predicate、root pin/gather fitting、arc parameterization、control simplification/fillet、radius/profile interpolation 拆開；各演算法應各自定義 degenerate input 和保留條件。不要只移植一個名為 CurveFitter 的 class。
+
+#### 16.5.9.5 RootedRefinement：ordinary mesh path 與 strip path 使用不同 stage graph
+
+由 precision_postpass.cpp::refine_rooted_curves() 可確認 ordinary path 的實際順序：
+
+\`\`\`text
+fit_and_comb()
+  -> recover_siblings()
+  -> refine_silhouettes()
+  -> resolve_sampling()
+  -> reseat_and_pack()
+  -> clear_and_compact()
+\`\`\`
+
+而 !source.strips.empty() 時，所有 lanes 已在自己的 strip chart 中完成 sampling/pinning，函式直接呼叫 clear_and_compact() 後返回。註解指出 volume comb/refill 可能讓 strip fibers 穿越 UV seams/masks，因此刻意略過其他普通 mesh 的 postpasses。
+
+各 stage 的責任：
+
+- **fit_and_comb()**：先由 macro guides 建 crown reference field（按 part bank 分 cell），再以 guide stream 對每條 render curve 建 measured-flow reference；使用 CurveRefiner 重擬合。若實際 point count 超出 budget，才用較粗 spacing 做第二次 fit。接著執行 4 次 local comb sweep：只聚合同 component / compatible surface-layer 的方向 witnesses；計算 consensus tangent 後，把整段 control displacement 當作 coupled system 求解，而非逐點硬轉 heading。移動仍需滿足 cavity/part/source-support/chord/strain 條件。
+- **recover_siblings()**：先計算 per-curve residual，建立同 (lock_id, source_component) 的 fault-free donor sets。高 residual curve 先試 macro guide，再找最多六個近鄰 siblings；align_with_sibling() 只借 shaft geometry，不得把 donor 的 follicle/root launch 取代目標 curve 自己的 scalp pin。candidate 必須改善 residual，且 exterior segment length / support 合格。
+- **refine_silhouettes()**：以 nearest-exterior envelope 將 crown、distal lock、under-head 等區域的 unsupported shaft 調回合理 shell clearance，同時解決 curvature/segment-length/cavity/part constraints。Windows native、非 Emscripten 且 curve count 至少 4096 時可建立 GpuSurfaceAccel，以 curve descriptors + float4 positions 執行 resident envelope fit；部分結果需要 CPU fallback，其餘仍走 CPU。這是 optional platform acceleration，不能把 D3D11 surface acceleration誤認為 solver 的唯一演算法或 browser WASM backend。
+- **resolve_sampling()**：檢查每條曲線的 sampling faults；依序試 finished sampling、residual-angle polish、原始 fitted path、原始 rooted path、同 lock/component 的 sibling donor，必要時重新選同 scalp island 的 root pin；最後對部分 rear paths 做 narrower silhouette refit。Angle polish 可做 terminal-cap reparameterization、bevel insertion、bounded local Laplacian relaxation、control reclamation，所有改動仍要保留 source support、segment gap、cavity/part 與 point-count constraints。
+- **reseat_and_pack()**：針對 sparse shell/crown seam/rear regions 找可作 donor 的 nearby samples，在受限距離內 reseat 並重新驗證 path residual / sampling / part/cavity/support；再把 per-curve spans 緊密打包回 d.points，更新 point offsets/counts 與 gather indices。此階段有額外 donor budget，並非無上限補點。
+- **clear_and_compact()**：對 explicit scalp/head path 使用 clear_authored_tube() 或對普通 head 使用 clear_curve_tube()；若 tube clearance 需要 trim/adjust，還必須重驗 authored root prefix、scalp approach、source support 和 lower launch。blocked pin/no-clear-prefix curves 會被剔除，並重映射 guide/lock indices、compact point arrays；若剩餘 root/guides 不足則回報 no-groom error。
+
+這裡的 RootedRefinement 是暫時組織 stage state 的 helper aggregate；各方法改寫 GroomDraft 的不同欄位，不能把它當成最終 Hair runtime class。
+
+#### 16.5.9.6 Hair-card strip branch：不同 source representation 與不同 invariants
+
+solve_draft() 允許在沒有 Cards API、explicit scalp 或 neural prior 限制時辨識 source strips。若 strips 存在，root_hair_strips() 直接從 source mesh/material/UV/painted alpha 建立 lanes：
+- find_hair_strips() 區分具有 exposed open faces 的真實 hair-card sheets 與 smooth welded UV seams；
+- ribbon_chart() / planar_chart() 建立 strip chart coordinates；measure_strip() 找 endpoints/axes；
+- slice_strip() 以 transverse coordinate 與原始 triangles 的交會取得 lane sections，保留 barycentric surface references；
+- paint_lane() 依 texture alpha/connected painted interval 切 lane；
+- sample_strip() 沿 lane arc 做約 5 mm nominal spacing 和 tip taper；
+- pin_strip_fibers() 以細分 scalp triangles 建 patch/island，重建 scalp UV atlas 並 bind root data。
+
+這條路徑已有自己的 painted interval、UV chart、sheet continuity、scalp pin 與 lane sampling constraints；因此 postpass 刻意只跑 clearance/compaction。不得把它轉成普通 mesh 的 Flow/geodesic/undercoat 流程，也不能在沒有證據下宣稱它與一般 Hair import 同等重要或已被 Humanoit consumer 使用。
+
+#### 16.5.9.7 Ownership / data layout 需要保留的邊界
+
+| Data | 建立階段 | 生命週期／失效條件 | 不可混同 |
+|---|---|---|---|
+| Lane / structural lock metadata | build_structural_locks | source topology/flow/routes/part bank 變更時重建 | motion lock ID |
+| Macro guide draft | synthesize_clumps | draft stage；在 root master fitting 後轉成 rooted guide | final render fiber |
+| Render candidate draft | synthesize_clumps | root batch fitting 消費；source/candidate budget 變更時重建 | GPU-prepacked output |
+| Master rooted fiber | fit_root_masters | master route/profile 變更時重建；提供 shaft profile donor | render follower / donor root pin |
+| Render batch points/spans | fit_render_batches | batch-local scratch；emit 後複製/轉移到 GroomDraft | original d.points arena |
+| Undercoat candidate/path | undercoat_matches + grow_* | 補 coverage；依 follicle/scalp/wall support 驗證 | ordinary visible render candidate |
+| Rooted d.curves/d.points | emit_rooted_groom | 之後由 postpasses trim/edit/repack；輸出時才 bake/publish | draft route/geodesic arrays |
+| Postpass extras/reference/sibling maps | RootedRefinement | 單次 refine call scratch；每 stage 依最新 fitted paths 更新或失效 | persistent project data |
+
+Future native contracts should express these as plain arrays/spans plus explicit owners and phase transitions. Avoid object wrappers whose destructors implicitly free arrays still referenced by a batch, worker, renderer or output owner.
+
+#### 16.5.9.8 Tests、oracles 與 audit completeness
+
+這批 source file 的 exact SHA / size：
+
+| Source | SHA | Size | Semantic audit coverage |
+|---|---|---:|---|
+| geodesic_and_clumps.cpp | f359f646a45a8f89879f864d94cb022ffb884c2e | 190,718 bytes / 3,786 lines | Full pinned fetch/function index; selected semantic ranges for build_structural_locks, synthesize_clumps, group_motion_locks |
+| strand_rooting.cpp | 9fac5f3406263651cda5ee114c4649e2ee9fd3b5 | 127,277 bytes / 2,536 lines | Full pinned fetch/function index; selected semantic ranges for undercoat, master/render fitting, refill, emit, root_groom and strip branch |
+| strand_root_fitting.cpp | 22a5332d167c60d784b9e7c940748238a1009a37 | 203,455 bytes / 3,892 lines | Full pinned fetch/function index; selected semantic ranges for profile/stream repair, root route, fit_fiber, bind_fiber and compact_fiber |
+| precision_postpass.cpp | 0f6b05f07cce4d7465036daa2fe679e4215b9850 | 162,194 bytes / 2,996 lines | Full pinned fetch/function index; selected semantic ranges for all six stages and D3D11 acceleration fallback |
+
+No native test/build/runtime/benchmark ran. A useful future independent-oracle list is: deterministic lane grouping under shuffled input; structural-lock vs motion-lock ID invariants; area-uniform scalp triangle sampling; root-pin/gather boundary invariants; stream_u strict monotonicity and arc reparameterization; fit_fiber section arc-length convergence; chord/cavity/support predicates against exhaustive surface references; compact_fiber geometry error/fillet invariants; master/follower root independence; batch compaction offsets; comb energy/residual change; sibling donor selection determinism; CPU vs D3D11 envelope-fit parity; sampling repair termination/control ceiling; tube clearance preserve-root guarantees; strip branch UV/alpha seam invariance. These are design specifications, not executable tests or claims of expected pass.
+
+**Hair remains PARTIAL.** Four large AnyHair translation units in this section were fetched fully and symbol-indexed, but semantic review is still selected-range only. Their helper headers, the full SIMD/scalar branches, complete exception/allocation/thread behavior, and all consumer/output relationships remain to be read. No Numanoit implementation was started; global SOURCE_DECOMPOSITION_PLAN.md §8 gate remains CLOSED.
+
+Pinned source links:
+- [AnyHair solve orchestration](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/c_api.cpp)
+- [structural locks and clump synthesis](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/geodesic_and_clumps.cpp)
+- [root construction and hair-card strip branch](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/strand_rooting.cpp)
+- [root fitting and constrained compaction](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/strand_root_fitting.cpp)
+- [rooted postpass](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_postpass.cpp)
