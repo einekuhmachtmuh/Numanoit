@@ -399,7 +399,7 @@ bodyMomentum.js 是 Humanoit 的獨立 whole-body mechanics implementation；它
 
 1. \(u_i := o_i / scale\)；未提供 offset 時 \(u_i := (0,0,0)\)。
 2. 若 \(c_i \ge 0\) 且 \(c_i \ne i\)，以 normalized \(q_{c_i}\) 將 \(u_i\) 做 active quaternion vector rotation；否則不做這次 rotation。
-3. \(d_i := u_i + d_{c_i}\)（(c_i \ge 0) 時）；root/control-frame sentinel 時 \(d_i := u_i\)。
+3. \(d_i := u_i + d_{c_i}\)（\(c_i \ge 0\) 時）；root/control-frame sentinel 時 \(d_i := u_i\)。
 4. \(joint_i := joint_i + d_i\)。
 5. 若 skin palette 存在，對 3×4 row-major matrix 的 translation column 加上 \(d_i\)：array index 為 \(12i+3\)、\(12i+7\)、\(12i+11\)。
 6. 每個 vertex v 的 displacement 為其 influence row 的 \(\sum_k weight_k d_{jointIndex_k}\)，再加到既有 skinned position。這不是重新執行 \(\sum w_k(M_k p)\) 的 LBS。
