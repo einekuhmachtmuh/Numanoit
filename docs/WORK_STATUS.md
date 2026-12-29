@@ -2,7 +2,7 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 live main HEAD：`6a9a65103f376a09b0276d14827bbb410544a723`
+本輪開始時 live main HEAD：`eaadae1d7c60b5b23f7f1e4147e4357b4145be6f`
 本輪開始時 SHA 僅為 baseline；每次啟動仍須重新查詢 GitHub live ref/tree。
 
 ## 1. 一句話狀態
@@ -20,20 +20,20 @@
 
 ## 3. Repository 與 source baselines
 
-- Numanoit：本輪開始時 main HEAD 為 `6a9a65103f376a09b0276d14827bbb410544a723`；本輪新增規則與 inventory commits 為 `65df621c1e6ad0ee6882c0e83f903bbc9ccc93ad`、`3935b6f09c84904cd64df6781ad7b2b1160864c9`、`865b01ce95441ce1afd315df511aed3af60276af`；Companion／NeDO boundary 分析 commits 為 `be22d794b86648dca72ad9c8eb48732ae69d8f0b`、`e5f009e50d63bc800f3b235cf24c0de45b28554c`。另已更新 SD-0 counts、log 與 handoff；仍須以 live ref 為準。Humanoit Hair audit 的既有 source-document commit 為 `d81329934c8d88f8b5c0356de22f416925937dd8`。本狀態頁與本輪 log/report 亦會更新；請勿以本文件代替 live ref 查詢。
-- Humanoit：1.4.0，commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`。
+- Numanoit：本輪開始時 main HEAD 為 `eaadae1d7c60b5b23f7f1e4147e4357b4145be6f`；本輪新增規則與 inventory commits 為 `65df621c1e6ad0ee6882c0e83f903bbc9ccc93ad`、`3935b6f09c84904cd64df6781ad7b2b1160864c9`、`865b01ce95441ce1afd315df511aed3af60276af`；Companion／NeDO boundary 分析 commits 為 `be22d794b86648dca72ad9c8eb48732ae69d8f0b`、`e5f009e50d63bc800f3b235cf24c0de45b28554c`。另已更新 SD-0 counts、log 與 handoff；仍須以 live ref 為準。Humanoit Hair audit 的既有 source-document commit 為 `d81329934c8d88f8b5c0356de22f416925937dd8`。本狀態頁與本輪 log/report 亦會更新；請勿以本文件代替 live ref 查詢。
+- Humanoit：1.4.0，commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`；本輪重新查詢 live main，仍指向同一 commit，未發生 source-pin drift。
 - Original NeDO：`zhojyu/nedo@ef77a7c9738d705e24c7d5644e4ef968ea6f485a`；NeDO-Blender：`Ni-zav/nedo-blender@50feb2ca5fa6e9c20010ca0a78c32f7b3c757720`；NeDO-Metal：`eDeveloperOZ/NeDO-Metal@6322482fb651c9f0c5016c982587b8d3acc442a2`（Humanoit setup pins）。
 - Meta MHR：v1.2.2，commit `137525d1f27011afe65e475b9b3071518d43f954`。
 - Meta Momentum/PyMomentum：v0.1.114，commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
 - Eigen source analysis：5.0.1 tag commit `bc3b39870ecb690a623a3f49149a358b95c5781d`；Momentum CMake accepts 5.0.x, while pinned pixi environment resolves 5.0.1.
 - Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。
-- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 54 個已完整讀取並標 CONTENT_VERIFIED，另 2,884 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
+- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 54 個已完整讀取並標 CONTENT_VERIFIED，另 2,883 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
 
 ## 4. Audit coverage（權威狀態見 SOURCE_DECOMPOSITION_PLAN.md §5）
 
 | Workstream | 目前狀態 | 核心缺口 |
 |---|---|---|
-| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；54/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,884 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
+| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；55/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,883 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
 | Application / Editor / Workspace | PARTIAL | 所有 UI event/command、MCP permission、switch races、settings、worker edges |
 | Body / MHR / Momentum / Epic | PARTIAL | 完整 callers、model-data provenance、shape-finish branches、independent fixtures |
 | Rig / Pose / Motion | PARTIAL | 全 IK/retarget/clip/export callers 與數值 oracle |
@@ -66,7 +66,7 @@ NeDO／cloth 已從 Humanoit caller 追到 pinned external sources：Tailored 1/
 
 ## 6. 下一步（依序）
 
-1. 繼續完成 SD-0：目前核實 54/2,938 blobs；逐檔讀取其餘 2,884 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。
+1. 繼續完成 SD-0：目前核實 55/2,938 blobs；逐檔讀取其餘 2,883 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
 2. 完成 SD-1 Application/Editor/Workspace 的 commands/events/settings/session/worker/caller closure。
 3. 完成 SD-8 所需 format writer/reader/migration/GLB extension/asset provenance closure。
 4. 依 SOURCE_DECOMPOSITION_PLAN.md 的 work package order 收斂 Hair、Clothing、Head/Face、Rig/Pose/Dynamics、Renderer、Services、Tests/Rights。
