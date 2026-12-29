@@ -332,6 +332,16 @@ Silk 的 docs/D3D_11_1_OPT_GUIDE 可作為 feature/capability 與量測索引；
 
 Silk 的 README／Makefile／PE audit 顯示一個可參考的 build pattern：UCRT64 GCC、explicit Win32/D3D import libraries、offline shader compilation、分離 build/dist 目錄與最後 PE import audit。這是工程參考，不能保證 Silk 的 exact flags 或 dependency list 對 Numanoit 也最佳。
 
+### Humanoit upstream build graph and CI control plane（root files content-verified）
+
+- `package.json` defines separate editor/development, web build, test, export QA, workspace QA, package/license audit, migration/recovery, package import/publish and Companion commands. The public test command is a selected test-file list; `npm test` is the wider Node test discovery command. Script existence is not evidence that any command passed.
+- `vite.config.js` separates `web` and local development modes. In `web` mode it selects web-assets/preload plugins and build inputs `index.html`, `editor.html`, and `src/platform/web/worker.js`; in non-web mode the build-input branch includes `index.html`, `editor.html`, and `face.html`. Local development can register character/package/API-key/wizard/project/motion/hair/cloth/lip/speech service plugins. `__HUMANOIT_DEV_MCP__` is populated only for non-web `serve`, pointing to a Node child process running `mcp/server.mjs`; it is not part of the web production runtime.
+- `npm run build` uses web mode with `dist/` as the output override; `npm run build:web` uses web mode with the configured `output/web` destination. README documents Node.js 22.12+ for local setup; the checked CI workflow uses Node 24, which is a CI environment choice and not proof of the minimum supported runtime.
+- [`.github/workflows/ci.yml`](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/.github/workflows/ci.yml) runs on pull requests and pushes to `main`, on Ubuntu with Node 24. It runs `npm ci`, license check, source/package audit, `test:public`, `build:web`, and a final package audit. It does **not** run the full `npm test`, `test:web`, `test:workspace`, or `test:export` scripts in this workflow.
+- [`.github/workflows/package-sources.yml`](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/.github/workflows/package-sources.yml) is a manual/scheduled check that invokes `scripts/qa/package-sources.mjs`; it is source availability QA, not a user-facing runtime service.
+
+These files establish upstream build/test orchestration only. They do not close the per-feature test-to-source map, prove independent numerical oracles, or constitute Numanoit build/test evidence.
+
 Required checks:
 1. Build only in UCRT64 shell; record GCC version, target triple, Windows SDK headers and linker versions.
 2. Keep source list, generated files and output paths deterministic.
