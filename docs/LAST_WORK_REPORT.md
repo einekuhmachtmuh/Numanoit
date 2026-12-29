@@ -160,3 +160,16 @@ The worker produces GpuPrepacked and scalp arrays, but sampleFibers(), followMes
 - Humanoit inventory remains 348/2,938 CONTENT_VERIFIED; 2,590 blobs unread. No new Humanoit files were read in this AnyHair upstream batch.
 - No build/tests/runtime/benchmark or production implementation occurred. Hair remains PARTIAL; global §8 gate remains CLOSED.
 - Next: finish full semantic audit of the fetched TUs and dependencies; inspect precision_edits.cpp, precision_curve_refiner.cpp, facial_hair.cpp and headers; close Cards/facial API callers; produce independent fitting/compaction/clearance oracles.
+
+
+---
+
+## Follow-up — AnyHair precision edits, CurveRefiner and Facial API (2026-12-29)
+
+- Added HAIR_CLOTHING_AUDIT.md §16.5.10: pre-root ahoge/bang/crown edits, CurveRefiner scratch-state/data responsibilities and constrained path-fitting flow, plus separate AnyHair facial solver API vs Humanoit portrait facial-fibers implementation.
+- Full pinned blobs were read and SHA-verified for precision_edits.cpp, precision_curve_refiner.cpp, precision_internal.hpp, facial_hair.cpp/.hpp and wasm_api.cpp; Humanoit portrait/facial-fibers.js was also read at the pinned Humanoit commit. Semantic inspection remains selected-range, not complete per-function audit.
+- CurveRefiner run() is materially more than a spline resampler: it preserves root/gather prefix, trims returns, constructs supported comb targets, performs bounded relaxation and elastic/bend fitting, selects controls by geometric error/budget, repairs residual chords/bends and guarantees monotone stream_u. Some helpers and degeneracy cases remain open.
+- AnyHair has an independent mtg_wasm_solve_facial()/solve_facial_hair() API. Humanoit uses its own portrait facial-fibers.js path; pinned-tree search found no direct caller of AnyHair's facial API. This is a scoped negative finding, not global upstream exclusion.
+- Humanoit inventory stays 348/2,938 verified and 2,590 unverified; this upstream source batch did not add Humanoit inventory rows.
+- No tests/build/runtime/benchmark/production implementation ran. Hair remains PARTIAL; global §8 gate remains CLOSED.
+- Next: complete CurveRefiner helper semantics, pre-root edit fallbacks, native facial consumers and all remaining solver translation-unit/helper/SIMD/thread/allocation paths; build independent numerical fixtures only after kernels are fully specified.
