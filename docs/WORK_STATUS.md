@@ -2,8 +2,8 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 live main HEAD：`8621148dd4b434522295a9f7c0e544e420472a64`。
-- 這是本次續查的 task-start baseline；它相對較舊 WORK_STATUS 記錄的 `b701611f192e759c5f08f9fe2c08fe47ba9530c3` 前進 8 個文件提交，compare 顯示 8 ahead / 0 behind，該差異為文件更新。其後本輪 source-audit、inventory、plan、log、report 提交均見 Git history。
+本輪開始時 live main HEAD：`03b7140d062f0373bc3417fa2f26ac3e6dfec57a`。
+- 這是本輪 task-start baseline；本輪新增的規則、格式政策、source audit、inventory 和狀態文件更新均以 main 上的連續 commits 提交，見 Git history。
 本輪開始時 SHA 僅為 baseline；每次啟動仍須重新查詢 GitHub live ref/tree。
 
 ## 1. 一句話狀態
@@ -15,7 +15,7 @@
 - Option B：分階段建立 native character editor。
 - Hair grooming 與 Clothing pattern/sewing 是長期必要核心，但排在第一個 body/editor milestone 之後；不可因早期 slice 延後而降為 optional。
 - MHR 方向是 source-code algorithm reimplementation；不下載 MHR model assets、不引入 MHR NPZ/FBX/FMR1 parser/packer、不宣稱 MHR real-model parity。
-- Numanoit 不提供 compression/decompression、archive codec、specialized cache bit-packing 或 quantization-for-size。Native project / initial GLB profile 採 raw uncompressed data；legacy archive 若獲准轉換，只能由獨立 offline converter + 使用者自行安裝的 7-Zip 處理標準封裝層。
+- Numanoit 不提供 compression/decompression、archive codec、specialized cache bit-packing 或 quantization-for-size。Native project/settings/index/cache/internal messages 一律 binary-only；只保留不可推導且屬核准功能的資料，否則移除。GLB 2.0 JSON 僅是外部互通邊界；legacy archive 若獲准轉換，只能由獨立 offline converter + 使用者自行安裝的 7-Zip 處理標準封裝層。
 - Target：C11 + Win32 + D3D11.1 Feature Level 11_1 + SM5.0 + MSYS2 UCRT64 build + MSYS2-independent Windows PE runtime。
 - D3D11 immediate context 只由 renderer owner thread 操作。
 
@@ -32,13 +32,13 @@
 - Eigen source analysis：5.0.1 tag commit `bc3b39870ecb690a623a3f49149a358b95c5781d`；Momentum CMake accepts 5.0.x, while pinned pixi environment resolves 5.0.1.
 - Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。
 - 本輪 Humanoit Clothing batch（Humanoit 1.4.0 @ `b802c2a8429c640fa871c23e3491e76a5778f9f4`）完整讀取並核對 12 個 runtime blobs：`definitions.js`、`couture.js`、`jacket-builder.js`、`cloth-sheet.js`、`couture-cut.js`、`suspended-sheet.js`、`shawl-solve.js`、`support-field.js`、`pattern-fit.js`、`cloth-bending.js`、`fold-contact.js`、`wrap-inertia.js`；另有 3 個 tests：`cloth-sheet.test.mjs`、`couture.test.mjs`、`panel-seams.test.mjs`。詳細 SHA 與語義見 HAIR_CLOTHING_AUDIT.md §16.2.1。前期已完整讀取多批 source/test；本輪已完整讀取並核對 pinned blob SHA 的主 strands renderer 18 個 runtime + 7 個 tests，以及 AnyHair consumer follow-up 的 import.js、mesh-solve.js、flow.js、curves.js、types.ts、alembicExport.ts、solver-worker.js、Native-Web.txt（1,920 lines）、web-assets.txt、mesh-solve.test.mjs 等。AnyHair c_api.cpp / wasm_api.cpp 已取得全檔與 function index，但僅 selected ranges 完整語義檢視；native solver translation units 尚未逐檔讀完。Tests 僅讀未執行。詳細 evidence 見 HAIR_CLOTHING_AUDIT.md §§16.5.6–16.5.7。
-- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 363 個已完整讀取並標 CONTENT_VERIFIED，另 2,567 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
+- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 394 個已完整讀取並標 CONTENT_VERIFIED，另 2,544 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
 
 ## 4. Audit coverage（權威狀態見 SOURCE_DECOMPOSITION_PLAN.md §5）
 
 | Workstream | 目前狀態 | 核心缺口 |
 |---|---|---|
-| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；388/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,550 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
+| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；394/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,544 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
 | Application / Editor / Workspace | PARTIAL | 已完整讀取 editor.js、shell/dialog keyboard dispatch、preview toolbar、settings/session、projects、parts、foot tests、automation controls；仍需其他 panels/tools/MCP callers、全部 project races、async error/cancel/late-result 與 worker/service edges |
 | Body / MHR / Momentum / Epic | PARTIAL | 新增 Momentum facade、29 controls→204 rig channels/45 identity coefficients、外部 MHR rig.npz→SciPy pose-data generator、rig-controls metadata 與 evaluator reusable-buffer lifetime；仍缺完整 model/data provenance、剩餘 shape/crease/forefoot branches、所有 callers/workers、GLTF/FBX internals 和 independent fixtures |
 | Rig / Pose / Motion | PARTIAL | 已完整讀取 app motion facade、editor/UI/settings/project/keyboard callers、procedural/sequence/preview cache、face/depth/voice/prompt/Companion paths、contact history/bake；仍缺 GLTF/FBX/MediaPipe/ONNX runtime internals、所有 dynamic/indirect callers、worker failure branches、format writers/readers、rights 和 independent oracle matrix |
@@ -48,7 +48,7 @@
 | Head / Face / Portrait / Skin | INITIAL SAMPLE | 完整 sculpt、landmark、material、texture、animation graph |
 | Conform / Scan / Auto-align | INITIAL SAMPLE | fitting solvers、worker/data/provider graph |
 | Studio / Renderer / Shaders | INITIAL SAMPLE | 所有 GLSL materials/passes、texture/light/shadow/SSS dependencies |
-| Platform / Storage / Formats | PARTIAL | 新增 FMR1 archive 與 package transport 分層、manifest size/SHA-256 gate、worker MessageChannel read bridge；embedded pagePack production caller 未確認。仍缺 every schema migration、asset producer/consumer、GLB extension、filesystem edge cases |
+| Platform / Storage / Formats | PARTIAL | 新增 FMR1 archive 與 package transport 分層、manifest size/SHA-256 gate、worker MessageChannel read bridge；本輪核實五種 JSON-bearing Humanoit data-format families，並分類 package manifest、browser preference 與 GLB 2.0 boundary。native JSON 已禁止；仍缺 every schema migration、asset producer/consumer、GLB extension、filesystem edge cases |
 | Automation / Services / Companion / MCP | INITIAL SAMPLE | tool schemas、auth/session、service protocols、external executables |
 | Scripts / Tests / Assets / Rights | INITIAL SAMPLE | 新增 body pose generator 與部分 body/platform tests 的 source read；仍需全檔案分類、independent test/oracle mapping、asset provenance；tests 未執行 |
 
@@ -71,7 +71,7 @@ NeDO／cloth 已確認是兩條 backend：/api/clothing/nedo/garment 的 sewn-pa
 
 ## 6. 下一步（依序）
 
-1. 繼續完成 SD-0：目前 388/2,938 blobs 已 CONTENT_VERIFIED；逐檔讀取其餘 2,550 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
+1. 繼續完成 SD-0：目前 394/2,938 blobs 已 CONTENT_VERIFIED；逐檔讀取其餘 2,544 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
 2. 繼續 SD-1：雖已完整讀取主要 motion/editor callers，仍須掃描其他 panels/tools/MCP、event references、dynamic imports，並閉合 async worker/service cancel/error/late-result 與 project/tab race。
 3. 完成 SD-8 所需 format writer/reader/migration/GLB extension/asset provenance closure。
 4. 依 SD-3 繼續 Hair：§16.5.10.6 已將 CurveRefiner 的主要 run/recover/resume、fit_bends、relax_elastic、choose_stations、relax_controls、residual repairs、part-launch/corner repair、source-support predicates、BVH/BVH4 closest-point/ray queries與 RootedRefinement caller/worker lifecycle 拆到 method-level；不得重複做同一批 helper 的概述。下一批先閉合 precision_edits.cpp 全部候選/回退/裁切分支及 precision_postpass.cpp 其餘 stage，再按 source graph 完成 geodesic_and_clumps.cpp、strand_rooting.cpp、strand_root_fitting.cpp、facial_hair.cpp/headers 與 C/WASM/Card exports/consumers；特別追查 scalar/SIMD parity、thread scheduling、buffer allocation/reuse/overflow、exception/error/cleanup。同步定義 CurveRefiner 的獨立數值 fixtures（degenerate vectors、duplicate stations、near-zero chords、closed/open sheet、part seam、return hook、ribbon、control-cap saturation、line-search fallback）並補測試；另閉合 Humanoit UI/editor/scene/export/package callers、shader/material/pass/D3D transfer、HAI/GLB/project/library/portrait/runtime readers/writers/migrations。Humanoit 其餘 2,567 blobs 的 SD-0 content verification 仍是全域 gate 缺口，Hair upstream source audit 不可替代該工作；之後依 SD-4/SD-2/5/6/7/8/9/10 完成其餘 workstreams。
@@ -89,4 +89,4 @@ NeDO／cloth 已確認是兩條 backend：/api/clothing/nedo/garment 的 sewn-pa
 
 前一輪的 Hair／Clothing source reads 保留於 WORK_LOG.md 與 HAIR_CLOTHING_AUDIT.md；本狀態文件僅記錄其 workstream status，不以局部深入結果提高成熟度。
 
-本輪補充：讀取 17 個 Humanoit blobs 並提升 inventory 至 388/2,938 CONTENT_VERIFIED、2,550 NOT_READ_IN_CENSUS。Body/Format source findings 見 BODY_RIG_POSE_DYNAMICS.md §§2.1, 3.1, 3.3, 3.6 與 FORMAT_STORAGE_CONSUMERS.md §15.1。測試僅讀未執行；未下載 MHR/FMR assets，未執行 build/runtime/benchmark/parity，未修改 Numanoit production source。Body、Platform/Storage 仍 PARTIAL；Clothing 仍 INITIAL SAMPLE；global §8 gate 仍 CLOSED。
+本輪補充：再讀取 6 個 Humanoit source blobs 並核對 pinned blob SHA/size，inventory 提升至 394/2,938 CONTENT_VERIFIED、2,544 NOT_READ_IN_CENSUS。JSON 格式盤點見 FORMAT_STORAGE_CONSUMERS.md §15.2–15.3；binary-only policy 已加入 WORKING_RULES.txt，FILE_FORMAT_DESIGN.md、TRANSLATE.md 和 native dependency/API documents 同步更新。GLB 2.0 JSON 僅保留在標準互通邊界。測試僅讀未執行；未下載 MHR/FMR assets，未執行 build/runtime/benchmark/parity，未修改 Numanoit production source。Body、Platform/Storage 仍 PARTIAL；Clothing 仍 INITIAL SAMPLE；global §8 gate 仍 CLOSED。
