@@ -27,8 +27,8 @@
 | §5–§11 | Three.js renderer responsibilities、外部 package consumers、native module decomposition、diagnostics、test boundary、source index | [RENDERER_NATIVE_BOUNDARIES.md](source-audit/RENDERER_NATIVE_BOUNDARIES.md) |
 | §12–§14 | MHR upstream/downstream authority boundary、no-asset correction、實際 consumers、translatePose 與 rig-export 下沉 | [BODY_RIG_POSE_DYNAMICS.md](source-audit/BODY_RIG_POSE_DYNAMICS.md) |
 | §15 | Project/model/cache format 的 writer/reader consumers（代表性樣本） | [FORMAT_STORAGE_CONSUMERS.md](source-audit/FORMAT_STORAGE_CONSUMERS.md) |
-| §16 | Hair guide/lock/dynamics/import 與 Clothing pattern/mesh/contact/backend samples | [HAIR_CLOTHING_AUDIT.md](source-audit/HAIR_CLOTHING_AUDIT.md) |
-| §17.3–§17.8.10 | Body/Pose scalar kernels、interactive IK、motion facade、internal PBIK retarget、external GLB/FBX adapter、seated/toe/contact、soft-body XPBD、lower-leg/calf modal and full-space tissue、plantar 8-patch/11-chamber contact、kneel contact、engine leg ordering、仍未閉合的 callers | [BODY_RIG_POSE_DYNAMICS.md](source-audit/BODY_RIG_POSE_DYNAMICS.md) |
+| §16 | Hair guide/lock/dynamics/contact/friction/game LOD/portrait player samples（§16.3–16.4）；Clothing pattern/mesh/contact/backend samples | [HAIR_CLOTHING_AUDIT.md](source-audit/HAIR_CLOTHING_AUDIT.md) |
+| §17.3–§17.8.12 | Body/Pose scalar kernels、interactive IK、motion facade、internal PBIK retarget、external GLB/FBX adapter、seated/toe/contact、soft-body XPBD、lower-leg/calf/modal and full-space tissue、plantar 8-patch/11-chamber contact、kneel contact、engine leg ordering、editor/UI/project/keyboard callers、face performance/depth registration、prompt/Companion/voice service、remaining call graph boundaries | [BODY_RIG_POSE_DYNAMICS.md](source-audit/BODY_RIG_POSE_DYNAMICS.md) |
 | §18 | Application entry、Editor ctx/gesture、Workspace/history、autosave/recovery、project storage backends | [APP_WORKSPACE_PERSISTENCE.md](source-audit/APP_WORKSPACE_PERSISTENCE.md) |
 
 原始章節編號刻意保留在分拆後的 specialist files，方便與既有 WORK_LOG 歷史對照；它們不是新的全域章節順序。
@@ -40,7 +40,8 @@
 | Body/MHR/Momentum、Epic、Rig/Pose/Dynamics | PARTIAL | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
 | Renderer / material / shader | INITIAL SAMPLE | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
 | Format / storage / migration | PARTIAL | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md)、[FILE_FORMAT_DESIGN.md](FILE_FORMAT_DESIGN.md) |
-| Hair / Clothing | INITIAL SAMPLE | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
+| Hair | PARTIAL（僅 lock/game/portrait 子分支） | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
+| Clothing | INITIAL SAMPLE | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
 | Application / Workspace / Persistence | PARTIAL | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
 
 這些文件是分階段 source samples，不代表完整 3,097-entry content verification、完整間接 caller graph、所有 writer/reader、測試執行或 parity。全域狀態一律以 SOURCE_DECOMPOSITION_PLAN.md 與 WORK_STATUS.md 為準。
