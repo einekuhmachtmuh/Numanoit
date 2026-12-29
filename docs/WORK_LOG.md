@@ -1760,3 +1760,17 @@ synthesize_clumps
 2. 依序完成 SD-1 async/event/callback and failure paths，以及 SD-8 format writers/readers/migrations。
 3. 後續 Hair work 先依 upstream call graph 閉合 `geodesic_and_clumps.cpp`、`strand_rooting.cpp`、`strand_root_fitting.cpp`、`facial_hair.cpp` 和所有 direct/indirect API consumers；再補獨立 numeric/GPU oracles。
 4. 只有 SD-0～SD-11 及 §8 的 readiness evidence 全部通過後，才開始 Numanoit production implementation。
+
+### 2026-12-29 continued — tailored Clothing backend to NeDO primitives
+
+Source baseline: Humanoit 1.4.0 at b802c2a8429c640fa871c23e3491e76a5778f9f4; Numanoit task-start live main HEAD: 03d1b1a0c0b17df7e0805659e7915606ae75348b.
+
+Completed a bounded source batch for the separate Humanoit /api/clothing/bake path. Full-read and SHA/size-verified 19 previously unverified Humanoit blobs: 11 runtime files under src/clothing, tests/clothing/tailored.test.mjs, and seven scripts/cloth-bake files. Inventory is now 446/2,938 blobs CONTENT_VERIFIED, 2,492 NOT_READ_IN_CENSUS, and 159/159 directory objects TREE_TYPE_VERIFIED. Exact paths, SHAs, sizes and per-file read evidence are in SOURCE_FILE_INVENTORY.csv; semantic audit is in source-audit/HAIR_CLOTHING_AUDIT.md §16.2.3.
+
+The traced route distinguishes the workspace and fitted-render owner from the asynchronous rest/bake queue, process service and Python solver. createTailored is a closure factory; the bind path uses a sparse eight-corner body lattice and trilinear interpolation, while the project-facing drape cache uses Int16 quantization and is explicitly not reusable under Numanoit's no-quantization/no-compression rule. The solver creates a low-resolution panel proxy, transfers displacements back to the render mesh, and uses a C++17 Body BVH for nearest/crossing queries.
+
+The external NeDO caller is pinned to Ni-zav/nedo-blender@50feb2ca5fa6e9c20010ca0a78c32f7b3c757720. The tailored path creates flat ClothModel arrays, then uses NedoSolver prediction, self-contact candidate detection, DAT projection, material/contact gradients and learned graph-optimizer iterations. NumPy reference algorithms were read; selected C99 functions in nedo_core.c were traced to Morton-BVH VT/EE detection, scalar DAT clipping and graph-network forward. This is selected-interface evidence only, not a full NeDO translation-unit or ABI audit. Body collision implementation is separate C++17, not C11-ready. The optional Apple MLX branch replaces learned inference while retaining CPU/native contact and physics; it is not a full Metal cloth solver.
+
+Pullover motion was also read through knit_motion.py and pullover.py: 50 samples at 10 Hz, 120 Hz solver substeps, index-defined seam connectivity, Bernstein-based swept-fold risk detection, seam-shared bounded corrections and one-way lower-garment support contacts. Third-party license files/notices were read: NeDO-Blender GPL-3.0-or-later, NeDO-Metal Apache-2.0; model/weights/upstream notices require separate rights review before any reuse.
+
+tests/clothing/tailored.test.mjs was read but not executed. No tests, builds, Python probes, solver jobs, GPU readbacks, numerical parity runs or benchmarks were executed. No Humanoit source was modified. No Numanoit production C11/HLSL/Win32/D3D/runtime/build/test implementation was created. SOURCE_DECOMPOSITION_PLAN.md §8 remains CLOSED. Clothing remains INITIAL SAMPLE; other callers, full NeDO C99 translation-unit/ABI closure, worker failures/races, persistence migrations, renderer/materials, rights and independent numerical oracles remain open.
