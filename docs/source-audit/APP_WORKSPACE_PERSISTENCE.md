@@ -57,6 +57,12 @@ projects.js 的 projectWorkspace(ctx) 管理 active workspace 與被暫停的 wo
 
 projects.js 與 app/project-catalog.js 將儲存後端抽成 projectStore 介面；project-library.js 是 IndexedDB object store wrapper，儲存 projects/assets；storage.js 負責 project state normalization、libraries、bundle/readProject 等資料邊界。這幾層責任不同，不應合併成單一 Project class。
 
+本輪完整讀取 Humanoit src/clothing/workspace.js 後，確認 clothingWorkspace(ctx) 是 active editor 的 garment-runtime owner：它用 closure-private records Map<itemId,{item,instance}> 保存 createLayer 建立的 fitted/loose/tailored runtime；project snapshots 和 undo records 不持有這些 runtime objects。update() 依 wardrobe identity/type 清除已刪除或替換的 runtime，按 body-to-outer layer order 更新 instances，維護 layer colliders；clear() 會 cancel garment bake、rest queue、gesture、animation frame，detach preview，並逐一 dispose instances。Hide/visibility change 走 stopInteraction()；trimHidden() 只會在特定條件下淘汰 stateless/reconstructible stretch-fit meshes，保留 solved drape、damage tests、pins 和 active interactions。
+
+contactLayer(id) 是給 Dynamics contact builder 的窄介面，不等同取得任意 garment object：若 layer 不存在、publication 進行中或 moving preview 正在使用已解碼 frame，直接回傳 undefined；否則檢查 layer.contactCurrent 與目前 item，再按 motionActive 切換 committed/draft damage session，最後才把 layer 提供給 prepareContacts。因此 live editor 能讀取 draft tear/grip coverage；committed publication、review、library fit 和 motion committedTools 則傳 layerFor=undefined，只使用 committed damageBake。這是兩種不同的 source-of-truth policy，不可在 native implementation 合併。
+
+committed(fn) 對 save/review/export 類操作會暫時 detach live garment instances，使用 committedBody(ctx) 重建 authored/committed body frame 和 garment layers，無論同步成功或 exception/Promise settle 都 restore 原始 runtime records；這保留 live pins、draft damage、solver buffers。workspace.js 也把 movingDepth、previewSurface、animateGrip、onFrame 分開處理：純 garment pull 可只更新 garment mesh；具 pressure/contact 的活動層會強制完整 stack/body pressure update。這些是 state ownership / scheduling predicates，不是 mesh solver 的幾何數學。
+
 ### 18.4 Autosave / recovery 是獨立的狀態機，而且與 Assistant 權限耦合
 
 project-autosave.js 的 queueSave() 只接受具備 .humanoit file、version、folderId，且 active origin 未變、store connected、assistant paired/linked/control/files 權限成立的 ticket。它會先 fingerprint 當前 state 並要求 recovery.ensure(signature)，再排入 pending ticket。schedule/run 管理 deadline、cancel、snapshot、pack、commit 和 failure state。
@@ -127,6 +133,7 @@ services/projects.mjs 的 revision 以 filesystem metadata stamp 加 SHA-256 rev
 - tests/state/binary.test.mjs：Creator body/face binary round-trip/version/truncation/malformed data。
 - tests/platform/start-editor.test.mjs：local editor port/worker serve boundary。
 - tests/character-runtime/project-migration.test.mjs：private compatibility migration and verified records。
+- 本輪另完整讀取但未執行 tests/app/committed-body.test.mjs、tests/clothing/contact.test.mjs 與 tests/clothing/stocking-session.test.mjs；分別覆蓋 committed-body immutability、garment contact/recovery/patches、draft damage/session publish/restore 與 grip release。它們是跨 editor/workspace/contact 的 regression assertions，不代表 workspace 全部 lifecycle 已測試。
 
 以上是 test-source inspection，不是執行結果；部分 tests 會讀取 Humanoit local/private Epic assets。不得把它們當作 Numanoit 可攜 fixtures，也未執行任何 test。Numanoit 應使用自己生成的 synthetic project bytes、synthetic attachments、fault-injected IO backend、independent SHA/round-trip/conflict oracles。
 
