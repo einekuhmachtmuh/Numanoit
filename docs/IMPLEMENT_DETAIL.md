@@ -103,6 +103,8 @@ Window procedure scope:
 
 ## 2. Native file and project platform
 
+**Format authority:** the actual Humanoit source inventory, proposed Numanoit container/interchange schemas, compression selection and Blender compatibility profiles are maintained in [FILE_FORMAT_DESIGN.md](FILE_FORMAT_DESIGN.md). This section owns only the proposed C APIs, ownership, error handling, archive safety and file I/O contracts. All schema choices remain proposed until the F0/F1 gates pass.
+
 ### 2.1 Proposed functions
 
 - nm_path_get_local_app_data(...)
