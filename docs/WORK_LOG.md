@@ -669,3 +669,28 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - 沒有執行任何 test；沒有執行 build、Windows/D3D runtime、PE import audit 或 benchmark。沒有修改 Numanoit production source、HLSL、build、test code 或 assets。
 - 本輪的 Hair evidence expansion 不改變 SD-0 → SD-1 → SD-8 → remaining work packages 的既定順序，也不改變 SOURCE_DECOMPOSITION_PLAN.md §8 global hard gate。SD-0 的 3,097-entry content-verified classification 仍未完成。
 
+## 2026-12-29 — SD-0 root, entrypoint, build and CI content-verification pass
+
+### Live baselines and read procedure
+- Numanoit main live HEAD at task start: `548f1855cf2ce42c5a433d297c3dab9feaadb11b`.
+- Humanoit `main` still points to `b802c2a8429c640fa871c23e3491e76a5778f9f4` (1.4.0); recursive tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`, 3,097 entries, 159 trees and 2,938 blobs, `truncated=false`.
+- Re-read the four mandatory startup files in order and followed DOCUMENT_MAP to SOURCE_DECOMPOSITION_PLAN, SOURCE_LOWER_LAYER_AUDIT, TRANSLATE and the existing APP_WORKSPACE_PERSISTENCE specialist. No duplicate specialist document was created.
+
+### SD-0 content verification
+- Read the full contents of 23 Humanoit blobs: `.gitignore`, `AGENTS.md`, `AUTHORS`, `CONTRIBUTING.md`, `LICENSE`, `LICENSES.md`, `README.md`, `SECURITY.md`; six root HTML pages; `package.json`, `package-lock.json`, `vite.config.js`; and the six files under `.github/` (funding metadata, issue/PR templates and two workflows).
+- Marked all 159 directory objects `TREE_TYPE_VERIFIED`; marked those 23 read files `CONTENT_VERIFIED`. The other 2,915 blob rows remain `NOT_READ_IN_CENSUS`. Updated role labels for the two GitHub issue templates from a YAML-extension guess to their verified governance/documentation role.
+- Verified `index.html` and `editor.html` share one Git blob and both use `data-entry="editor"`; `body-preview.html`, `lab.html`, and `face-lab.html` select body/lab/face entry keys; `face.html` is a legacy query-mapping redirect to `editor.html`, not an independent face engine.
+- Parsed the full npm lockfile: lockfileVersion 3; 20 direct production dependencies, 7 direct dev dependencies, 182 lockfile package instances and 178 distinct package names. Read `vite.config.js` to separate web build inputs/plugins from local development service plugins and its dev-only MCP child-process setup.
+- Read both GitHub workflows. The CI workflow runs Node 24 on Ubuntu, public tests, license/package audits and web build for PRs/main pushes; it does not run the full test script or the separately defined web/workspace/export QA scripts. The other workflow checks package source availability on manual/scheduled triggers.
+- Read repository policies and notices. Humanoit's MIT license covers original code/documentation and only the three explicitly listed Soft Porcelain v1 maps; LICENSES.md excludes most models/data/artwork/media and records separate third-party, private and pending-rights material.
+
+### Owner-document changes
+- Updated `SOURCE_FILE_INVENTORY.csv` with the verified directory/file status and content-based classification notes.
+- Extended `APP_WORKSPACE_PERSISTENCE.md` §18.1 with the HTML-to-entry-key mapping.
+- Extended `TRANSLATE.md` §9 with the upstream Vite/build/CI execution boundaries and what CI does not run.
+- Updated `SOURCE_DECOMPOSITION_PLAN.md` SD-0 ledger counts without changing the global gate or claiming SD-0 complete.
+
+### Limits and validation
+- This is root/control-plane inventory work, not a complete application call graph or a lower-level algorithm audit. The source callers of each entry and all remaining feature/module files still need review.
+- No Humanoit tests/build were run; this work only inspected their definitions. No Numanoit build/tests, Windows/D3D runtime, PE audit, benchmark, asset conversion or implementation was performed.
+- The global implementation gate in SOURCE_DECOMPOSITION_PLAN.md §8 remains closed. Hair remains INITIAL SAMPLE; App/Workspace remains PARTIAL; SD-0 remains IN PROGRESS.
