@@ -10,7 +10,7 @@
 - 下載 MHR common / LOD bundles、raw assets.zip、FBX 或其他模型資料。
 - 在 Numanoit 內建立 MHR archive、NPZ 或 FMR1 loader/packer。
 - 將 MHR real-asset parity 設成 native solver contract freeze 前提。
-- 把 MHR model weights 設為 source-independent C/Win32/D3D 工作的前置條件。MHR assets 本身不應阻止日後不依賴該資料的工作；但 Numanoit 另受全 repository global gate 約束：Humanoit 全 repository audit 通過前，任何 production C11/HLSL/Win32/D3D/runtime/build/test implementation 均不得開始，詳見 SOURCE_DECOMPOSITION_PLAN.md §8。
+- 不得把 MHR model weights 設為 source-independent C/Win32/D3D 工作的前置條件。MHR assets 本身不應阻止日後不依賴該資料的工作；但 Numanoit 另受全 repository global gate 約束：Humanoit 全 repository audit 通過前，任何 production C11/HLSL/Win32/D3D/runtime/build/test implementation 均不得開始，詳見 SOURCE_DECOMPOSITION_PLAN.md §8。
 
 這些資料可說明原模型的具體數值，但本專案目前採用「source algorithm reimplementation + self-owned model profile」路線。
 
