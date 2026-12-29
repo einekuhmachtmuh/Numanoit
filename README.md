@@ -1,40 +1,47 @@
 # Numanoit
 
-Numanoit 是將 [Humanoit](https://github.com/azakhary/humanoit) 的指定功能移植為 **純 C、Win32 API 與 Direct3D 11.1** 原生 Windows 程式的專案。
+Numanoit 是將 [Humanoit](https://github.com/azakhary/humanoit) 的核准功能重建為 **C11、Win32 API 與 Direct3D 11.1** 原生 Windows 程式的專案。
 
-建置環境為 MSYS2 UCRT64；交付的 EXE 必須能在未安裝 MSYS2 的 Windows 環境獨立執行。這是移植目標，不代表目前已完成原生實作或已通過 PE dependency audit。
+建置目標為 MSYS2 UCRT64；交付 PE 必須能在未安裝 MSYS2 的 Windows 環境獨立執行。這是目標，不代表目前已完成原生實作或 PE dependency audit。
 
-## 文件入口與閱讀方式
+## 工作入口
 
-- [DOCUMENT_MAP.md](docs/DOCUMENT_MAP.md)：所有文件的職責、權威邊界和任務選讀路由。每次工作先讀它，不要無差別讀完所有 docs。
-- [WORKING_RULES.md](WORKING_RULES.md) 與 [WORK_PROMPT.txt](docs/WORK_PROMPT.txt)：強制工程規則及每次工作程序。
-- [WORK_STATUS.md](docs/WORK_STATUS.md)：目前可核實狀態與下一個工作項目；[WORK_LOG.md](docs/WORK_LOG.md) 保存歷史；[LAST_WORK_REPORT.md](docs/LAST_WORK_REPORT.md) 是最近一輪完整交接。
+每次工作依序讀取：
 
-技術文件按任務選讀：
-- [FEATURE_SCOPE_OPTIONS.md](docs/FEATURE_SCOPE_OPTIONS.md)：產品範圍決策。
-- [TRANSLATE.md](docs/TRANSLATE.md)：Humanoit 原始碼、依賴、browser I/O、授權限制與 native 對應總覽。
-- [SOURCE_LOWER_LAYER_AUDIT.md](docs/SOURCE_LOWER_LAYER_AUDIT.md)：Humanoit 下游 Momentum/FMR source call graph、資料格式與算法。
-- [MHR_SOURCE_TRACE_PLAN.md](docs/MHR_SOURCE_TRACE_PLAN.md)：Meta MHR/PyMomentum 上游 source semantics 與數學差異核對（不下載模型資產）。
-- [NATIVE_REIMPLEMENTATION_PLAN.md](docs/NATIVE_REIMPLEMENTATION_PLAN.md)：以 C11 flat-data kernels 重建 Humanoit 實際用到的 MHR 功能，不依賴 MHR/FMR assets。
-- [IMPLEMENT_PLAN.md](docs/IMPLEMENT_PLAN.md)：分階段目標、相依關係與驗收 gates。
-- [IMPLEMENT_DETAIL.md](docs/IMPLEMENT_DETAIL.md)：C modules/API、資源 ownership、資料契約及錯誤處理。
-- [NAMING_CONVENTIONS.md](docs/NAMING_CONVENTIONS.md)：C／HLSL 命名規範。
+1. [WORKING_RULES.md](WORKING_RULES.md) — 強制工程與證據規則。
+2. [WORK_PROMPT.txt](docs/WORK_PROMPT.txt) — 工作啟動、查找既有分析、執行和驗證程序。
+3. [DOCUMENT_MAP.md](docs/DOCUMENT_MAP.md) — 文件 owner、權威邊界與任務選讀路由。
+4. [WORK_STATUS.md](docs/WORK_STATUS.md) — 最新可核實狀態和下一步。
+
+先讀索引再按主題選讀，不需要每次讀完所有研究文件。
+
+## 研究與設計文件
+
+- [SOURCE_DECOMPOSITION_PLAN.md](docs/SOURCE_DECOMPOSITION_PLAN.md)：Humanoit 全 repository audit、coverage register、work packages 與 production implementation hard gate。
+- [SOURCE_LOWER_LAYER_AUDIT.md](docs/SOURCE_LOWER_LAYER_AUDIT.md)：Humanoit 下游 source audit 索引；按 Body/Rig、Renderer、Format、Hair/Clothing、Application/Workspace 閱讀 [specialist analyses](docs/source-audit/)。
+- [MHR_SOURCE_TRACE_PLAN.md](docs/MHR_SOURCE_TRACE_PLAN.md)：Meta MHR / PyMomentum / Momentum C++ 上游 source semantics；不下載模型資產。
+- [TRANSLATE.md](docs/TRANSLATE.md)：Humanoit repository、dependencies、platform/browser replacement、license 和 build/distribution 總覽。
+- [FEATURE_SCOPE_OPTIONS.md](docs/FEATURE_SCOPE_OPTIONS.md)：已核准產品範圍與必要／延後／排除 workflows。
+- [NATIVE_REIMPLEMENTATION_PLAN.md](docs/NATIVE_REIMPLEMENTATION_PLAN.md)：Native body/rig flat-data kernels、workspace 與 N0–N8 technical gates。
+- [FILE_FORMAT_DESIGN.md](docs/FILE_FORMAT_DESIGN.md)：Native raw/uncompressed project 與 GLB profile 設計。
+- [IMPLEMENT_PLAN.md](docs/IMPLEMENT_PLAN.md)：產品 phase 和 acceptance order。
+- [IMPLEMENT_DETAIL.md](docs/IMPLEMENT_DETAIL.md)：Proposed C API、ownership/lifetime、threading、error 和 shader ABI。
+- [NAMING_CONVENTIONS.md](docs/NAMING_CONVENTIONS.md)：C/HLSL 命名規範。
 
 ## 固定技術目標
 
-- Application source：C11；不得以 C++、C++/CLI 或 C++ wrapper 實作 Numanoit runtime。
-- Platform：Win32 API；原生 UI、檔案對話框、輸入、執行緒、儲存及程序生命週期。
-- Graphics：Direct3D 11.1，最低目標 Feature Level 11_1；shader target 限於 Shader Model 5.0。
-- Build：MSYS2 UCRT64 GCC；Release artifact 不得依賴 MSYS2／Cygwin runtime DLL。
-- Distribution：獨立的 Windows executable 與必要資產；build-time shader tools、測試工具及開發工具不得混入 runtime package。
-- Rendering thread：唯一擁有 D3D11 immediate context 的執行緒；worker 僅處理可安全平行化的 CPU 工作。
+- Runtime source：C11；禁止 C++、C++ wrapper 或 C++ runtime dependency。
+- Platform：Win32 API；原生 UI、輸入、檔案、執行緒與程序生命週期。
+- Graphics：Direct3D 11.1，最低 Feature Level 11_1；Shader Model 5.0。
+- Build：MSYS2 UCRT64 GCC；Release artifact 不依賴 MSYS2／Cygwin runtime DLL。
+- Rendering：D3D11 immediate context 僅由 renderer owner thread 操作；worker 僅執行 CPU 工作。
+- Data：不提供 compression/decompression；native project 與 GLB 使用明確 raw/uncompressed representation。
 
 ## 目前狀態
 
-使用者已核准 Option B：先完成 native shell、D3D11.1、資料／幾何、Momentum 基礎 body/editor 與 persistence；Hair grooming 和 Clothing pattern/sewing 是長期必要核心，但排在第一個 body/editor milestone 之後。Repository 目前仍只有研究與規劃文件，尚無 Numanoit C source、shader、build system、測試結果或已驗證的 Windows executable。MHR 移植方向是 source algorithm reimplementation，不下載 MHR model assets；第一個 body baseline 將使用 Numanoit 自有 procedural/synthetic profile。沒有 MHR mesh、weights 和 trained corrective data 時，不宣稱 MHR model parity。不得將文件中的 proposed API、候選方案或預期效能描述成已實作事實。
+Option B 已核准：Hair grooming 與 Clothing pattern/sewing 是長期必要核心，但排在第一個 body/editor milestone 之後。Humanoit 1.4.0 tree 已完整枚舉，內容角色驗證與全 repository source/call graph audit 仍未完成。全域 readiness gate 尚未通過，因此 Numanoit production C11/HLSL/runtime/build/test implementation 尚未開始。MHR 路線為 source algorithm reimplementation，不下載 MHR model assets；沒有相應模型資料時不宣稱 real-model parity。詳見 [WORK_STATUS.md](docs/WORK_STATUS.md)。
 
-## 來源
+## 上游來源
 
-- [Humanoit 原始專案](https://github.com/azakhary/humanoit)
-- [Humanoit 1.4.0 source snapshot](https://github.com/azakhary/humanoit/commit/b802c2a8429c640fa871c23e3491e76a5778f9f4)
-- [Silk native-d3d11-stable-0.0 branch](https://github.com/einekuhmachtmuh/silk/tree/native-d3d11-stable-0.0) — 只作為純 C／Win32／D3D11.1 文件及工程流程參考，不代表 Numanoit 已有相同實作。
+- [Humanoit](https://github.com/azakhary/humanoit) — [查核 snapshot](https://github.com/azakhary/humanoit/commit/b802c2a8429c640fa871c23e3491e76a5778f9f4)
+- [Silk native D3D11.1 engineering reference](https://github.com/einekuhmachtmuh/silk/tree/native-d3d11-stable-0.0) — 僅作工程流程參考。
