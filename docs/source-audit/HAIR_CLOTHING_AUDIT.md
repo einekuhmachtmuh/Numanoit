@@ -49,7 +49,9 @@
 
 `src/clothing/fitted-grip.js::resolveClearance` 是已讀到的具體 sweep consumer：每個 moving stitch 先以 support origin/normal、garment lift 和 collision margin 建 sweep bounds，向 `gripCollider` 取 body tree，再逐 vertex 呼叫 `tree.sweep`；最多三次利用 `tree.slide` 修正近切線路徑，最後呼叫 `tree.closest` 檢查 endpoint 並推離。其 `advanceGrip` 另以至多 240 Hz substeps 做 semi-implicit spring recurrence；這不是 cloth drape solver，而是 fitted garment interaction/clearance layer。Code search 也找到 `fitted.js` 擁有 `releaseGripCollider` import，應再追完整 dispose / pointer lifecycle。
 
-Pinned code search 顯示 `layerTree` 還被 `toe-contact.js`、`toe-refinement.js`、`cloth-sheet.js`、`loose-surface.js`、`suspended-sheet.js` 使用；`bodyColliders` 有多個 fitted/loose garment consumers；`gripCollider` 主要經 `fitted-grip.js`，釋放由 `fitted.js` 管理。這些是目前索引到的 direct references，不等於所有 dynamic import、UI event 和 indirect callers 已閉合。Toe paths 的專屬 caller/ownership 細節另記於 BODY_RIG_POSE_DYNAMICS.md §17.8.9。\n\n這輪 source samples 顯示：Humanoit 並非所有 subsystem 都以 class/object 封裝演算法。pattern、cloth-contact、cloth-bending、hair dynamics 已大量使用 plain records / typed arrays / scalar loops；需拆的是其上游 orchestration、Three.js math/geometry adapters、storage/cache encoding、worker/service boundary 及第三方 backend。不能以「全面重寫 class」取代逐函式 evidence。
+Pinned code search 顯示 `layerTree` 還被 `toe-contact.js`、`toe-refinement.js`、`cloth-sheet.js`、`loose-surface.js`、`suspended-sheet.js` 使用；`bodyColliders` 有多個 fitted/loose garment consumers；`gripCollider` 主要經 `fitted-grip.js`，釋放由 `fitted.js` 管理。這些是目前索引到的 direct references，不等於所有 dynamic import、UI event 和 indirect callers 已閉合。Toe paths 的專屬 caller/ownership 細節另記於 BODY_RIG_POSE_DYNAMICS.md §17.8.9。
+
+這輪 source samples 顯示：Humanoit 並非所有 subsystem 都以 class/object 封裝演算法。pattern、cloth-contact、cloth-bending、hair dynamics 已大量使用 plain records / typed arrays / scalar loops；需拆的是其上游 orchestration、Three.js math/geometry adapters、storage/cache encoding、worker/service boundary 及第三方 backend。不能以「全面重寫 class」取代逐函式 evidence。
 
 Source links (Humanoit pin b802c2a8429c640fa871c23e3491e76a5778f9f4):
 - [curves.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/curves.js)
