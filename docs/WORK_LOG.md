@@ -1286,3 +1286,58 @@ All test files above were read but not executed. No passing test result is claim
 3. Build hand-checkable numerical fixtures for geodesic, flow direction, path tracing, clump/lock synthesis, root fitting, curve refinement and bake/pack.
 4. Close persistent HAI/GLB/project/Alembic consumers and renderer/material/shader paths.
 5. Keep native source audit explicitly PARTIAL until each relevant translation unit and its dependencies/tests are read fully and independently verified.
+
+
+## 2026-12-29 further source peel-down — AnyHair geometry / topology / flow / geodesic
+
+### Pinned source evidence
+- AnyHair v1.3.0: baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f.
+- Full pinned blobs retrieved: groom_internal.hpp (995 lines), spatial_and_manifold.cpp (3,691), flow_and_features.cpp (1,770), geodesic_and_clumps.cpp (3,786), structural_evidence.cpp/.hpp, explicit_root_support.hpp, strand_root_fitting.cpp (3,892), precision_postpass.cpp (2,996).
+- Full file retrieval and function indexing are not full semantic audit. The large translation units above were semantically inspected only in selected ranges. structural_evidence.cpp/.hpp and explicit_root_support.hpp were fully read; root predicate implementations and their callers were selected-range reads.
+
+### Data/ownership layer
+- MeshView is a borrowed span view; CanonicalMesh owns canonical vertices/triangles; CanonicalFrame owns coordinate/unit conversion semantics.
+- FaceInfo, ManifoldTopology, SurfaceRef/Hit, TriangleBvh and SurfaceCloud are distinct per-face/topology/query/index structures.
+- SourceAnalysis, FlowAndFeatures, GeodesicField and GroomDraft are stage aggregates. Preserve index domains, owner and invalidation boundaries; do not port aggregate struct names as opaque classes.
+- Scene units, canonical millimetres and world transforms must remain explicit.
+
+### Geometry/topology/query primitives
+- rough_frame uses bounded deterministic mesh sampling and robust quantiles to establish canonical frame/scale.
+- canonical_mesh creates solver-space owning arrays; measure_faces computes area/normal and degenerate classification.
+- resolve_front probes candidate cardinal directions and can reject ambiguous input; corrected orientation requires spatial data rebuild. fit_head estimates head ellipsoid; classify_aperture combines frontal geometry and color evidence to mark face/cavity regions.
+- ManifoldTopology exact-welds coincident canonical vertices. It forms a twin only from exactly two non-degenerate, oppositely directed incidences whose two faces are exterior. Boundary, non-manifold, same-wound and cavity edges remain cuts.
+- BVH builder uses binned SAH (12 bins), leaf target 6 and depth cap 56 with deterministic median fallback; binary tree is collapsed to BVH4. SSE2/NEON/scalar query paths coexist. Triangle ray and closest-point/Voronoi queries are filtered by component/feature/normal; SurfaceCloud uses a separate median KD tree.
+- These query contracts include root projection, path continuity, cavity/garment/head support and source classification, not generic collision alone.
+
+### Flow/features
+- make_tensor area-averages bounded texture resampling, builds UV-space structure tensor from derivatives, normalizes by an energy percentile and applies separable Gaussian smoothing.
+- initialize_flow fuses curvature, painted texture direction, geometry fallback and optional prior; cut edges are established before three hinge-transport smoothing passes.
+- Macro feature stage builds connected pieces, updo/raised structures, crests and feature IDs; branch evidence uses deterministic union/island aggregation and geometric winding/lobe cues.
+- Separate texture decode/UV/material mapping, derivative/tensor kernel, curvature, prior fusion, hinge transport, cut policy and component/feature aggregation.
+
+### Geodesic/path/root
+- solve_geodesic is a face-graph Dijkstra, not vertex-graph shortest path. It uses twin/neighbor edges plus validated flow links; costs depend on geometric distance, flow coherence and alignment, with additional fringe penalties. Disconnected cut patches receive a new root only after proximal selection and scalp/support validation.
+- trace_arm crosses triangle hinges by barycentric derivatives and exact edge fractions; it enforces parting/cavity, support continuity, previous-stroke return and tip-return rules.
+- scalp_route reconstructs a support-checked core path along predecessor faces, subdividing unsafe chords and testing shallow/hinge/bypass stations before accepting a scalp pin.
+- cranial_follicle and supported_lower_launch are distinct root eligibility predicates used in strand fitting/postpass; they are not reducible to nearest-surface collision distance.
+
+### Cards/API boundary
+- structural_evidence.cpp contains structural helpers used by Cards generators; Cards v2 has separate C/WASM exports gated by MTG_BUILD_CARDS_V2.
+- Humanoit mesh import worker only directly calls mesh-to-groom solve and GPU pack exports; this is not enough to globally exclude Cards from the pinned AnyHair bundle. Keep Cards as separate API/workstream and confirm all whole-tree consumers before excluding.
+- Source tests are split into synthetic front/BVH4 integration, scalp asset integration, ABI/AST contracts, card output geometry, CLI/filesystem integration and facial-specific integration. They are different evidence classes; none was executed.
+
+### Test/oracle gap
+The source-derived independent fixture backlog now includes: exhaustive triangle scan vs BVH; BVH4/SIMD/scalar parity; half-edge twin truth tables; analytical structure-tensor gradients; hinge transport invariants; exact planar-mesh Dijkstra; barycentric edge fraction; scalp-approach/cavity segment; root support threshold boundaries. These are fixture specifications to design after source semantics are complete, not runnable tests now.
+
+### Documentation / state
+- Added HAIR_CLOTHING_AUDIT.md §16.5.8.
+- Updated SOURCE_LOWER_LAYER_AUDIT.md §16 route and Hair status.
+- Updated SOURCE_DECOMPOSITION_PLAN.md Hair row; inventory counts remain 348/2,938 CONTENT_VERIFIED and 2,590 NOT_READ_IN_CENSUS because this batch reads AnyHair upstream files, not additional Humanoit blobs.
+- Updated WORK_STATUS.md Hair coverage and exact next-read constraints.
+- Tests/build/runtime/benchmark were not run; no Numanoit production source was created. Hair remains PARTIAL; global §8 gate remains CLOSED.
+
+### Next source order
+1. Complete semantic reading of the already fetched spatial_and_manifold.cpp and groom_internal.hpp, then flow_and_features.cpp and geodesic_and_clumps.cpp.
+2. Fully trace strand_root_fitting.cpp and precision_postpass.cpp, then strand_rooting.cpp, precision_edits.cpp, precision_curve_refiner.cpp, facial_hair.cpp and headers.
+3. Close all C/WASM exports and consumers including Cards/facial APIs; distinguish AnyHair feature scope from Humanoit mesh import.
+4. Derive independent numeric fixtures only once each kernel's input/output invariants and degeneracy cases are explicit.
