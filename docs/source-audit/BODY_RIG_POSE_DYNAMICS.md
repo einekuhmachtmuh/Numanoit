@@ -323,31 +323,33 @@ src/body/index.js::loadBody 是這個資料模型的主要 loader/evaluator owne
 
 **Asset boundary：** tests/body/engine.test.mjs 的 Momentum engine test 需要 body/momentum.fmr。FMR1 archive/package 及其 MHR-derived model data 已在既有規則中排除；本輪沒有下載或讀取這個 model asset。故該測試不能被直接當成可供 Numanoit source-only migration 使用的 acceptance fixture。若要驗證 generic native kernels，須另建 Numanoit 自有 synthetic/procedural data 與獨立 oracle，不得抽取或重包 Humanoit/MHR private model data。
 
-### 17.3 Epic pose pipeline：Three.js wrapper 與資料核心分層
+### 17.3 Epic pose pipeline：Three.js object wrappers → explicit typed-array kernels
 
-src/posing/index.js::createPoser 是 Epic pose/deform pipeline 的一個主要入口，並非上節的 127-joint Momentum createRig：
+`src/epic/index.js::loadEpic` creates the Epic pose closure with `stanceSolver(data, createPoser(data))`. This is separate from Momentum's `src/body/rig.js::createRig`; the two engines must keep their own joint/skin schemas and numerical behavior.
 
-1. 建立 per-pose instance workspace：joint quaternion/world quaternion、bind quaternion、origin vector、Matrix4、affine palette、channel delta buffer、translation/rotation/scale scratch。
-2. configure(data) 產生 preset pose channels；createCorrectives 計算 joint/channel correctives；segmentMotion 處理具有 segment drivers 的特殊 local frame。
-3. forward(rest) 對每個 joint 做 local TRS composition，依 parent 結合 world matrices/quaternions，再計算相對 bind transform 的 3×4 skin palette。
-4. bindDeform 對每個 vertex 依 sparse offsets/jointIds/weights 讀取 source XYZ，以 3×4 affine matrices 加權累積；inner loop 沒有 per-vertex heap object，但 matrix wrapper 與 array ownership 尚待拆開。
-5. active pose path 會依條件執行 correctives、forward、deform、foot lock、arm clearance，必要時重新 solve；最後做 surface relief 和 ground correction。這些階段順序是行為契約，不能只保留最後的 vertex output。
-6. translatePose 將 hand-authored offsets 先變換到 parent rotating frame，沿 ancestor 累積 joint translations，更新 joint / affine matrix translation，再以 sparse skin weights 將 delta 累積到每個 vertex。
+The full `src/posing/index.js::createPoser` path is now read down to the actual array writes:
 
-去物件化不是重寫 inner arithmetic 的理由：這一段主要工作是把 Three.js Quaternion/Vector3/Matrix4 的 layout、multiplication order、normalization、decomposition、aliasing 和 shear preservation 逐個轉成可測試的 scalar/array contract；把每個 pose instance 的 closure scratch 改為明確 workspace；保留每一階段的 data ownership、in-place aliasing 和 execution order。
+1. **Workspace / ownership.** One poser instance owns per-joint `Quaternion[]` (`q/world/bind`), `Vector3[]` (`origin`), `Matrix4[]` (`mat`), a `Float64Array(count*12)` affine palette, a `Float64Array(count*9)` channel buffer, and reusable vector/quaternion/matrix scratch. The public result arrays are Float32 for positions/joints/rotations, while pose channels and the affine palette use Float64. These buffers are reused across calls; a native port should make this workspace explicit rather than allocate a graph of per-joint objects.
+2. **Local transform and frame selection.** `forward(rest)` reads bind positions and rotations. The translation/control frame is `segmentDrivers[i] ?? parents[i]`, not necessarily the FK parent. When it differs from the joint, the bind-frame offset and rotation are transformed by the inverse bind rotation of that control frame. The channel delta `d[9*i..]` is then applied: translation adds to XYZ, scale is `1 + d[6..8]`, and the local rotation is `bind * q[i]`. `Matrix4.compose(t,r,s)` constructs the local affine transform.
+3. **FK and palette.** For a non-root joint, the world matrix is `parentWorld * local` via `premultiply(parent)`; the world quaternion is accumulated in the same parent-before-child order and normalized before writing the Float32 `rotations` array. After all joints are evaluated, the code reuses each matrix to form `world * inverse(bindTransform)`; the first three matrix rows are copied into 12 Float64 coefficients per joint. The bind inverse uses unit scale at the origin joint, while the posed local matrix can contain non-uniform scale. Do not replace this with quaternion-only skinning: ancestor non-uniform scale can produce shear, and all 12 affine coefficients are intentionally retained.
+4. **Corrective evaluation.** `createCorrectives` constructs driver solvers from sparse solver data. It groups sparse output rows into linear channels and per-joint quaternion columns; uses twist/swing projection, radial kernels, an inverted interpolation matrix and per-driver weights; writes linear offsets and pre-multiplies corrected quaternions; then redistributes swing/twist into corrective helper joints. Its LU-like factorization has Float32 rounding points (`Math.fround`), scaled pivot selection and a (10^{-12}) degeneracy guard. These are observable semantics, not an invitation to substitute a generic least-squares solver.
+5. **Affine skinning.** `bindDeform` captures each `Matrix4.elements` reference once. For each vertex it first reads source (x,y,z), then walks the CSR range `offsets[i]..offsets[i+1]`; each influence reads joint index and weight and accumulates three rows of the 3×4 affine matrix:
+   `u += f*(m[0]*x + m[4]*y + m[8]*z + m[12])` (and corresponding Y/Z rows). It writes one output triple after the row is complete, so the source explicitly permits `src` and `out` to alias. It preserves all twelve coefficients and every supplied influence.
+6. **Post-solve correction order.** On active support poses, `prepareFootLock` may adjust the opposite leg against the actual posed soles. `clearance.placeArms` then corrects arm/body overlap (except sitting); if either adjustment or a manual edit occurred, the saved channel state is restored and the full corrective → FK → deform solve runs again. Optional `clearance.relief` then edits the surface/palette. Grounding is last: the minimum Y across all vertices is subtracted from positions and joints (and from captured local TRS when present). Reordering these stages changes output.
 
-### 17.4 Epic shape-dependent skin weights：單獨的 model-data contract
+**Object-removal boundary.** Three.js `Vector3`, `Quaternion` and `Matrix4` are convenience containers/operation wrappers around arithmetic. The migration contract is the exact storage layout, multiplication order, normalization, zero/degenerate behavior, aliasing, precision, matrix column-major convention and shear preservation—not the class names. In this path, the innermost deform loop is already scalar/typed-array code; the remaining object overhead is concentrated in FK setup, per-joint transforms and temporary vectors/quaternions. A minimal native workspace should represent those as contiguous arrays and explicit scratch, then compare each stage independently.
 
-src/posing/skin.js 的 loadPoseSkin 讀取 posing/skin-v1.bin（或 direct component），檢查資料 header 後建立 typed-array views。source 中驗證的 model table 尺寸為：
+Three.js is pinned by Humanoit's package manifest to `three@0.181.2`; the corresponding upstream r181 source commit inspected was `f265b19cceb299184bcc26653ad53452c4349e70`. Relevant contracts checked in `Vector3.js`, `Quaternion.js`, `Matrix4.js` and `Euler.js` include: `applyQuaternion` using the two-cross-product form (unit quaternion assumed); `multiply` = this·q and `premultiply` = q·this; `setFromUnitVectors` has an antiparallel branch at (1 + dot < 10^{-8}); zero-length quaternion normalization returns identity while zero Vector3 normalization remains zero; `Matrix4` is column-major; Euler conversion has order-specific branches and a gimbal threshold. These edge cases must be fixtured before replacing Three.js.
 
-- 54,412 vertices；
-- 342 bones；
-- 243,038 sparse influence entries；
-- 每個 entry 16 個 Float32 coefficients（bias + 15 global body coordinates）。
+### 17.4 Epic shape-dependent skin weights：sparse data → predictor → bounded CSR rows
 
-skinForShape 會以 15 個 global coordinates 為 key cache weights；可走 predictor 或每列 affine dot product；低於 0.005 的 weights 被略過，每列保留最多 12 個 strongest influences、依 descending weight 排序後 normalize，若全列沒有有效 influence 則用 fallback。可選 balanceSkinRow 會再調整 row。
+`src/posing/skin.js::loadPoseSkin` validates the Epic pose-skin component before creating typed-array views. At the pinned source it expects 54,412 vertices, 342 bones and 243,038 sparse influence entries; each entry carries 16 Float32 coefficients (one bias plus 15 global body coordinates). The runtime loader can obtain this component through a direct component reader or a gzip package path. This binary/table is model data, not a general-purpose algorithm license.
 
-這是 Epic pose skinning table，不可與 Momentum 的 127-joint / 8-influence rig 混成同一個 skin schema。其 runtime loader 使用 gzip/fflate 解開 binary，故 Numanoit 不得複製這個 loader/decompressor；模型表本身亦不能因 source 可讀就推定可再散布。應另查其生成器、package provenance、license 與所有 callers；未獲准的模型資料排除在 native source port 之外。
+`skinForShape(data)` captures a reusable output workspace and caches against the exact 15-value global-coordinate vector and the table identity. For each source influence it computes either the learned predictor output or the explicit affine form (w_j = c_{j,0} + \sum_{k=1}^{15} c_{j,k}g_k). It drops values below 0.005, keeps at most 12 strongest entries in descending order (insertion into the row), falls back to the original first influence if a row becomes empty, then normalizes the retained row by its sum. The result is CSR: `offsets`, `jointIds`, `weights`. Optional `balanceSkinRow` redistributes small weight increments between the tied strongest group and the rest, using a Float32-representable (2^{-24}) or (2^{-25}) step while preserving rank order.
+
+The learned path is a low-rank linear predictor, not an opaque neural runtime: `src/character/student.js::predict` computes encoder features over `cols × rank`, then decoder accumulation over `rank × rows`; `jacobian` materializes the exact linear derivative, storing it as Float32, while `jacobianRow` applies `Math.fround`. `src/posing/solver-data.js` selects direct component, worker data or decoded generated tables; `src/posing/decode-solver.js` gunzips a base64 packed table into Uint16 row/column arrays and a Float32 basis. `src/character/centered.js` restores CSR channel routing and centers predictors. These loader/data-selection layers are boundaries to document, not numerical kernels to conflate.
+
+Do not mix this Epic shape-dependent skin contract with Momentum's 127-joint / fixed 8-influence rig in §17.2. Do not copy the package binary, trained coefficients, table generator or decompression/loading path into Numanoit without independent provenance and rights review. Source readability does not establish redistribution permission. The full producer/exporter lineage and the complete upstream rights chain remain OPEN.
 
 ### 17.5 Whole-body inverse dynamics / support / ankle：數值核心已讀樣本
 
@@ -371,40 +373,62 @@ src/dynamics/ankle-mechanics.js、series-fibre.js、calf-load.js 還包括 segme
 
 ### 17.6 Tests / callers / remaining closure
 
-本輪已查得部分 direct consumers：
+Direct consumers and tests are distinguished by solver responsibility; similarly named leg operations are not interchangeable.
 
-| Symbol | 已確認 caller/test | 未閉合範圍 |
+| Symbol / layer | Verified callers or tests (source read) | Still open |
 |---|---|---|
-| bodyMomentum | src/dynamics/support-audit.js、tests/dynamics/whole-load.test.mjs | 其他 indirect users、data key edge cases、independent numeric oracle |
-| groundSupport | support-audit.js、tests/dynamics/whole-load.test.mjs | complete pad generation, degenerate soles, all residual branches |
-| normalSupport | support-audit.js、dynamics tests | cadence/seek/phase reset matrix and independent pulse integral oracle |
-| legBalance | src/dynamics/calf-mechanics.js、ankle tests | full parameter provenance and all callers |
-| solveAnkle | support-audit.js、calf-mechanics.js、calf-study.js、calf-load.js and tests | muscle geometry, all activation states and impossible-demand edge cases |
-| prepareFootLock | src/posing/index.js、src/posing/legs.js | all skeleton variants, toe/sole configurations and callers |
-| prepareLegs | src/posing/poses.js、src/motion/footsie-solver.js、src/motion/foot-tests.js and motion tests | full motion clip integration and history semantics |
-| createClearance | src/posing/index.js | arm clearance geometry details, surface-relief consumers |
-| createRig (Momentum) | src/body/index.js | complete loader/data producer/preset graph and all external consumers |
+| `prepareLegs` | `src/posing/poses.js`; `src/motion/footsie-solver.js`; `src/motion/foot-tests.js`; `tests/motion/footsie-track.test.mjs` | All clip variants, support history and every preset/caller branch |
+| `prepareFootLock` | `src/posing/index.js::createPoser` active support-pose path; definition in `src/posing/legs.js`; indirectly covered by `tests/posing/solver.test.mjs` | Both engine skeleton variants, all sole configurations, whether every threshold branch has an independent oracle |
+| `createClearance` | `src/posing/index.js::createPoser` | Every arm pose / topology branch, relief consumers, all correction and relax invariants |
+| `poseDrag` | `src/app/pose-gizmo.js`, `src/posing/support-lock.js`, `src/posing/contact-pose.js`; `tests/posing/ik.test.mjs`, `tests/clothing/fitted.test.mjs` | All indirect callers, full editor command/undo path, non-epic/non-momentum skeleton adapters |
+| `boneTwist` | `src/app/pose-gizmo.js`; `tests/posing/ik.test.mjs` | UI gesture lifecycle and all bone-name/paired-joint variants |
+| `footsieSolver` | `src/motion/frame.js::animateIdentity`; `src/motion/footsie.js`/track; `tests/motion/footsie-track.test.mjs` | Loader ownership, all capture variants, all time-seek/replay transitions and platform paths |
+| `footTestSolver` | `src/motion/frame.js::animateIdentity`; definition in `src/motion/foot-tests.js` | Full set of test clips, heel-sit path, integration with frame caching and contact |
+| `bindDeform` | `src/posing/index.js::createPoser`; `src/posing/deform.js` | Independent aliasing/shear fixture, malformed CSR rows and all alternate skin producers |
+| `createCorrectives` | `src/posing/index.js`; `src/posing/correctives.js`; generated `solver-data.js` | Solver-data producer, every driver/radius/cut and numerical oracle/rounding boundary |
+| `skinForShape` / `predict` | `createPoser`, `loadPoseSkin`, `student.js`, `direct.js`; `tests/posing/solver.test.mjs` | All generated predictors, binary lineage, direct/worker routing and rights |
+| `bodyMomentum` | `src/dynamics/support-audit.js`, `tests/dynamics/whole-load.test.mjs` | Other indirect users, data-key edge cases, independent numeric oracle |
+| `groundSupport` | `support-audit.js`, `tests/dynamics/whole-load.test.mjs` | Complete pad generation, degenerate soles, all residual branches |
+| `normalSupport` | `support-audit.js`, dynamics tests | Cadence/seek/phase-reset matrix and independent pulse-integral oracle |
+| `legBalance` / `solveAnkle` | `src/dynamics/calf-mechanics.js`, `calf-study.js`, `calf-load.js`, ankle/fibre tests | Full parameter provenance, activation states and impossible-demand edge cases |
+| `createRig` (Momentum) | `src/body/index.js` | Complete loader/data producer/preset graph and all external consumers |
+
+### 17.7 Interactive IK, support fitting and Footsie: do not merge their solvers
+
+Three different leg/pose mechanisms are now evidenced:
+
+1. `prepareLegs` is a preset/motion support solver. It builds two sole patches from bind-space anchors, solves the left and right hip–knee–ankle chains against a common plane, and writes channel deltas. It is used by named stance configuration and motion captures.
+2. `prepareFootLock` is a post-skin support correction. It compares the actual posed lowest sole heights; below an absolute gap of 0.0002 m it does nothing. Otherwise it length-preservingly reconstructs one leg's knee from the existing upper/lower segment lengths, then converts the adjusted world rotations back into local rest-relative Euler channels. It runs in the Epic poser only for support poses selected by that caller.
+3. `poseDrag` is an interactive authoring solver. `src/posing/ik.js` handles a two-link limb, a middle-joint hinge, hip pivot/paired movement, torso distribution and generic parent-joint rotation. It snapshots the actual posed frame, respects camera/reference planes, clamps reach/bend, supports mirrored edits and retains ground-height state. It is called from the pose gizmo, support-lock fitting and contact-pose fitting; it is not a synonym for either stance solver.
+
+The Footsie path is its own motion capture and support solver: `frame.js::animateIdentity` selects `footsieSolver`; that function prepares `prepareLegs`, folds and foot-contact evaluators, derives ankle/ball targets from sampled feet and per-side load, performs a first rig solve, computes a separating plane from seven transverse slopes, fits sole clearance/heel sink, performs a second rig solve, then applies contact and returns pressure/load metadata. `footsieTrack` validates packed frame metadata and quaternion rows, interpolates quaternion channels with `Quaternion.slerpFlat`, and carries previous-load history. `frame.js` also selects the separate `footTestSolver`; its source was read, but the full frame integration/caller graph was not.
+
+Lower-level source contracts now observed include: `src/math/mesh.js` triangle-area-weighted normal accumulation and CSR topology construction (neighbor multiplicity/order are retained); `src/posing/deform.js` alias-safe scalar 3×4 affine accumulation; `src/body/rig.js` Momentum's separate 127-joint scalar FK/palette and fixed eight-influence path; `src/body/shape.js` cubic ring interpolation and scalar anatomical sculpt; `src/character/student.js` low-rank predictor/Jacobian loops; and `src/posing/correctives.js` f32-rounded pivot/kernel math. These are the current verified peel-down endpoints, not a claim that all engine callers, binary producers, or external model data have been traced.
 
 Tests inspected as source only (not executed):
-- tests/rig/body-tracks.test.mjs uses a synthetic 3-bone rig to test non-uniform stretch, helper transforms, track conversion and parent-space rebasing; it can inform a data-independent test design.
-- tests/dynamics/whole-load.test.mjs includes synthetic input-body cases for momentum, support phase, contact and residual behavior.
-- tests/dynamics/ankle-mechanics.test.mjs and tests/dynamics/series-fibre.test.mjs cover portions of ankle and fibre behavior.
-- tests/body/engine.test.mjs requires body/momentum.fmr; this conflicts with the no-MHR/private-model-asset rule and is not a portable native acceptance fixture.
+- `tests/posing/ik.test.mjs` runs fixtures for both Epic and Momentum engines; it checks link lengths, end positions, mirrored motion, stable ankle orientation, camera-elevation behavior and reset-to-input.
+- `tests/posing/solver.test.mjs` checks ground placement, shape-dependent weights, unit world rotations, segment lengths, named poses, corrective repeatability, two-foot support and arm/hand interactions.
+- `tests/motion/footsie-track.test.mjs` checks interpolation, loop continuation, measured sole clearance, stale/truncated/nonfinite tracks, explicit toe overrides, separating-plane behavior and shared-pelvis IK.
+- `tests/rig/body-tracks.test.mjs` uses a synthetic 3-bone rig to test non-uniform stretch, helper transforms, track conversion and parent-space rebasing.
+- `tests/dynamics/whole-load.test.mjs`, `ankle-mechanics.test.mjs` and `series-fibre.test.mjs` cover selected dynamics primitives. `tests/body/engine.test.mjs` requires `body/momentum.fmr`; that private/model asset is not a portable native acceptance fixture under the current asset restriction.
 
-Status after this round: Body/MHR, Rig/Pose and Dynamics are **PARTIAL**, not SOURCE-TRACED. Source code sampling and caller search do not close model-data provenance, full test oracles, presets, UI command graph, all workers, or all motion feature paths.
+Status: Body/MHR, Rig/Pose and Dynamics remain **PARTIAL**, not SOURCE-TRACED. The 31 files marked CONTENT_VERIFIED in this round are a bounded source/test slice, not the complete caller closure, producer graph, native backend oracle, or rights clearance.
 
-Humanoit source links (all pinned at b802c2a8429c640fa871c23e3491e76a5778f9f4):
-- [Application engine selection / evaluate](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/app/models.js)
-- [Momentum body rig](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/rig.js)
-- [Momentum body data loader/evaluator](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/index.js)
-- [Epic poser](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/index.js)
-- [Affine skin deformation](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/deform.js)
-- [Shape-dependent skinning table](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/skin.js)
-- [Manual joint translation](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/translate.js)
-- [Body momentum / segment inverse dynamics](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/body-momentum.js)
-- [Ground support / contact wrench](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/support-wrench.js)
-- [Causal support impulse](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/support-impulse.js)
-- [Support audit composition](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/support-audit.js)
-- [Ankle mechanics](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/ankle-mechanics.js)
-- [Body-track conversion tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/rig/body-tracks.test.mjs)
-- [Whole-load dynamics tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/dynamics/whole-load.test.mjs)
+Humanoit and upstream source links (Humanoit links pinned at `b802c2a8429c640fa871c23e3491e76a5778f9f4`):
+- [Epic engine assembly](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/epic/index.js)
+- [Epic poser / FK / solve order](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/index.js)
+- [Stance support and foot lock](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/legs.js)
+- [Arm clearance and surface relaxation](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/clearance.js)
+- [Interactive two-link / hip / torso IK](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/ik.js)
+- [Footsie support solver](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/motion/footsie-solver.js)
+- [Scalar affine skin deformation](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/deform.js)
+- [Shape-dependent skinning weights](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/skin.js)
+- [Low-rank predictor](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/character/student.js)
+- [Momentum scalar rig](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/rig.js)
+- [Pose IK tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/posing/ik.test.mjs)
+- [Solver tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/posing/solver.test.mjs)
+- [Footsie track tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/motion/footsie-track.test.mjs)
+- [Three.js r181 Quaternion source](https://github.com/mrdoob/three.js/blob/f265b19cceb299184bcc26653ad53452c4349e70/src/math/Quaternion.js)
+- [Three.js r181 Matrix4 source](https://github.com/mrdoob/three.js/blob/f265b19cceb299184bcc26653ad53452c4349e70/src/math/Matrix4.js)
+- [Three.js r181 Vector3 source](https://github.com/mrdoob/three.js/blob/f265b19cceb299184bcc26653ad53452c4349e70/src/math/Vector3.js)
+- [Three.js r181 Euler source](https://github.com/mrdoob/three.js/blob/f265b19cceb299184bcc26653ad53452c4349e70/src/math/Euler.js)
