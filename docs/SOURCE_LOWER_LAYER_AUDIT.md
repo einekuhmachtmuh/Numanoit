@@ -28,7 +28,7 @@
 | §12–§14 | MHR upstream/downstream authority boundary、no-asset correction、實際 consumers、translatePose 與 rig-export 下沉 | [BODY_RIG_POSE_DYNAMICS.md](source-audit/BODY_RIG_POSE_DYNAMICS.md) |
 | §15 | Project/model/cache format 的 writer/reader consumers（代表性樣本） | [FORMAT_STORAGE_CONSUMERS.md](source-audit/FORMAT_STORAGE_CONSUMERS.md) |
 | §16 | Hair guide/lock/dynamics/import 與 Clothing pattern/mesh/contact/backend samples | [HAIR_CLOTHING_AUDIT.md](source-audit/HAIR_CLOTHING_AUDIT.md) |
-| §17 | Body engine、Rig/Pose、Epic skin data、inverse dynamics 的第二輪 source samples | [BODY_RIG_POSE_DYNAMICS.md](source-audit/BODY_RIG_POSE_DYNAMICS.md) |
+| §17.3–§17.8 | Body/Pose scalar kernels、interactive IK、motion facade、internal PBIK retarget、external GLB/FBX adapter、seated/toe/contact、soft-body XPBD 与仍未閉合的 callers | [BODY_RIG_POSE_DYNAMICS.md](source-audit/BODY_RIG_POSE_DYNAMICS.md) |
 | §18 | Application entry、Editor ctx/gesture、Workspace/history、autosave/recovery、project storage backends | [APP_WORKSPACE_PERSISTENCE.md](source-audit/APP_WORKSPACE_PERSISTENCE.md) |
 
 原始章節編號刻意保留在分拆後的 specialist files，方便與既有 WORK_LOG 歷史對照；它們不是新的全域章節順序。
