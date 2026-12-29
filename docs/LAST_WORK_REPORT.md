@@ -2,32 +2,30 @@
 
 ## 本輪完成
 
-- 按規定先讀取 `WORKING_RULES.txt`，再讀取 `WORK_PROMPT.txt`、`DOCUMENT_MAP.md`、`WORK_STATUS.md`；接著查詢 live refs、工作索引與既有 specialist audit，沒有另建重複 source 文件。
-- Numanoit `main` 本輪開始時 HEAD：`ab0bfbcab31ac0f64a290f9154e733a95a83ac75`。Humanoit `main` 仍固定於 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`，tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`，3,097 entries（159 directories、2,938 blobs），無 source-pin drift。
-- 本輪完整讀取並核對 26 個此前未標記內容驗證的 Humanoit blobs；另重讀一個先前已驗證的 `src/posing/poses.js`。inventory 現為 112/2,938 blobs CONTENT_VERIFIED，2,826 blobs NOT_READ_IN_CENSUS，159 個 directory objects 均 TREE_TYPE_VERIFIED。
-- 在 `BODY_RIG_POSE_DYNAMICS.md` §17.8 深化 Motion/Pose source trace：`animateIdentity` stateful orchestration、內建 Idle sampler、內部 retarget FK/PBIK/analytic planted stance、外部 GLB/FBX loader/AnimationMixer/foot placement、seated capture、toe relaxation/contact、toe spring、tetrahedral tissue XPBD 及跨功能 consumers。
-- 確認 `createRetargeter` 除播放以外也由 `src/rig/body-fit.js::bodyMotionBasis` 使用；`softBodyMotion` 也由 `src/epic/torso.js` 的 sculpt preview 使用。以 indexed direct-reference list 記錄 `animateIdentity` 呼叫者，但未把搜尋索引冒充完整動態 call graph。
-- 同步 `SOURCE_FILE_INVENTORY.csv`、`SOURCE_DECOMPOSITION_PLAN.md`、`WORK_STATUS.md`、`WORK_LOG.md` 與本報告。
+- 按工作規則依序讀取 `WORKING_RULES.txt`、`docs/WORK_PROMPT.txt`、`docs/DOCUMENT_MAP.md`、`docs/WORK_STATUS.md`，再檢查 live refs、inventory、global plan、既有 specialist owner 和 recent work log。
+- Numanoit 本輪起始 live `main` HEAD：`8c3e2557a999f96f0448d7f2039ef3cd36965d0c`。Humanoit live main 仍與固定 1.4.0 pin `b802c2a8429c640fa871c23e3491e76a5778f9f4` 一致；recursive tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`，3,097 entries（159 trees / 2,938 blobs），沒有 upstream source drift。
+- 全文讀取並核對 41 個此前未標 CONTENT_VERIFIED 的 Humanoit source blobs 和 5 個完整 test blobs；每一列 path、blob SHA、role candidate、更新前狀態均與 pinned inventory 相符。另重讀已驗證的 `src/extremities/foot-contact.js`，但不重複計數。大型 `src/dynamics/engine.js`、`tests/extremities/lower-leg.test.mjs` 以連續 line ranges 完成全文讀取；未完整讀取的 `tests/platform/foot-contact.test.mjs` 沒有升級。
+- Inventory 由 112 增至 **158/2,938 CONTENT_VERIFIED**；2,780 blobs 仍為 NOT_READ_IN_CENSUS；159/159 directory rows 仍為 TREE_TYPE_VERIFIED。
+- 擴充既有 `BODY_RIG_POSE_DYNAMICS.md` §§17.8.7–17.8.10，並同步 `SOURCE_LOWER_LAYER_AUDIT.md` 路由、`SOURCE_DECOMPOSITION_PLAN.md`、`WORK_STATUS.md`、`WORK_LOG.md`。未另建重複 source audit 檔。
 
-## 主要技術判斷
+## 核心技術判斷
 
-- `animateIdentity` 是 closure-backed preview/session facade，不是底層 solver。它管理 9-value-per-joint channel、frame/time、sampler、normal scratch、face/toe/soft-body state，並分開一般 pose、deferred dynamics pose 與 project apply。
-- Built-in Idle 的 retarget path 與 external GLB/FBX path 不同：前者使用 bind-specific FK、four-pin PBIK 與 analytic planted stance；後者由 Three.js loader/AnimationMixer 取樣、骨名映射與另一套 footPlacer 完成。不能因兩者最後寫入相同 channels 就視作相同演算法。
-- PBIK 已追到 centroid/weight、pin/joint/hinge constraints、clamped quaternion rotation、subtree/full passes、un-stretch 及 endpoint reconstruction。其 temporary non-unit quaternion residual correction 是實際數值語意，不能以「quaternion 正規化即可」簡化。
-- Seated、Footsie、foot-test 是獨立 capture branches；toe relaxation、toe spring、pad contact 亦各有獨立資料與 lifetime。`createFootContact` 目前只讀到 binding/wrapper，`pad-contact` kernel 未讀。
-- Soft-body 從 27-node/48-tetra cage 追到 deformation gradient、coupled 2×2 XPBD multiplier 與 global volume correction；但材料參數、穩定性與獨立 oracle 未建立。
-- `tests/motion/retarget.test.mjs` 七項測試與 `tests/motion/playback.test.mjs` 五項測試只讀取，沒有執行；它們依賴 repository QA rig/Epic/head data，尚不能充作可攜、獨立 native acceptance oracle。
+- `lower-leg.js` 是 feature composition/binding layer，不是單一物理 solver。已拆出 material frame、24-station mesh fit、triangle-area first-order volume/flux correction、rest-position-keyed WeakMap cache、sparse snapshot invalidation、shapeCalves core/padding split、fibre/drive/time-state 和 before-IK undo / after-IK knee finish。
+- Reduced-order editor calf path（cage/tangent/modal projection/small solve/corrector/skin map）與 Dynamics Lab full-space `tissueMesh`/`calfVolume` 是兩個不同 solver。不能將兩者抽象成不分路徑的單一 calf physics class。
+- `body-momentum.js` 是 Humanoit 的 rigid-link whole-body inverse dynamics，不是 Meta Momentum body rig。Ankle two-link mechanics/series-fibre、sole/COP support audit、calf-load、probe contact、triangle seatProbe 也各有獨立資料及責任。
+- 足底至少有八個 manual/classic pad patches、十一個 enhanced plantar chambers，以及 12-zone load/COP support samples；kneeling contact 和 seated ankle limit 另有獨立 model。Manual foot rig 也不等於 Dynamics Engine 的 pad contact。
+- Dynamics Engine 的可見 ordering 已追到 pre-IK undo、two-link pose、CSR skinning、optional soft/contact、pad/chamber solve、lower-leg application、knee finish、normals/pressure output 與 history replacement。Stage ordering 和 branch bypass 是後續 native parity contract。
+- Caller search 只形成 indexed reference list，尚未證明所有 indirect/runtime/UI/worker event closure；source behavior 的 read-through 不代表生物力學有效性或參數已校準。
 
 ## 尚未完成／限制
 
-- 112/2,938 只佔 3.81%；仍有 2,826 blobs 未逐檔內容驗證，Humanoit 全 repository source audit 未完成。
-- `animateIdentity` 的 indexed direct references 尚未完成 UI event、indirect callback、worker/service、dynamic import 的上下文追蹤；`readMotion` loader caller closure亦未完成。
-- `src/extremities/lower-leg.js` 本輪只有部分讀取，不列入 CONTENT_VERIFIED；lower-leg motion/heel/contour/calf/fibre/knee submodules 未閉合。
-- `dynamics/pad-contact.js`、foot rig/pad/crease solver、完整 head/face projection/attachment，以及 Three.js GLTFLoader/FBXLoader/AnimationMixer 內部仍未追完。
-- Tissue source code comment 有 Macklin & Müller MIG 2021 attribution，但論文完整書目與公式對應未獨立核實。
-- Tests、build、runtime、benchmark、compiler、renderer 均未執行；沒有建立任何 Numanoit production C11/HLSL/Win32/D3D code，也沒有下載 Humanoit model/package/motion assets。
-- `SOURCE_DECOMPOSITION_PLAN.md` §8 global implementation-readiness gate 仍 CLOSED；Body/MHR、Rig/Pose/Motion、Dynamics 仍為 PARTIAL。
+- Humanoit 全 tree 仍有 2,780/2,938 blobs 未逐檔核讀；path candidate classification 不等於 semantic classification，SD-0 仍 IN PROGRESS。
+- Body/MHR、Rig/Pose/Motion、Dynamics 均保持 PARTIAL；`SOURCE_DECOMPOSITION_PLAN.md` §8 global implementation-readiness gate 保持 CLOSED。
+- 尚待追讀 capture/Footsie/toe contact 的完整 caller tree、UI/event/worker owner/cancel/error/late-result routes、Three.js GLTF/FBX/AnimationMixer internals、face/head path，以及所有 model-data/asset provenance and rights。
+- Calf/ankle/fibre parameters 的原始文獻與 empirical calibration 尚未獨立核實；synthetic tests 不是人體力學 ground truth。
+- 五個 test files 完整讀取但全部未執行；其餘大型 test file 不完整者未升級。沒有執行任何 Humanoit 或 Numanoit test/build/compiler/runtime/benchmark。
+- 沒有建立任何 Numanoit production C11/HLSL/Win32/D3D/runtime/build/test source；沒有下載 Humanoit/MHR model/package/assets。
 
 ## 下一步
 
-繼續依 `SOURCE_DECOMPOSITION_PLAN.md` §6 的 bounded-batch SD-0 規則讀取剩餘 blobs；Motion/Body/Dynamics 後續優先補齊 lower-leg/contact/face 的真正 kernel 與 callers/workers，再處理全 repository 其他功能與 rights/test graph。沒有 §8 全項證據前，不開始任何 production implementation。
+依 `SOURCE_DECOMPOSITION_PLAN.md` 的 bounded-batch 規則繼續 SD-0。近端優先讀取 `src/extremities/capture.js`、`src/motion/footsie-solver.js`、`src/extremities/toe-contact.js` 和其餘 foot-rig/toe relaxation dependencies，並沿 UI/event/worker 路徑關閉所有 callers；之後再按全 repository workstream order 推進其他尚未盤點的功能。不得因本輪 lower-leg/plantar slice 已下沉至 kernels 而開始 production implementation。
