@@ -2,13 +2,13 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 live main HEAD：516f5d7fa145bd6a0a2a676223bd6d82680480b8；本狀態更新前 main HEAD：85d25e621672d47e4c186d861ff56c9001db6c12。本檔更新後仍以 GitHub 實際 branch ref/read-back 為準。
+本輪開始時 live main HEAD：516f5d7fa145bd6a0a2a676223bd6d82680480b8；本狀態檔本次同步前 main HEAD：41e4e0370c2445ce693904e331147249f50ed259。本檔更新後仍以 GitHub 實際 branch ref/read-back 為準。
 目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 已確立；MHR/Momentum/Humanoit source 已追至主要資料表示與 primitive loop；Humanoit shared translatePose 已拆成 scalar operations，並確認 controlFrame 與 FK parents 必須分開；N1.1 已有七項 machine-readable vectors（新增 POSE-TRANSLATE-15），expected values 已獨立核算但尚未對 Numanoit implementation 執行；其餘 fixtures、executable oracle/test harness 與 tolerance calibration 待完成；Humanoit consumer inventory 仍 PARTIAL；animation/GLTF object graph 已分類為後續 adapter；Numanoit C/HLSL/native implementation 尚未開始。**
 
 ## 1. Repository baseline
 
 - Repository: https://github.com/einekuhmachtmuh/Numanoit
-- 本輪開始時 main HEAD 為 c180c504ee817b201ecaa042c71c2f32d104e4db；本輪 source audit、native plan、fixture JSON、WORK_LOG 和 LAST_WORK_REPORT 更新 commits 列於 LAST_WORK_REPORT.md。本狀態檔更新前 main HEAD 為 d35487444c38cde4282f08fc0a274b0696425c7a。
+- 本輪開始時 live main HEAD 為 516f5d7fa145bd6a0a2a676223bd6d82680480b8；本輪 source audit、fixture JSON、native plan、WORK_LOG 和 LAST_WORK_REPORT 的最終內容 commits 列於 LAST_WORK_REPORT.md。本狀態檔本次同步前 main HEAD 為 41e4e0370c2445ce693904e331147249f50ed259。
 - Repository tree 目前只有 README、工程規則和規劃／研究文件；沒有 Numanoit C source/header、HLSL、build script、test source、runtime executable 或已驗證的 native model profile。
 - 本輪只更新規劃與研究文件。沒有執行 MSYS2 UCRT64 build、Windows runtime、D3D11.1 device test、PE import audit、unit test 或 performance benchmark。
 - Source inspection 不等於 implementation、build 或 test pass。
@@ -79,6 +79,6 @@
 - No-MHR-asset native direction：已固定；MHR assets、NPZ/FBX/FMR1 parser/packer 不是 implementation gate。
 - MHR/Momentum upstream source inspection：PARTIAL；已直接讀 primitive headers/implementation，精確定位 joint_state.cpp inline comment error；已分開 Humanoit fixed-8 body LBS、translatePose optional CSR helper 和 4-weight export adapter。Three.js r181 quaternion normalization/vector rotation 已下沉到 scalar equations；control-frame mapping 與 FK parent 已明確分開。N1.1 七項 machine-readable vectors（含 POSE-TRANSLATE-15）已寫入並核算，但尚未對實作執行。
 - Humanoit downstream consumer inventory：PARTIAL；已確認 Body 與 Epic 共用 translatePose helper，補查 controlFrame consumers、animation/GLTF adapter boundary；仍未閉合全 repository call graph、所有 feature/UI consumers、garment/hair bridges、Epic/DNA/IK/conform branches 和 project persistence dependencies。
-- Numanoit C/HLSL/build/test implementation：NOT STARTED；NATIVE_REIMPLEMENTATION_PLAN.md §4.3 是 source wrapper 拆解規劃，不是實作；N1_CORE_FIXTURES.json 是 machine-readable specification，不是 executable test source。
+- Numanoit C/HLSL/build/test implementation：NOT STARTED；NATIVE_REIMPLEMENTATION_PLAN.md §4.3–4.4 是 source wrapper／pose-edit kernel 的去封裝規劃，不是實作；N1_CORE_FIXTURES.json 是 machine-readable specification，不是 executable test source。
 - MHR real-model vertex/visual parity：在 no-asset route 下 OUT OF SCOPE。
 - 本輪沒有執行 UCRT64 build、C tests、Windows/D3D11 runtime、PE audit 或 benchmark；沒有下載 MHR bundles、加入 model assets 或新增 runtime dependency。
