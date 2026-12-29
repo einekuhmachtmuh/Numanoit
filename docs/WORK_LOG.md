@@ -1636,3 +1636,10 @@ Continue SD-0 bounded batches and verify all remaining 2,575 Humanoit blobs; pri
 - 只有已驗證的四個空 assets 被明確判定應移除；對非空 profiles/templates/accessory records 不先假定保留或刪除，須先確立 product scope、data provenance/rights 與實際 downstream consumer。
 - 測試 source 僅讀取，未執行；未執行 build、runtime、benchmark、parity；未下載 MHR/FMR assets；未修改 Numanoit production source。
 - Humanoit SD-0 仍為 409/2,938；2,529 blobs 未讀。下一批依 bounded-batch policy 續作 SD-0，優先閉合剩餘 `src/` JSON imports、dynamic parser/writer 及其實際 consumer，再追 OOP wrapper 至 scalar loops、array offsets、allocation/ownership、thread and API boundaries。Global `SOURCE_DECOMPOSITION_PLAN.md §8` gate 仍 CLOSED，未開始 production implementation。
+
+
+## 2026-12-29 — Inventory CSV read-back correction
+
+- Post-write parsing detected a missing final quote in the 15 inventory rows added in the JSON static-data follow-up. Repaired those row terminators and re-read the complete CSV; all 3,097 rows have eight quoted fields and valid row boundaries.
+- Recomputed counts from the repaired file: 409/2,938 blobs are CONTENT_VERIFIED; 2,529 remain NOT_READ_IN_CENSUS; 159 directories are TREE_TYPE_VERIFIED. Role totals are ASSET_OR_DATA 139, RUNTIME_SOURCE 54, SOURCE_CANDIDATE 1,388, STRUCTURED_DATA_OR_MANIFEST_PENDING 21 (other role totals unchanged).
+- The 17 fully read production modules with a confirmed JSON file/data dependency are: `src/app/storage.js`, `src/platform/project-file.js`, `services/character-body/archive.mjs`, `src/epic/archive.js`, `src/body/archive.js`, `src/motion/depth-sequence.js`, `scripts/speech/metahuman.py`, `src/portrait/creator-eyes.js`, `src/content/accessories.js`, `src/content/body-presets.js`, `src/epic/design.js`, `src/motion/sitting-setup.js`, `src/portrait/head-properties.js`, `src/portrait/makeup.js`, `src/posing/templates.js`, `src/skin/creator.js` and `src/state/source.js`. This is verified subset coverage, not the whole repository.
