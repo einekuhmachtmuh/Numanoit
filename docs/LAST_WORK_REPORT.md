@@ -1,37 +1,50 @@
 # Last Work Report
 
-## 結論
+## 本輪結論
 
-本輪在全 repository audit 規劃之後，進一步補查 Humanoit 的 App engine selection、Momentum body rig、Epic pose/deform pipeline 與 whole-body inverse-dynamics/support path，並將 source-level evidence 寫入 SOURCE_LOWER_LAYER_AUDIT.md §17。
+本輪在既有 source decomposition gate 下完成兩部分研究：
 
-這些工作仍屬 source analysis；Body/MHR、Rig/Pose、Dynamics 均標示 PARTIAL，沒有任何 Numanoit production implementation 開始。
+1. 第二輪 Body/Rig/Pose/Dynamics source trace，已寫入 SOURCE_LOWER_LAYER_AUDIT.md §17，並把相關 workstream 狀態標記為 PARTIAL。
+2. 建立 Humanoit pinned tree 的 path-based file inventory ledger：SOURCE_FILE_INVENTORY.csv，共 3,097 rows。但所有 file rows 均標記 NOT_READ_IN_CENSUS，因此這只是 SD-0 的初步角色候選盤點，不是內容驗證或完整 source audit。
 
-## 查核基準
+Numanoit production implementation 仍未開始；no-compression policy 維持不變。
 
-- Numanoit repo: https://github.com/einekuhmachtmuh/Numanoit
-- 本輪 source-analysis 更新前 main HEAD：68d60f9c793a2ebf9347684961ba2a9b5d6a4315
-- 本輪 source-analysis 更新前 tree：08be775d14997d25c730c976947edea994c0ee50
-- Humanoit source pin：azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4
-- Humanoit tree census: 3,097 entries, not truncated; full source audit still PARTIAL.
+## Source baseline
 
-## New source findings
+- Humanoit 1.4.0 commit：b802c2a8429c640fa871c23e3491e76a5778f9f4
+- Humanoit root tree：9f87847df26956b0fce3f41dcf651f7eb47c0d71
+- Tree：3,097 entries；159 directories；2,938 blobs；API response not truncated.
+- Numanoit main HEAD before this SD-0 documentation commit: 6bb2764707d128faf0a4ae8e12c02411eaf5b170
 
-1. src/app/models.js has two distinct engine routes: Epic and Momentum. Do not unify their model data contracts by assumption.
-2. Momentum src/body/rig.js uses 127-joint state, sparse parameter rows, 750 corrective features, 3,000 ReLU hidden values, 3×4 affine palette and up to 8 skin influences.
-3. Epic src/posing/index.js contains hierarchical pose forward transforms, affine skin palette, sparse weighted deformation, corrective processing, foot-lock, arm-clearance, surface-relief and ground correction. src/posing/skin.js uses a separate 54,412-vertex / 342-bone / 243,038-entry shape-dependent skin table with 16 Float32 coefficients per entry.
-4. Whole-body support audit composes bindBody, finite-difference body momentum, centred momentum, causal normal support, nonlinear sole pressure/CoP distribution, friction-cone traction, ankle mechanics and explicit residual reporting.
-5. Several selected callers and tests were identified; the source audit is still incomplete and none of these tests was run.
+## New Body/Rig/Pose/Dynamics findings
 
-## Important model-data restriction
+- App has distinct Epic and Momentum engine branches.
+- Momentum rig: 127 joints, 127×7 local channels, sparse parameter rows, 750 corrective features into 3,000 ReLU hidden scalars, 3×4 affine skin palette, up to 8 influences per vertex.
+- Epic poser: hierarchical forward transforms, bind-relative affine palette, sparse weighted deform, correctives, foot lock, arm clearance, surface relief and ground correction; separate 54,412-vertex / 342-bone shape-dependent skin table.
+- Support audit: bindBody → bodyMomentum → centredMomentum → normalSupport → groundSupport → ankleWork/solveAnkle; explicit contact/friction constraints and residuals.
+- FMR1 body/momentum.fmr is excluded; Epic skin-v1.bin provenance/rights remain open. Tests were inspected only, not executed.
+- Details: SOURCE_LOWER_LAYER_AUDIT.md §17.
 
-tests/body/engine.test.mjs requires body/momentum.fmr, which is excluded under the no-MHR/private model asset rule. The Epic posing/skin-v1.bin is also a model-data dependency whose generation and redistribution provenance remain unresolved. Neither may be copied into Numanoit. Native validation must use Numanoit-owned synthetic/procedural datasets and independent oracles.
+## SD-0 inventory
 
-## Updated docs
+- Added SOURCE_FILE_INVENTORY.csv: all 3,097 tree objects with path/type/mode/SHA/size, provisional role label, rule basis and NOT_READ_IN_CENSUS status.
+- Candidate counts: 1,449 source; 743 tests; 389 scripts/tools; 96 docs/legal; 136 assets/data; 75 UI/styles; 21 build/manifest; 25 structured data pending; 4 empty markers; 159 directories.
+- Role assignments are based on path/extension, not file content. The 0 UNKNOWN_PENDING count means every entry received a candidate label, not that all semantics were identified.
+- Next SD-0 work: review file contents, identify generated/obsolete/vendor/source roles, map runtime sources and scripts to actual workflows/callers/tests/assets/license.
 
-- SOURCE_LOWER_LAYER_AUDIT.md: added §17 with engine separation, rig/pose scalar path, model data and support inverse-dynamics flow.
-- SOURCE_DECOMPOSITION_PLAN.md: Body/MHR, Rig/Pose and Dynamics coverage updated to PARTIAL with remaining closure.
-- WORK_STATUS.md: source-analysis baseline and coverage updated.
-- WORK_LOG.md: appended this round.
-- LAST_WORK_REPORT.md: refreshed handoff.
+## Updated files this round
 
-The global implementation-readiness hard gate remains active. No Numanoit production source/build/test code was added. No tests, UCRT64 build, Windows/D3D runtime, Blender round-trip, or 7-Zip invocation was performed.
+- SOURCE_FILE_INVENTORY.csv (new).
+- SOURCE_DECOMPOSITION_PLAN.md (inventory ledger and content-verification gate wording).
+- DOCUMENT_MAP.md (inventory responsibility/index).
+- WORK_STATUS.md (SD-0 status).
+- WORK_LOG.md (append-only record).
+- LAST_WORK_REPORT.md (handover).
+
+## Not done
+
+- No C11/HLSL/runtime/build/test source or production code.
+- No Numanoit tests executed; no UCRT64 build; no Windows/D3D runtime; no PE audit; no Blender executable round-trip.
+- No 7-Zip invocation or converter script.
+- No MHR/private model assets downloaded/read.
+- Global implementation-readiness gate remains closed.

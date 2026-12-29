@@ -22,6 +22,7 @@
 | docs/FEATURE_SCOPE_OPTIONS.md | Option B 等產品範圍決策、必要／延後／排除 workflow | 不定義 C API、source semantics 或實作階段細節 |
 | docs/TRANSLATE.md | Humanoit 全 repo 結構、功能與依賴總覽、browser/platform 替換、授權和 build/distribution 研究 | 不保存逐函式演算法 trace 或跨模組 audit completion matrix |
 | docs/SOURCE_DECOMPOSITION_PLAN.md | Humanoit 全 repository inventory、跨 feature source/call graph、OOP/framework 下沉工作包、審計狀態與 implementation-readiness gate | 不重複各模組詳細數學／格式規格；不表示 audit 已完成 |
+| docs/SOURCE_FILE_INVENTORY.csv | Pinned Humanoit tree 逐項 path/object/SHA/size/初步角色候選清冊；標示尚未閱讀的內容狀態 | 不代表 path-based role candidate 已經 content-verified，也不記錄完整 call graph 或 license clearance |
 | docs/SOURCE_LOWER_LAYER_AUDIT.md | Humanoit 下游實際 caller/callee、feature consumer、legacy FMR1 data layout、Three.js responsibility 與 downstream algorithm evidence | 不擁有 Meta MHR/PyMomentum primitive 的唯一詳細規格 |
 | docs/MHR_SOURCE_TRACE_PLAN.md | Meta MHR pure-Torch、PyMomentum-backed path、Momentum C++ primitive 的實際 source semantics，以及三條 evaluator 的差異 | 不定義 Numanoit C API、不代表 parity、不要求下載 assets |
 | docs/NATIVE_REIMPLEMENTATION_PLAN.md | No-asset Numanoit C11 flat-data architecture、profile/workspace/kernel contract、CPU/GPU boundary、N0–N8 technical work and gates | 不重述上游 source audit；不代表 native source 已實作 |
@@ -48,7 +49,7 @@
 |---|---|---|
 | 產品範圍、功能新增／刪除／延後、parity | FEATURE_SCOPE_OPTIONS.md、IMPLEMENT_PLAN.md | TRANSLATE.md、實際 UI/call sites、license |
 | Humanoit repo、package、browser API、platform replacement、build/deployment | TRANSLATE.md、SOURCE_DECOMPOSITION_PLAN.md | SOURCE_LOWER_LAYER_AUDIT.md、完整 imports/callers、IMPLEMENT_DETAIL.md |
-| 全 repo source audit、OOP 去封裝、工作包追蹤、實作前 gate | SOURCE_DECOMPOSITION_PLAN.md | TRANSLATE.md、SOURCE_LOWER_LAYER_AUDIT.md、所有 specialist source docs/tests |
+| 全 repo source audit、OOP 去封裝、工作包追蹤、實作前 gate | SOURCE_DECOMPOSITION_PLAN.md、SOURCE_FILE_INVENTORY.csv | TRANSLATE.md、SOURCE_LOWER_LAYER_AUDIT.md、所有 specialist source docs/tests |
 | MHR/PyMomentum/Momentum 算法、TRS、quaternion、FK、skin、corrective | MHR_SOURCE_TRACE_PLAN.md | pinned Meta/Humanoit source、SOURCE_LOWER_LAYER_AUDIT.md、numeric fixtures |
 | Humanoit body downstream feature／call graph／legacy data | SOURCE_LOWER_LAYER_AUDIT.md | 完整 app entry points、indirect callers、asset/schema owners、tests |
 | Native C11 body kernels、OOP 剝除、SoA/CSR、workspace、profile | NATIVE_REIMPLEMENTATION_PLAN.md、IMPLEMENT_DETAIL.md | MHR_SOURCE_TRACE_PLAN.md、SOURCE_LOWER_LAYER_AUDIT.md、NAMING_CONVENTIONS.md |

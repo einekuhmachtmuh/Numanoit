@@ -8,7 +8,7 @@
 
 - Humanoit repository：azakhary/humanoit。
 - 本輪 pinned source：Humanoit 1.4.0，commit b802c2a8429c640fa871c23e3491e76a5778f9f4（release commit，2026-12-27）。
-- Recursive tree：3,097 entries，159 directories，2,938 blobs，API 回應 truncated=false。
+- Recursive tree：3,097 entries，159 directories，2,938 blobs，API 回應 truncated=false；Humanoit root tree SHA：9f87847df26956b0fce3f41dcf651f7eb47c0d71。
 - Tree census：src/ 1,453 files；tests/ 743；scripts/ 388；services/ 80；public/ 150；docs/ 39。以上是 tree metadata 統計，不代表每份檔案已閱讀。
 
 所有 3,097 個 tree entries 都必須進行用途分類；所有會影響核准產品功能、資料格式、依賴、security、build 或 redistribution 的 runtime source、scripts、tests、assets manifest 與 service entry points 必須追到實際 producer/consumer。對圖片、模型、字型或其他大型資產不要求逐 byte 逆向，但必須列出 manifest、用途、hash/version、來源與授權狀態；不能因 tree 已枚舉就視為完成。
@@ -103,7 +103,7 @@ The statuses deliberately distinguish a directory census from source-level under
 
 | Package | Order / dependency | Output |
 |---|---|---|
-| SD-0 | Start here; fixed source pin | inventory manifest for all repository entries, classification labels, file-to-feature mapping, source/test/assets/rights index |
+| SD-0 | Start here; fixed source pin | path-based inventory ledger for all entries (created; provisional); then content-verified roles, file-to-feature mapping, source/test/assets/rights index |
 | SD-1 | After SD-0 | app entry, commands, UI, settings, preferences, gesture and lifecycle graph |
 | SD-2 | Body/MHR plus Head/Face | lower-level algorithm and data flow; upstream reference differences; self-owned synthetic fixture specifications |
 | SD-3 | Hair authoring/render/motion | guide geometry, frame transport, strand hierarchy, groom state, workers, shaders, solver interfaces, persistence |
@@ -139,7 +139,7 @@ If a field cannot be established, mark UNKNOWN / PENDING; do not fill it using w
 **No Numanoit production source implementation may begin before this gate passes.** This includes C11 runtime modules, HLSL, renderer shell, application shell, format parser/writer, solver modules, build integration and executable tests. This hard stop replaces earlier notes that allowed the Win32 shell or static renderer to be developed in parallel with source audit.
 
 Gate requirements:
-1. All 3,097 entries in the pinned Humanoit tree have a role classification (runtime source, build/source generator, test, document, asset/data, license/notice, third-party/vendor, deployment/tool, or obsolete/unknown with explanation).
+1. All 3,097 entries in the pinned Humanoit tree have a content-verified role classification (runtime source, build/source generator, test, document, asset/data, license/notice, third-party/vendor, deployment/tool, or obsolete/unknown with explanation). The CSV path/extension role candidates and NOT_READ_IN_CENSUS markers are not sufficient to pass this requirement.
 2. Every workflow required by approved Option B has mapped entry points, direct/indirect callers, state/data owners, readers/writers, worker/service boundaries, actual third-party consumers, and relevant tests.
 3. All computational stages intended for native replacement have been reduced to inspectable algorithms and primitive data operations, with units, coordinate spaces, ordering, precision, error cases and ownership specified.
 4. All OOP/framework wrappers on those paths have been classified as data model, algorithm, renderer adapter, UI adapter, resource owner or external integration; hidden state and allocation/lifetime requirements are explicit.
@@ -161,10 +161,21 @@ The gate does not require reproducing every optional marketing, telemetry, comme
 
 ## 10. Current state
 
-- Humanoit pinned tree census: COMPLETE; source content/call graph audit: PARTIAL.
+- Humanoit pinned tree census: COMPLETE; path-based inventory ledger CREATED / provisional; content-verified role classification and source/call graph audit: PARTIAL.
 - Body/MHR: PARTIAL; Momentum and Epic engine paths now have additional lower-layer samples, but model-data provenance, all callers and independent fixtures remain open.
 - Rig/Pose/Motion and Dynamics: PARTIAL; scalar/array and numeric solver samples exist, but full workflows are not closed.
 - Hair and Clothing: INITIAL SAMPLE; detailed source tracing remains to be done.
 - All other workstreams: INITIAL SAMPLE / PARTIAL as in the coverage register.
 - Numanoit production C/HLSL/build/test/runtime implementation: NOT STARTED.
 - Compression/decompression in Numanoit: EXCLUDED; external archive conversion: PROPOSED, not implemented.
+
+ 
+### 1.1 Machine-readable inventory ledger (SD-0, provisional)
+
+- Ledger: [SOURCE_FILE_INVENTORY.csv](SOURCE_FILE_INVENTORY.csv)
+- Rows: 3,097, including all 159 Git tree objects (directories) and 2,938 blobs (files); each row includes path, Git object type/mode/SHA, size where applicable, role candidate, classification basis and content-review status.
+- The current role candidate has been assigned by repository path, filename convention and file extension. It is a first-pass inventory aid, not semantic classification from reading all file contents.
+- All file rows currently carry NOT_READ_IN_CENSUS. Therefore role_candidate does not prove runtime/source-generator/test/asset/license semantics; each in-scope file still needs content review and caller/build/manifest linkage.
+- Current candidate-role counts across all rows: DIRECTORY 159; SOURCE_CANDIDATE 1,449; TEST_SOURCE_OR_FIXTURE 743; SCRIPT_OR_TOOL 389; DOCUMENTATION_OR_LEGAL 96; ASSET_OR_DATA 136; UI_ENTRY_OR_STYLESHEET 75; BUILD_DEPLOYMENT_OR_MANIFEST 21; STRUCTURED_DATA_OR_MANIFEST_PENDING 25; EMPTY_DIRECTORY_MARKER 4. Sum = 3,097. These groups include both file and directory rows as noted; e.g. SCRIPT_OR_TOOL includes its directory entry.
+- UNKNOWN_PENDING = 0 in this first-pass path/extension assignment. This only means every tree row received a candidate label; it does not mean that every semantic role is known or global gate requirement 1 has passed.
+- SD-0 remains IN PROGRESS: resolve role candidates by reading file contents, identify generated/obsolete/vendor files, map sources to workflows, and establish asset/third-party rights. Never upgrade NOT_READ_IN_CENSUS to reviewed without evidence.

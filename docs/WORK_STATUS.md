@@ -30,9 +30,10 @@
 ## 3. Humanoit source baseline and census
 
 - Humanoit 1.4.0 source pin：azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4。
-- Recursive tree：3,097 entries、159 directories、2,938 blobs，API 回應未截斷。
+- Recursive tree：3,097 entries、159 directories、2,938 blobs，API 回應未截斷；tree SHA 9f87847df26956b0fce3f41dcf651f7eb47c0d71。
 - Directory counts：src 1,453；tests 743；scripts 388；services 80；public 150；docs 39 files。
-- Tree enumeration 完整只表示可取得的目錄項目已列舉；不代表 3,097 entries 已逐檔閱讀、分類或追完 caller graph。
+- 已新增 SOURCE_FILE_INVENTORY.csv，含 3,097 rows 的 path-based role candidates、Git object SHA/size 與 NOT_READ_IN_CENSUS 狀態。候選分類尚未經逐檔內容驗證。
+- Tree enumeration 完整只表示可取得的目錄項目已列舉；不代表 3,097 entries 已逐檔閱讀、語意分類或追完 caller graph。
 - 每個 workstream 的實際 coverage 由 SOURCE_DECOMPOSITION_PLAN.md 維護。
 
 ## 4. Source work completed in this round
@@ -102,7 +103,7 @@ A directory census, search result or sample file does not qualify as SOURCE-TRAC
 
 **P0 — SD-0: full file-role inventory and feature mapping**
 
-1. Create a machine-readable or table-based inventory for all pinned Humanoit tree entries, classifying runtime source, source generator, test, document, asset/data, license/notice, third-party/vendor, deployment/tool or obsolete/unknown with rationale.
+1. Review every row in SOURCE_FILE_INVENTORY.csv; replace path-based candidate labels with content-verified roles, classify generated/obsolete/vendor entries and document rationale. Map every entry to its feature/workflow or explain exclusion.
 2. Map every runtime source and script to actual workflow, imports/callers, test, asset/data inputs and package/build dependency. Follow function references, callbacks, event bus, workers, dynamic imports and generated tables; simple text search is not enough.
 3. Continue app entry/UI/controller/command tracing, including state mutation, undo/redo, autosave/recovery, localStorage and IndexedDB migrations.
 4. Close Hair and Clothing from the sample source lists through every exported function, caller, writer/reader, tests and worker/service dependency.
@@ -116,8 +117,8 @@ A directory census, search result or sample file does not qualify as SOURCE-TRAC
 - Option B: APPROVED.
 - No-MHR-asset native direction: FIXED.
 - Numanoit no-compression policy: FIXED at planning level; no runtime compression source exists.
-- Humanoit pinned tree enumeration: COMPLETE.
-- Humanoit full source/call-graph audit: PARTIAL.
+- Humanoit pinned tree enumeration: COMPLETE; path-based candidate inventory created; content-verified role classification still PARTIAL.
+- Humanoit full source/call-graph audit: PARTIAL; SD-0 candidate ledger exists but content validation / file-to-feature mapping remain open.
 - Hair/Clothing complete trace: NOT COMPLETE; INITIAL SAMPLE only.
 - MHR/body consumer inventory: PARTIAL; Momentum and Epic paths remain distinct; body/momentum.fmr-based test data is excluded; existing N1.1 machine-readable fixtures are specifications, not executable tests.
 - Rig/Pose and Dynamics lower-layer source samples: PARTIAL; existing Humanoit tests were inspected, not executed.
@@ -136,3 +137,11 @@ A directory census, search result or sample file does not qualify as SOURCE-TRAC
 - Support audit path 已追到 bindBody → bodyMomentum → centredMomentum → normalSupport → groundSupport → ankleWork/solveAnkle；normal pressure/CoP/traction and residual remain explicit.
 - tests/body/engine.test.mjs requires body/momentum.fmr, excluded under no-MHR/private-model-asset rule. Synthetic independent tests must replace it for native verification.
 - Detailed source evidence is in SOURCE_LOWER_LAYER_AUDIT.md §17; this remains PARTIAL and no tests were run.
+
+ 
+## 11. SD-0 path-based inventory ledger
+
+- Created docs/SOURCE_FILE_INVENTORY.csv from the pinned 1.4.0 recursive tree.
+- 3,097 rows total: 159 tree objects and 2,938 blobs. Fields: path, object type, mode, object SHA, size bytes, role candidate, classification basis, content review status.
+- Candidate roles: 1,449 source candidates; 743 test/fixture candidates; 389 script/tool candidates; 96 documentation/legal candidates; 136 asset/data candidates; 75 UI entry/style candidates; 21 build/manifest candidates; 25 structured-data/manifest-pending; 4 empty-directory markers; 159 directories.
+- All file rows are explicitly marked NOT_READ_IN_CENSUS. These categories are path/extension hints, not verified semantics. SD-0 remains in progress.

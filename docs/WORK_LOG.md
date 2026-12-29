@@ -562,3 +562,13 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - Updated WORK_STATUS and LAST_WORK_REPORT.
 - Full app command/preset/undo/persistence graph, model asset provenance, all IK/animation/motion callers, full dynamics-engine state machine and independent numerical oracles remain open.
 - No Numanoit C/HLSL/runtime/build/test code, no UCRT64 build, no runtime tests, and no 7-Zip invocation occurred.
+
+ 
+## 2026-12-29 — SD-0 path-based source inventory created
+
+- Re-fetched the pinned Humanoit 1.4.0 recursive tree at commit b802c2a8429c640fa871c23e3491e76a5778f9f4; verified tree SHA 9f87847df26956b0fce3f41dcf651f7eb47c0d71, 3,097 entries, 159 directories, 2,938 blobs, not truncated.
+- Generated docs/SOURCE_FILE_INVENTORY.csv with 3,097 rows and Git object metadata (path, type, mode, SHA, size), provisional role candidate, classification basis and NOT_READ_IN_CENSUS marker.
+- The role candidates were assigned using paths/extensions only; no claim that every file's semantic purpose, generated status, runtime use, asset provenance or license has been verified.
+- Candidate counts: DIRECTORY 159; SOURCE_CANDIDATE 1,449; TEST_SOURCE_OR_FIXTURE 743; SCRIPT_OR_TOOL 389; DOCUMENTATION_OR_LEGAL 96; ASSET_OR_DATA 136; UI_ENTRY_OR_STYLESHEET 75; BUILD_DEPLOYMENT_OR_MANIFEST 21; STRUCTURED_DATA_OR_MANIFEST_PENDING 25; EMPTY_DIRECTORY_MARKER 4; UNKNOWN_PENDING 0.
+- Updated SOURCE_DECOMPOSITION_PLAN.md, DOCUMENT_MAP.md and WORK_STATUS.md. SD-0 remains in progress until content verification and file-to-feature mapping are complete.
+- No production code, tests, builds, archive conversion, or 7-Zip invocation performed.
