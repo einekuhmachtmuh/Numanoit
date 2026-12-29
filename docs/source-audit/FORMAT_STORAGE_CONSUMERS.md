@@ -8,7 +8,7 @@
 
 ---
 
-### 15. Project / model / cache formats and their consumers (2026-12-29)
+## 15. Project / model / cache formats and their consumers (2026-12-29)
 
 This section records the lower-level writer/reader boundary found during the format pass. It does not close the global Humanoit consumer inventory.
 
