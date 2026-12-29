@@ -119,9 +119,18 @@ The statuses deliberately distinguish a directory census from source-level under
 
 Do not skip ahead because one subsystem looks easier. Work packages can run in parallel only when their source dependencies and data contracts are independent; the implementation gate remains global.
 
+SD-0 execution policy: process bounded directory batches against the fixed tree/commit, rather than treating the inventory as a one-time filename exercise. Prioritize root manifests/build configuration and entry points, then required Option B source workflows and their dependencies, followed by services/platform code, scripts/generators, tests/fixtures, assets/manifests/rights, and remaining documentation/vendor/obsolete content. For each batch, read each selected blob in full, record its exact path and blob SHA, classify its semantic role, connect it to its producer/caller/consumer/test or explain why it has none, and update only the corresponding inventory rows. A path/extension guess, search excerpt, directory listing or source link is not CONTENT_VERIFIED. Keep uninspected blobs as NOT_READ_IN_CENSUS; update coverage counts only after a complete read-back check. This batching policy does not weaken gate §8.1: every blob must eventually receive a content-verified role or an evidence-backed obsolete/unknown explanation.
+
 ## 7. Per-module evidence record
 
 Every source module or indivisible feature slice gets an entry with:
+- an explicit peel-down chain: user action/entry point → feature controller → adapter/wrapper → orchestration → algorithm → math/geometry primitive → scalar operation, array loop, memory movement or opaque external boundary; include exact path/symbol at each observed edge;
+- a role label for each layer: UI/authoring, state transition, data conversion, algorithm, cache, renderer adapter, resource owner, worker/service transport or external dependency. Do not infer roles from names alone;
+- the terminal operation actually observed. For an opaque, generated, native, GPU or proprietary boundary, state what cannot be inspected and mark the unresolved scope rather than claiming the source has been traced to the bottom;
+- for mathematical kernels: formulas, loop/order of accumulation, data layout/stride/indexing, precision, units, coordinate frame, normalization, epsilon and degenerate/NaN behavior, plus all relevant callers;
+- for OOP/framework removal: separate stored state from behavior, expose hidden closure/object state and lifecycle, identify allocation/copy/cache behavior, and test whether the same primitive is used by all backends before proposing a shared kernel;
+- for CPU/GPU paths: trace CPU preparation, upload/layout, bindings, shader inputs, per-stage operations, synchronization and output consumers; shader text alone is not a complete rendering contract;
+- for asynchronous paths: trace callback/event registration, worker messages, cancellation, completion/error propagation, ownership transfer and persistence effects.
 - source repository, commit, path and exact symbol/range;
 - user-visible workflow and all entry points;
 - caller/callee graph including tests, workers, callbacks and dynamic paths;
@@ -162,7 +171,7 @@ The gate does not require reproducing every optional marketing, telemetry, comme
 
 ## 10. Current state
 
-- Humanoit pinned tree census: COMPLETE; first content-verified slice is 54/2,938 blobs and all 159 directory types are verified; remaining file-role/content audit and source/call graph audit: PARTIAL.
+- Humanoit pinned tree census: COMPLETE; first content-verified slice is 55/2,938 blobs and all 159 directory types are verified; remaining file-role/content audit and source/call graph audit: PARTIAL.
 - Application/Editor/Workspace: PARTIAL; entry dispatch, mutable ctx, gesture transaction, undo/redo, autosave/recovery and project storage backends have representative source traces; all event/command callers and races remain open.
 - Body/MHR: PARTIAL; Momentum and Epic engine paths now have additional lower-layer samples, but model-data provenance, all callers and independent fixtures remain open.
 - Rig/Pose/Motion and Dynamics: PARTIAL; scalar/array and numeric solver samples exist, but full workflows are not closed.
@@ -178,8 +187,8 @@ The gate does not require reproducing every optional marketing, telemetry, comme
 - Rows: 3,097, including all 159 Git tree objects (directories) and 2,938 blobs (files); each row includes path, Git object type/mode/SHA, size where applicable, role candidate, classification basis and content-review status.
 - The current role candidate has been assigned by repository path, filename convention and file extension. It is a first-pass inventory aid, not semantic classification from reading all file contents.
 - Directory rows: all 159/159 tree objects now carry TREE_TYPE_VERIFIED, based on the pinned recursive tree object type; this verifies directory identity only, not descendants' semantic content.
-- Blob rows: 54/2,938 carry CONTENT_VERIFIED after full content reads (the initial 23 root/policy/HTML/build/CI files, 19 Companion source/launcher/build files, five community entries, and seven Humanoit cloth service/backend/setup files); the remaining 2,884 blobs remain NOT_READ_IN_CENSUS.
-- The 54 content-reviewed files include the root HTML/build/CI policy set, Companion HTTP/browser/MCP integration and platform launch/build scripts, community guide/placeholders, plus Humanoit cloth-bake service, garment orchestration, Warp/CUDA/MLX adapters and setup scripts. Their semantic findings are recorded in TRANSLATE.md §6 and §13.4; selected downstream callers are traced but the remaining 2,884 blob roles and full workstream graphs remain open.
+- Blob rows: 55/2,938 carry CONTENT_VERIFIED after full content reads (the initial 23 root/policy/HTML/build/CI files, 19 Companion source/launcher/build files, five community entries, and seven Humanoit cloth service/backend/setup files); the remaining 2,883 blobs remain NOT_READ_IN_CENSUS.
+- The 54 content-reviewed files include the root HTML/build/CI policy set, Companion HTTP/browser/MCP integration and platform launch/build scripts, community guide/placeholders, plus Humanoit cloth-bake service, garment orchestration, Warp/CUDA/MLX adapters and setup scripts. Their semantic findings are recorded in TRANSLATE.md §6 and §13.4; selected downstream callers are traced but the remaining 2,883 blob roles and full workstream graphs remain open.
 - Current role-candidate counts across all rows: ASSET_OR_DATA 136; BUILD_DEPLOYMENT_OR_MANIFEST 19; DIRECTORY 159; DOCUMENTATION_OR_LEGAL 98; EMPTY_DIRECTORY_MARKER 4; SCRIPT_OR_TOOL 389; SOURCE_CANDIDATE 1,449; STRUCTURED_DATA_OR_MANIFEST_PENDING 25; TEST_SOURCE_OR_FIXTURE 743; UI_ENTRY_OR_STYLESHEET 75. Sum = 3,097. These groups include both file and directory rows as noted.
 - UNKNOWN_PENDING = 0 in this first-pass path/extension assignment. This only means every tree row received a candidate label; it does not mean that every semantic role is known or global gate requirement 1 has passed.
-- SD-0 remains IN PROGRESS: the first root/control-plane/cloth-backend content pass is recorded above; next classify the remaining 2,884 blob contents, identify generated/obsolete/vendor files, map sources to workflows, and establish asset/third-party rights. Never upgrade NOT_READ_IN_CENSUS to reviewed without evidence.
+- SD-0 remains IN PROGRESS: the first root/control-plane/cloth-backend content pass is recorded above; next classify the remaining 2,883 blob contents, identify generated/obsolete/vendor files, map sources to workflows, and establish asset/third-party rights. Never upgrade NOT_READ_IN_CENSUS to reviewed without evidence.
