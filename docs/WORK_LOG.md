@@ -1047,3 +1047,65 @@ All test files above were read but not executed. No passing test result is claim
 - Fully read `src/app/editor.js` (1,079 lines) and close motion controller lifecycle through full project-switch, tab-switch, URL dispatch, draw/refresh and event paths. Then fully read the caller modules already identified: `preview-toolbar.js`, `settings/session.js`, `projects.js`, `parts.js`, `foot-tests.js`, `automation/controls.js`, and relevant export/hair package paths; trace indirect callbacks and async job cleanup.
 - Continue into `prompted.js`, `performance-take.js`, `face-capture.js`, external loader dependency semantics, and preview error/cancel/late-result branches. Only full-read SHA-matched blobs may be promoted.
 - Continue bounded SD-0 batches; the remaining 2,721 blobs still require semantic role classification and mapping. Do not implement until every §8 requirement passes.
+
+
+## 2026-12-29 — Motion callers, face/depth services and hair lock/portrait lower layers
+
+### Source baseline and coverage
+- Re-read the current project startup instructions and latest handoff; Numanoit task-start main HEAD was `22f5ea7644772bbec5676acbe702d37d454a9cab`.
+- Humanoit remains pinned to 1.4.0 `b802c2a8429c640fa871c23e3491e76a5778f9f4`; no pin drift. Pinned tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`, 3,097 entries = 159 directories + 2,938 blobs.
+- Starting from the already verified 210-source/test checkpoint, this continuation fully read and SHA-verified 67 additional blobs. The latest inventory read-back after these promotions showed 277/2,938 CONTENT_VERIFIED, 2,661 NOT_READ_IN_CENSUS, and 159/159 TREE_TYPE_VERIFIED directories. The CSV, not hand-counted source names, is the authority.
+- Inventory rows were promoted only after full content reads and exact pinned blob SHA checks. Partial reads/search excerpts were not promoted.
+
+### Newly full-read paths (grouped; exact blob SHAs in SOURCE_FILE_INVENTORY.csv)
+
+**Motion facade and full editor caller path**
+- `src/app/motion.js`, `src/app/sequence-panel.js`, `src/app/voice-panel.js`, `src/motion/preview-cache.js`, `src/motion/routines.js`, `src/motion/sequences.js`, `src/motion/voice.js`.
+- `src/app/editor.js` (all 1,079 lines), `src/app/preview-toolbar.js`, `src/app/settings/session.js`, `src/app/projects.js`, `src/app/parts.js`, `src/app/foot-tests.js`, `src/automation/controls.js`, `src/app/dialogs.js`, `src/app/shell.js`.
+
+**Face, depth, prompted motion, Companion and voice**
+- `src/app/prompt-panel.js`, `src/motion/performance-take.js`, `src/motion/face-performance.js`, `src/app/face-capture.js`, `src/app/performance-detector.js`, `src/app/performance-media.js`, `src/app/depth-capture.js`.
+- `src/motion/prompted.js`, `src/app/package-install.js`, `src/platform/companion.js`, `src/hair-studio/locks/package.js`, `src/hair-studio/locks/package-worker.js`, `src/app/export.js`, `src/motion/depth-sequence.js`, `src/motion/depth-tracker.js`, `services/motion-prompt.mjs`, `src/hair-studio/locks/game.js`, `src/hair-studio/locks/game-clip.js`.
+- `services/speech.mjs`, `scripts/speech/metahuman.py`, `src/platform/web/companion.js`; companion `native.mjs`, `server.mjs` and `main.mjs` had already been full-read and SHA-verified in earlier work.
+
+**Hair numerical kernels and game/portrait conversion**
+- `src/hair-studio/locks/motion.js`, `friction.js`, `motion-contact.js`, `src/hair-studio/dynamics.js`, `contact.js`, `scalp-field.js`.
+- `src/hair-studio/locks/game-core.js`, `cards.js`, `game-rig.js`, `game-glb.js`, `live.js`, `frames.js`, `portrait-strands.js`, `render-geometry.js`, `cards-atlas.js`, `portrait-pose.js`, `portrait-programs.js`, `view-bins.js`, `support.js`, `game-portrait.js`, `portrait-bake.js`, `portrait-player.js`.
+
+**Test source inspection only**
+- `tests/motion/face-performance.test.mjs`, `tests/motion/depth.test.mjs`, `tests/motion/voice.test.mjs`, `tests/platform/motion-prompt.test.mjs`.
+- `tests/hair-studio/lock-motion.test.mjs`, `tests/hair-studio/lock-friction.test.mjs`, `tests/hair-studio/portrait-pose.test.mjs`, `tests/hair-studio/portrait-player.test.mjs`.
+- These test files were read completely and promoted as CONTENT_VERIFIED test source, but no test was executed.
+
+### New lower-layer findings
+
+1. **Motion facade and state lifetimes:** `motionPlayback(ctx)` is an application coordinator, not the motion kernel. Full editor/caller reads show it is created once for active editor context; project switches park document/origin/history/tab state separately from motion runtime; tab/engine changes conditionally stop or resume routine/clip playback. Preview toolbar and `dialogs.js::ctx.events` route Space/Escape to motion commands. Session preferences, project state, player, preview worker, capture, contact history, Assistant review and still/export each have distinct owners and cancellation boundaries.
+2. **Source branch separation:** procedural Idle (body 30 Hz / face 60 Hz); five-second routine composition; GLB/FBX AnimationMixer adapter; Creator paired body/face sequences + CSV interpolation; worker-baked preview cache; contact analysis history; deterministic body bake; face landmark capture; depth sequence tracking; prompted GLB; optional Companion voice. These branches share a UI facade, not an interchangeable solver or common clock.
+3. **Face performance:** MediaPipe detector output is an input adapter. Humanoit computes head-local measures normalized by eye span, binds named measurements to model raw channels, applies rest calibration, suppression and temporal filtering, then records Float32 channels (current model path has 263 channels). MediaPipe model/runtime and raw channel mapping provenance are external/data boundaries.
+4. **Depth sequence:** little-endian Uint16 depth raster in mm; bilinear sample is rejected for discontinuous neighboring depth (>25 mm in the read path); neutral anchors establish stable/moving regions; a 6-DOF rigid transform is solved via 6×6 Gaussian elimination + robust IRLS; moving expression basis is evaluated via nonnegative coordinate descent. Sensor raster, head-local registration and expression scores are distinct data domains.
+5. **Prompt/Companion route:** prompt UI only orchestrates; local service relays to a provider and returns GLB; Companion checks loopback/Host/Origin/bearer grant/allowlisted routes and avoids replaying uncertain POST requests. Prompted GLB then follows the same external skeleton adapter; no generator solver is implied.
+6. **Voice:** mono Float32 16 kHz PCM → loopback speech service → separate Python environment / ONNX Runtime loading private Unreal MetaHuman AudioEncoder/AnimationDecoder payloads and face.bin GUI-to-raw mapping → UHV1 packet → 50 Hz face channel reader. PrivateAssets are not in repository and were not downloaded; rights cannot be inferred. This is optional/external, not a reproducible in-repo algorithm.
+7. **Hair solver distinction:** dense guide solver is XPBD at 120 Hz, while reduced lock solver is 60 Hz over 24 station spines with parent followers, split/merge, constraints, contact rails/chords, friction/fan and checkpoints. `live.js` adapts arbitrary render updates to the fixed 60 Hz clock; `game-clip.js` outputs 30 fps and runs two lock substeps per frame. They are separate state spaces and cannot be collapsed into a generic hair physics class.
+8. **Hair export/player:** game LOD core/cards/reduced skeleton and GLB are offline conversion; portrait UHP1 pose quantization/packet packing is a specialised size codec; player validates binary layouts before allocating GPU textures and keeps shared immutable resources distinct from per-actor draw/time/light state. UHP1/archive/ZIP/size quantization and compression remain excluded from Numanoit.
+
+### Documentation changes
+- `BODY_RIG_POSE_DYNAMICS.md §§17.8.11–17.8.12`: full motion facade/caller path; face/depth/prompt/voice service layers, test source evidence and remaining dependencies.
+- `HAIR_CLOTHING_AUDIT.md §§16.3–16.4`: two hair solvers, live lock frame/contact/friction, game LOD/card/rig pipeline, portrait UHP1 bake/player and tests.
+- `APP_WORKSPACE_PERSISTENCE.md §18.3`: updated Editor-owned motion lifecycle and cross references.
+- `SOURCE_DECOMPOSITION_PLAN.md`: updated workstream coverage; Hair is PARTIAL only for the sampled lock/game/portrait branches, Clothing remains INITIAL SAMPLE; global gate remains CLOSED.
+- `WORK_STATUS.md`: refreshed counts, partial coverage and next steps in the following update.
+- No workstream was promoted to SOURCE-TRACED or ACCEPTED.
+
+### Validation and limits
+- Inventory at the latest direct read-back: 277/2,938 CONTENT_VERIFIED; 2,661 blobs still NOT_READ_IN_CENSUS; 159/159 directories TREE_TYPE_VERIFIED.
+- Tests above were not run; no compiler, build, runtime, benchmark or executable test was run.
+- No Numanoit production code, HLSL, Win32/D3D runtime, build integration or executable tests were implemented.
+- No Humanoit model assets, private assets, binaries or archives were downloaded/copied. Third-party GLTF/FBX/MediaPipe/ONNX/meshoptimizer/Three.js/fflate internals and all rights decisions remain open.
+- Global `SOURCE_DECOMPOSITION_PLAN.md §8` remains CLOSED. All 2,661 unread blobs and all remaining required workflows/call graphs/schema/oracle decisions still block implementation.
+
+### Next source work package
+1. Continue SD-0 bounded batches; always read full files, verify pinned blob SHA, and update only evidence-backed rows.
+2. Hair SD-3: next inspect `locks/session.js`, `cache.js`, `worker.js`, then trace authoring/guide/follower/brush/trim/import producer paths through `hair-studio/index.js`, preview and persistence. Close all shader variants, data lifetimes, errors and tests; do not infer parity from read tests.
+3. Clothing SD-4: complete pattern→panel/seam→triangulation/weld→fit/drape/contact→backend→writer/reader and all materials/callers.
+4. Resume Head/Face, Body/Rig/Dynamics, Renderer, Storage, Services and rights workstreams; trace third-party dependencies to exact source versions, or mark them opaque/optional/excluded with evidence.
+5. Do not start production implementation until every global §8 requirement passes.
