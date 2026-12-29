@@ -431,3 +431,24 @@
 3. 繼續 N0，逐項追完 Epic/DNA/IK/conform、auto-align、animation/export、garment/hair、project persistence 的 indirect callers 和資料邊界。
 4. N1 executable scalar oracle 和 tests 通過前，不凍結 C signature/profile ABI、不開始聲稱已實作。
 
+## 2026-12-29 — Documentation read-back and notation correction
+
+### Read-back results
+
+- Re-fetched the source audit, native plan, fixture JSON, work log, last report and work status from `main`.
+- `docs/N1_CORE_FIXTURES.json` parses as JSON and contains seven fixture IDs: Q-ABI-01, Q-ROT-02, TRS-04, CSR-07, LBS-10, NRM-12 and POSE-TRANSLATE-15.
+- The new pose fixture's stored expected outputs were read back exactly: joint deltas (0,0,0), (0.5,0,0), (0.25,0,0); updated vertex (1.35,2,3); optional palette translations updated for joints 1 and 2.
+- The read-back exposed missing inline-math delimiters caused by string escaping. Corrected them in the source audit, native plan, work log and last report; corrected the remaining control-frame condition in the audit separately.
+
+### Corrective commits
+
+- `docs/SOURCE_LOWER_LAYER_AUDIT.md` final notation correction: `a4efc63ba058d0d0d84f806f25d7ab4663a415ff`.
+- `docs/NATIVE_REIMPLEMENTATION_PLAN.md` math delimiter correction: `8a016627497a51d8922d2e90bd4bd7d84e98d634`.
+- `docs/WORK_LOG.md` math delimiter correction before this entry: `81349cd55207c62010078769f886acf51c48fef1`.
+- `docs/LAST_WORK_REPORT.md` math delimiter correction: `41d798478189bc4817070113f37534ba544bc44a`.
+- JSON fixture and original feature-content commits remain recorded in the preceding work-log entry.
+
+### Verification boundary
+
+This was a documentation read-back and JSON parse, not execution of a Numanoit kernel. The fixture manifest still says `implementation_execution: NOT_RUN` and `tolerance_status: PROPOSED_NOT_CALIBRATED`. The final repository ref/tree check and final status sync remain to be recorded after the remaining document updates.
+
