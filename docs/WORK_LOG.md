@@ -1236,3 +1236,53 @@ All test files above were read but not executed. No passing test result is claim
 4. Read remaining AnyHair v1.3.0 native translation units/helpers in full, including SIMD/scalar branches, threading, error/allocation/free paths and relevant tests; current native audit remains selected ranges only.
 5. Create independent cubic/Hermite/voxel/counting-sort/visibility fixtures and close failure/degenerate cases.
 6. Continue SD-0 bounded inventory batches; 2,593 Humanoit blobs are still not content verified.
+
+
+## 2026-12-29 follow-up — AnyHair consumer / ABI / build boundary
+
+### Pinned upstreams and complete Humanoit reads
+- Humanoit 1.4.0: b802c2a8429c640fa871c23e3491e76a5778f9f4.
+- AnyHair v1.3.0 source: baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f (Humanoit NOTICE pin).
+- Fully read and matched pinned blob SHA: src/hair-studio/import.js, mesh-solve.js, flow.js, curves.js, types.ts, alembicExport.ts, public/hair-solver/solver-worker.js, public/hair-solver/NOTICE.txt, public/licenses/Native-Web.txt (1,920 lines), services/web-assets.txt, src/platform/web/worker.js, tests/hair-studio/mesh-solve.test.mjs.
+- The three rows newly promoted in SOURCE_FILE_INVENTORY.csv are Native-Web.txt, web-assets.txt and mesh-solve.test.mjs. web-assets.txt is classified as BUILD_DEPLOYMENT_OR_MANIFEST from its actual content. The browser test was read, not executed.
+
+### Humanoit real mesh conversion path
+- readWig(): OBJ/GLB parsing, evaluate current skinned vertex positions, flatten mesh, optional texture UV/flow-map extraction and source geometry disposal.
+- import.solve(): checks local surfaceFibers() fast path; otherwise transforms Humanoit coordinates to solver coordinates, builds input buffers and config (20,000 render strands, 24 points/curve, flow precision 2, seed 317, root .108 mm, tip .028 mm, head clearance 1.5 mm).
+- meshSolve(): one dedicated cancellable Worker per job; AbortSignal/pagehide/180-second timeout/message errors terminate the worker; transferable input arrays change ownership.
+- solver-worker.js: wasm64/wasm32 selection/fallback, isolated/threaded vs non-isolated/single-thread mode, native heap allocations and copies, _mtg_wasm_solve, _mtg_wasm_pack_gpu, accessor copies, mtg_wasm_destroy before posting independent typed arrays.
+- importer normalizes the result through followMesh() or compressSolve() into Humanoit guide/follower arrays.
+
+### Important GPU payload consumer finding
+- Worker returns raw guide/render/scalp arrays and GpuPrepacked payload.
+- sampleFibers() reads renderCount/renderOffsets/renderPositions/renderLockId. followMesh() groups those render paths; compressSolve() uses render paths plus guide positions/offsets and lock IDs.
+- Both functions construct new result objects and do not propagate groom.gpu; scalp mesh fields are also not propagated along this import solve result path.
+- The checked pinned source tree search found no downstream GpuPrepacked/groom.gpu consumer. Thus AnyHair's mtg_wasm_pack_gpu output is currently generated and transferred but discarded by the verified Humanoit mesh-import normalization path. Classify GPU packing/XPBD/strip indices as REVIEW / possible EXCLUDE from the required solver core; do not make an absolute all-repository claim until all runtime consumers are closed.
+- This is a high-value anti-porting result: upstream worker build behavior does not by itself establish that all its generated outputs are needed by Humanoit.
+
+### Native ABI and stage graph (selected-range, not full TU semantic audit)
+- mesh_to_groom_c_api.h defines versioned/size-tagged MTG ABI. Caller input pointers are borrowed for call duration; output arrays/diagnostics are owned by opaque output owner and remain valid until mtg_free_groom; individual buffers must not be freed/copied as independent owners; originating DLL must remain loaded while its API objects are used.
+- c_api.cpp full file fetched and 1,864-line function map created. Selected ranges reviewed for alignment/header/buffer helpers, mesh/texture/scalp/prior/config validation, native threading backends and solve orchestration.
+- solve_draft pipeline: validate_options/mesh/prior/budget → analyze_source/canonical frame/face classification → build_flow_and_features → solve_geodesic → rectify_directed_flow → trace_geodesic_paths → build_structural_locks → synthesize_clumps → ahoge/bang/crown postpasses → root_groom → shaft ceiling → refine_rooted_curves → bake_and_pack → stats/output owner.
+- wasm_api.cpp full file fetched and 1,733-line function map created; only selected ranges reviewed. It wraps native output in session, converts source textures, provides head defaults, prepares XPBD physics guides and braid centerlines, fits point/byte budgets, decimates/thins strands and emits transient GPU records.
+- Native threading adapter differs by platform: Windows Threadpool API, Emscripten pthread range pool, and std::jthread non-Windows native path. This scheduler/bootstrap logic must not be placed in the portable algorithm core.
+
+### Build boundary
+- build_wasm.py and native/CMakeLists.txt fully read. WASM C++20/Emscripten build compiles 22 translation units, including solver, cards, c_api and wasm_api; cards compile inclusion is not proof of a Humanoit card API caller.
+- Current Humanoit mesh-solve worker directly calls mtg_wasm_solve and mtg_wasm_pack_gpu plus accessors. This review found no direct cards export call in that path; cards remain NO DIRECT CALLER FOUND / NOT YET EXCLUDED pending whole-tree closure.
+- Desktop native CMake is a separate MSVC/Win32 DLL build including gpu_surface_accel_d3d11.cpp and optional TBB; do not confuse it with the browser WASM execution path.
+- Native-Web.txt documents AnyHair and WebAssembly dependencies/notices, including MediaPipe/Eigen/Abseil/TensorFlow Lite/ruy/FlatBuffers/TCMalloc/OpenCV/gemmlowp/Protocol Buffers/XNNPACK/pthreadpool/Emscripten/musl/LLVM. It explicitly states compiler version and exact linked-library inventory remain unconfirmed.
+
+### Inventory / status changes
+- SOURCE_FILE_INVENTORY.csv is now 348/2,938 CONTENT_VERIFIED and 2,590 NOT_READ_IN_CENSUS; 159 directories remain TREE_TYPE_VERIFIED.
+- Role count changed from DOCUMENTATION_OR_LEGAL 99 to 98 and BUILD_DEPLOYMENT_OR_MANIFEST 23 to 24 after semantically reclassifying web-assets.txt; all other role counts unchanged, grand total 3,097.
+- HAIR_CLOTHING_AUDIT.md §16.5.7 records the actual caller, ABI ownership, stage graph, GPU payload consumer finding, build differences, rights/toolchain caveat and remaining work.
+- SOURCE_LOWER_LAYER_AUDIT.md §16 route, SOURCE_DECOMPOSITION_PLAN.md Hair row/census, WORK_STATUS.md and LAST_WORK_REPORT.md updated.
+- Hair remains PARTIAL; global SOURCE_DECOMPOSITION_PLAN.md §8 gate remains CLOSED. No tests/build/runtime/benchmark or production implementation run/created.
+
+### Required next work
+1. Complete AnyHair solver translation units and lower-level helpers in order: spatial/manifold/source analysis; flow/features; geodesic/clumps; strand root fitting/rooting; precision edit/refiner/postpass; facial/structural evidence; all data structures, allocation and parallel range schedulers.
+2. Trace every native API export and Humanoit consumer, including card paths, and decide required vs unused outputs/branches.
+3. Build hand-checkable numerical fixtures for geodesic, flow direction, path tracing, clump/lock synthesis, root fitting, curve refinement and bake/pack.
+4. Close persistent HAI/GLB/project/Alembic consumers and renderer/material/shader paths.
+5. Keep native source audit explicitly PARTIAL until each relevant translation unit and its dependencies/tests are read fully and independently verified.
