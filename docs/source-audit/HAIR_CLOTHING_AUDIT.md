@@ -1036,3 +1036,102 @@ Pinned source links:
 - [root construction and hair-card strip branch](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/strand_rooting.cpp)
 - [root fitting and constrained compaction](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/strand_root_fitting.cpp)
 - [rooted postpass](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_postpass.cpp)
+
+
+### 16.5.10 AnyHair pre-root precision edits、CurveRefiner 與 Facial API 分流
+
+本節把 §16.5.9 中仍然抽象的 precision edits / curve fitting 往下拆，並確認 AnyHair facial solver 與 Humanoit portrait facial fibers 是兩條不同路徑。固定 AnyHair v1.3.0 pin：77e1a58f20c695d42f1124364e97740c1180e09f；Humanoit pin：b802c2a8429c640fa871c23e3491e76a5778f9f4。以下大型 translation units 均已完整 fetch，並以 pinned blob SHA 固定；語義檢查仍只涵蓋本文標示的 selected ranges，不能視為逐行完整 audit。
+
+#### 16.5.10.1 Rooting 前的 draft edits 不是 renderer effects
+
+ordinary mesh path 在 root_groom() 前會依序套用 open_ahoge_tips()、snap_bang_rim()、bridge_crown_gaps()。這些函式改寫的是尚未 rooted 的 GroomDraft path/point spans；不是 shader deformation，也不是 Hair Studio runtime 的 brush edit。
+
+- **open_ahoge_tips()**：先檢查 ahoge path 的 return-cut / hook topology，保留 stem/root 與受保護的 crest controls，只重新處理 descending tail。其目的在解除不合理的 tip return，而不是無條件把曲線端點延長。
+- **snap_bang_rim()**：先從符合單調高度條件的 rim knots 建立 RimSpline；只處理指定 bang feature、非 macro-guide、非 stem-routed 且有足夠 controls 的候選。對 tip 做 spline fitting 時仍受到 source component / surface support 與 curve kind 限制。
+- **bridge_crown_gaps()**：CrownContinuations 以 crown guides 建立 spatial hash（source cell pitch 約 18 mm），為 broken measured-cap fragments 查找 downstream continuation；候選需比較 gap、direction、outward orientation、source component、part bank 與 support，並以三個 handoff stations 連接。另一條候選路徑從 scalp/part 附近建立受限 seeds，再驗證 surface support、covered mask、cavity/part barrier。它不是以最近端點做直線 stitching。
+
+這些 edits 具有不同的輸入索引、局部幾何限制與失敗回退；未來 native decomposition 應把 ahoge return recognition、bang rim spline construction、crown spatial index、candidate scoring、supported handoff construction、draft span rewrite 分開。不能以一個泛化的 post-process flag 取代它們。
+
+#### 16.5.10.2 CurveRefiner 是受約束的幾何 fitting kernel，不是通用 spline class
+
+\`precision_internal.hpp\` 中的 CurveRefiner 保存對 SourceAnalysis 與 GeodesicField 的參照，以及 mm 單位、ArcStations、輸入／工作路徑、proposal/comb buffers、measure/bending/diagonal/lower/second/return-reach arrays、controls/sites 與候選 chord table。它同時保留 return support、barrier clearance、span fitting、motion limiting 等 predicate。這些是單次 path refinement 的 scratch state，並非持久化 groom object。
+
+已讀到的主要 internal stages 包含：
+
+- trim_return / remove_repeated_stroke：辨識並裁去不合理 return stroke，保留允許的 braid/updo coil 等特例。
+- fit_bends / relax_elastic：依 path curvature、bend allowance 與支持條件，建立曲線彎曲 proposal，並對多個 control 的位移作 coupled relaxation。source 註解指出 elastic bending system 會形成 banded structure；對 XYZ 三個座標使用同一組 scalar solve，而不是逐點獨立地把 tangent 旋向目標。
+- choose_stations / relax_controls：以 arc measure、physical bend、curvature density 與 chord error 選擇輸出 controls；必須同時符合 root-prefix/gather 控制點上限、最小間隔、barrier、shell span 與 segment constraints。離散 station selection 會在必要時配合 control relaxation，而非單純等距 resample。
+- redistribute_residual_chords / fair_residual_bends / redistribute_long_strand / relax_emitted_bends：輸出後再次調整長 chord 與殘留 bend，使控制點分佈不因前面減少 controls 而產生過大的局部幾何誤差。
+- roll_part_launch / round_supported_corners：特別處理 part launch 與受 surface support 的角點 fillet；圓角必須通過 chord-length、part crossing、barrier 與 exterior support 檢查。
+- filter_residual / expand_bending_span：在保留原始 root/gather prefix、surface lane proximity、part/cavity/barrier 與 return support 的前提下，嘗試不同的 filter width / station allocation，修復剩餘 strain。
+
+已讀取的 CurveRefiner::run() 主流程可概括為：
+
+\`\`\`text
+clamp gather boundary
+  -> ArcStations / prefix / suffix metric
+  -> trim return and repeated strokes
+  -> build supported crown/flow comb targets
+  -> bounded Jacobi relaxation
+  -> elastic relaxation + bend fitting
+  -> measure curvature / bend / chord error
+  -> choose discrete control stations
+  -> relax controls and emit
+  -> residual chord / long-strand / bend repair
+  -> part-launch roll / supported corner rounding
+  -> enforce monotone stream_u
+\`\`\`
+
+其中 root-prefix 可能被明確保留；其餘 suffix 才可按 fit budget 重取樣。輸出 stream_u 起點固定 0、末端固定 1，並由後向前使用 nextafter 保證嚴格遞增。這個參數化不等同於簡單的 control index / (count - 1)。
+
+**重要限制：**目前已讀到 run() 與部分 helper 的關鍵區段，但 fit_bends、relax_elastic、choose_stations、relax_controls、部分 filter/recovery helpers 的全部數學細節和退化條件尚未閉合。此處是 stage decomposition，不是足以直接重寫的完整演算法規格。
+
+#### 16.5.10.3 Facial grooming 是 AnyHair 的獨立 solver API
+
+AnyHair 的 \`wasm_api.cpp::mtg_wasm_solve_facial()\` 是獨立 export，接收 facial mesh、triangle UV/color、base texture、normal texture、optional base scalp、optional collider，以及 preset / flags / guide/render counts / points per curve / seed / forward-up axes / thread count / length-density-width / launch / clump-frizz-curl / edge feather / mouth setback 等參數。它建立 \`MtgFacialGroomConfig\`，再呼叫 \`solve_groom_session()\` 的 facial-config 路徑；\`facial_hair.hpp::solve_facial_hair()\` 回傳 own-buffer \`GroomStorage\`。
+
+selected ranges 顯示 facial solver 有自己的流程：
+1. 將 mesh 建立獨立 topology/frame，決定 closed-volume 或 open-shell。
+2. 建立 facial field，辨識 mouth region。
+3. 由 explicit base scalp 或 inferred skin 建立 binding surface；optional collider 與 closed-volume sculpt BVH 另行建立。
+4. 依 surface area 做 deterministic guide/render candidate distribution，先 dart-throw 建立通過 clearance 的 guide spines，再建立 parent relationships。
+5. 依 guide parent 生成 followers；grow() 對各 fiber 做 facial-specific length/density/width/curl/frizz/clump/launch and mouth-clearance handling。
+6. 以 batches append curve/point channels，產生 facial-specific color、radius、volume-depth、AO、surface/ribbon normal 等 output。
+
+此 API 的 domain 是 beard / mustache / peach-fuzz 等 facial fibers；它不等於 scalp head-hair 的 Flow → geodesic → structural lock → clump → scalp-root pipeline。也不能只因二者都回傳 GroomStorage 就視為相同 schema/constraints/consumer。
+
+#### 16.5.10.4 Humanoit portrait facial fibers 是另一條實際路徑
+
+Humanoit pinned \`src/portrait/facial-fibers.js\`（427 lines）有自己的 \`facialFibers()\` composition：
+- 來源來自 \`beard-sites.js\`、\`face-groom.js\`、\`groom-regions.js\`、\`fiber-contact.js\`、\`fiber-ribbon.js\`、\`surface.js\`、\`fidelity-settings.js\`、\`fiber-pose.js\`、\`fiber-light.js\`、\`facial-roots.js\`。
+- \`localPaths()\` 對每個 root 積分 varying unit heading，於 segment midpoints 更新方向以維持要求的弧長，並把 center/transverse radius cache 成 typed-array path；局部 edit 時只重用仍對應同一 root object 的 contiguous runs。
+- \`distantSkin()\` 使用分層 spatial hash / horizon samples 搜尋遠近 roots 的遮蔽／間距關係；\`build()\` 組織 roots/followers/rings/dots，\`paint()\` 更新 ribbon vertex channels。
+- pose 可走 GPU \`gpuPose()\` 或 CPU \`poseCPU()\`；後者會按 local face frame、clearance、lift 和 neighboring geometry 更新 paths。
+- \`facialFibers()\` 管理 per-layer geometry/material/state、update/hide/dispose 與 rendering lifecycle。
+
+Humanoit pinned tree 搜尋 AnyHair 的 \`mtg_wasm_solve_facial\`、\`mtg_solve_facial_groom\`、\`FacialGroomConfig\` 等 symbols，沒有發現直接 caller；目前可確認的 portrait facial path 是 Humanoit 自己的 Three.js / typed-array implementation。這個 negative search 只能支持「目前 pinned Humanoit tree 未找到 direct AnyHair facial consumer」，不能推論 AnyHair facial API 在其他應用或未追完的動態載入路徑絕對無用。
+
+#### 16.5.10.5 Source pins、semantic coverage 與剩餘工作
+
+| Source | Pinned blob SHA | Size | 本輪 semantic coverage |
+|---|---|---:|---|
+| \`native/src/precision_edits.cpp\` | \`bfe110d5a7f5dba8bbecbe9c7bc46ec0b22222a9\` | 108,769 bytes / 2,139 lines | Full fetch/index；ahoge, bang rim, crown continuation ranges inspected |
+| \`native/src/precision_curve_refiner.cpp\` | \`1bd9db806de8b6e6a3d147c1721fed7b1902b999\` | 139,804 bytes / 2,640 lines | Full fetch/index；run()、state setup、selected relaxation/station/repair helpers inspected |
+| \`native/src/precision_internal.hpp\` | \`ed528ebad99929e85f5fbe2d2dd9b53de20c8cb0\` | 21,336 bytes / 439 lines | Full fetch；CurveRefiner scratch fields and method boundaries inspected |
+| \`native/src/facial_hair.cpp\` | \`d2f63b7a6051e41de6f6dca2c25de11f68852fb6\` | 107,596 bytes / 2,109 lines | Full fetch/index；entry, field/skin setup, guides/followers, batch output ranges inspected |
+| \`native/src/facial_hair.hpp\` | \`c61605795e371d3d3c521eb3e3a5a0d01b738b41\` | 450 bytes / 15 lines | Full header read |
+| \`native/src/wasm_api.cpp\` | \`9bfdc56e8571ff91afeb8a8f9fd50e63204cc590\` | 86,096 bytes / 1,733 lines | Full fetch/index；mtg_wasm_solve_facial wrapper selected range inspected |
+| Humanoit \`src/portrait/facial-fibers.js\` | \`f00dae6433fe03aee21ff634958d228dde3f6c0d\` | 17,477 bytes / 427 lines | Full source read；local path/build/pose/paint/lifecycle function map inspected |
+
+本輪未讀取／未執行 facial-specific native test suite，也沒有執行任何 C++/WASM build 或 runtime comparison。後續需要補齊 CurveRefiner 每個 helper 的完整數學推導、precision edits 全部 candidate/fallback logic、facial solver 的所有 field/skin/collider/grow helpers、facial output consumers、各 solver branches 的 exception/thread/allocation behavior 和 independent oracles。
+
+Hair remains **PARTIAL**；本節沒有把 AnyHair facial API 擴張成 Humanoit mesh-import requirement，也沒有從目前未找到 consumer 的事實推論可直接刪除 upstream source。Global \`SOURCE_DECOMPOSITION_PLAN.md §8\` implementation-readiness gate remains **CLOSED**；沒有建立 Numanoit production C/C++/HLSL/Win32/D3D source。
+
+Pinned source links:
+- [precision draft edits](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_edits.cpp)
+- [curve refinement kernel](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_curve_refiner.cpp)
+- [curve refinement state contract](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_internal.hpp)
+- [facial solver implementation](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/facial_hair.cpp)
+- [facial solver declaration](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/facial_hair.hpp)
+- [facial WASM adapter](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/wasm_api.cpp)
+- [Humanoit portrait facial fibers](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/portrait/facial-fibers.js)
