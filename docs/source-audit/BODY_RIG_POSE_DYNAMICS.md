@@ -674,3 +674,73 @@ Pinned code-search 與直接讀取提供了以下 caller 入口（這是目前�
 editor.js 本輪只讀取 motion construction、project reset/resume、tab switch、draw 與 URL-startup 的相關範圍；整份 1,079 行尚未完整讀取，也未提升 inventory。projects.js、preview-toolbar.js、settings/session.js、parts.js、foot-tests.js、automation/controls.js 等 caller 本輪只讀取特定片段或 code-search results，均未提升 inventory。prompted.js、performance-take.js、face-capture.js、Companion voice service、Three loader internals、preview error/late-result 全分支和 export readers/writers 仍需逐檔閉合。
 
 **Native 去物件化規劃含義（尚非實作規格）：** 將 clip descriptor/clock、procedural sample arrays、retarget input/output、solver history、preview job token、decoded frame block、render buffers、committed export snapshot 分成明確的資料與生命週期；每項 buffer 指定 producer、consumer、mutability、alignment/precision、owner 與 cancellation/transfer 規則。把 motionPlayback 的 UI facade/closure、Three.js scene graph、GLTF/FBX import adapter、worker protocol 和純數值 solver 分層，而不是逐一複刻 JavaScript object/API。AnimationMixer / GLTFLoader / FBXLoader 尚屬外部 opaque boundary；Renderer buffers 不應與 simulation state 共用 owner；voice ZIP/export 和 Numanoit 排除的 compression 需隔離。所有 units、coordinate frames、sample clocks、interpolation order、reset/seek/reverse behavior 和 independent oracle 仍需在後續 source pass 關閉後，才能形成 native acceptance contract。
+
+
+#### 17.8.12 Face performance、Depth、Prompt/Companion、voice backend 與 editor caller closure
+
+本節接續 §17.8.11，將先前只列為 open boundary 的 face/depth、prompted motion、Companion voice service 與 UI command path 向下補齊。本輪新增的 source/test paths 與 exact pinned blob SHAs 已記入 `SOURCE_FILE_INVENTORY.csv`；所有 test 檔只讀取，沒有執行。
+
+**A. Face performance：landmarks → head-local measures → rig raw controls**
+
+- `src/app/performance-detector.js` 是 detector adapter：建立 MediaPipe Tasks FaceLandmarker CPU runtime、下載/取得其 model package，設定 one-face detection 與 output blendshapes/transformed landmarks。模型 binary 及 MediaPipe 實際 inference kernel 不在本輪可讀 source 範圍，不能把它當成 Humanoit 自己實作的 detector。
+- `src/app/performance-media.js` 分開處理本機 video seek sampling 與 live camera RAF sampling；camera track、video element、MediaStream track stop 和 AbortController 由 media sampler 擁有。這些生命週期不是 face solver 的時間狀態。
+- `src/app/face-capture.js` 統籌 explicit permission、camera/video/depth source、detector、landmark sample、recording 與 cancellation；document/page lifecycle abort 後，需釋放 source tracks。它是 capture orchestrator，不是 landmark geometry kernel。
+- `src/motion/face-performance.js::faceMeasures` 把 normalized landmarks 轉到以 eye span 為尺度的 head-local measurements；其目的在消除 camera translation、scale、yaw/roll 等姿態干擾，再量測 asymmetric eyelid/blink、smile、jaw、brow、chin、mouth closure 等幾何 excursion。它不是單純直接複製 MediaPipe blendshape scalar。
+- `bindFacePerformance(names,poses)` 將模型 rig raw channel 名稱映射到 measure 名稱；`performanceTracker` 維持 rest calibration、closed-lip/jaw suppression、exponential temporal filtering、missing-frame decay/hold，最後輸出 Float32 raw face channel array（模型目前此路徑含 263 channels）。Rig mapping 是 model data dependency；需另追來源、版本與 rights，不能以測試 fixtures 代替。
+- `src/motion/performance-take.js` 負責 normalize/validate/resample 與 CSV/metadata track representation；它不是 detector，也不是 face solver。face output track 的錄製 frame rate 與後續 body clip clock 不應假定完全相同。
+
+**B. Depth camera sequence：raw 16-bit pixels → registration → expression scores**
+
+- `src/motion/depth-sequence.js` 驗證 depth sequence metadata，使用 16-bit little-endian packed raster；寬高限制 32–4096、pixel count 上限 4M、FPS 1–120、frame count/time/總 byte budget 都有界限。JSON/ZIP 形式是 Humanoit legacy input wrapper；ZIP 解包依賴不可直接移入 Numanoit 的 archive path。
+- `src/app/depth-capture.js` 透過 manual three-anchor/neutral calibration UI 提供眼部與嘴部參考；這些 anchor 是 calibration input，不是 detector 結果。
+- `src/motion/depth-tracker.js` 的 pixel sampler 對四個鄰近 depth samples 做 bilinear interpolation，但若四角深度差超過 25 mm 門檻就拒絕該 pixel。Neutral anchors 建立 eye centre、closed-lip 與 moving/stable zones；stable landmarks 用 6-DOF rigid registration 對齊 neutral frame，線性 6×6 system 以 Gaussian elimination 求增量，並以 robust IRLS 降低 outliers。之後從 moving regions 抽 expression templates，透過非負 coordinate descent 估計 bounded [0,1] expression scores。
+- 因此 depth path 有三種資料域：sensor raster（uint16 depth）、registration state（head-local rigid transform / stable landmarks）、expression basis/score。三者不能合併成一個 Face object，也不可把 depth raster 的 millimetres 當作 Humanoit head model 的 metres 而不經明確 transform。
+- 本輪只閱讀 depth schema/tracker 和其測試 source；未追完所有 camera vendor、depth sensor native driver、calibration UI event 和 project writer/migration paths。
+
+**C. Prompted motion：prompt UI → local provider → GLB adapter**
+
+- `src/app/prompt-panel.js` 負責 prompt input、provider status polling、busy/error UI 與將生成結果交給現有 clip registry；不執行生成演算法。
+- `src/motion/prompted.js` 優先走本機 editor endpoint，必要時透過 Companion bridge；完成狀態檢查後 POST prompt，驗證 response content type/GLB byte boundary，最後交由 `motion/external.js::readMotion`。因此生成模型輸出不是另一套 retarget kernel；它仍需經 external skeleton parser/mapping。Provider/GLB bytes 是 external data，不能當作 Humanoit 自己可重現的 source algorithm。
+- `services/motion-prompt.mjs` 是 loopback-only HTTP relay：只開指定 status/motions routes、限制 Host/origin、限制 prompt body（8 KiB）、設定 status/motion timeout（5 s / 180 s），將請求轉送到 `HUMANOIT_MOTION_PORT` 指向的本地 provider（預設 5880），再以 GLB response boundary 回傳。
+- `src/platform/web/companion.js` 的 browser client 有 explicit pairing/grant、feature capability、exact route allowlist、bearer session、AbortController；motion route 只有在 pairing/capability 允許時才能使用。POST 在 response lost 時不自動 retry，避免不可判定的重複生成副作用。
+- `companion/server.mjs` 驗證 local/loopback address、Host、allowed editor Origin、Bearer grant、allowed method/path、request body/rate/concurrency；`companion/main.mjs` 掛載 motion/voice 等 local services 並發布 capabilities。這是一條本機整合與安全邊界，不是 motion math。
+- Native 設計若不重建 Companion，應把此路徑定為 OPTIONAL/EXTERNAL；必須清楚說明 prompt feature 缺失，而不是將一個假 provider stub 標成完成。
+
+**D. Voice backend：PCM → private ONNX payload → UHV1**
+
+- `src/app/voice-panel.js` 將 user recording decode/downmix 成 mono Float32 16 kHz PCM；`services/speech.mjs` 接受 octet-stream，要求 payload 為 4-byte float multiple、大小不超過 10 分鐘（16,000 × 4 × 600 bytes）、最小長度受限且單 process 只允許一個 job。Client disconnect 會 abort Python child，不能把此 cancellation 省略。
+- `companion/native.mjs` 以獨立 Python virtual environment 啟動 `scripts/speech/metahuman.py --pcm`，並檢查 `PrivateAssets/Speech` 內 face.bin、Unreal DataDefs、AudioEncoder/AnimationDecoder .uasset。Native capability probe 有正/負 cache，但 probe 結果只代表 local asset/runtime 可用。
+- `scripts/speech/metahuman.py` 使用 NumPy/ONNX Runtime，從 Unreal .uasset payload 讀取 ONNX AudioEncoder/AnimationDecoder，按 DataDefs 控制次序與 face.bin GUI→raw control mapping 轉換；每 1,400 audio frames 為一 chunk，重疊 100 frames 做 crossfade，輸出 little-endian UHV1 header + JSON metadata + uint16 facial scores。此處的 model、DNA control mapping 和 Unreal private data 不在 repo，也沒有被下載；來源可讀不等於資產具有可再散布授權。
+- `src/motion/voice.js` 解析 UHV1 header/metadata，對命名 channel 做 track interpolation；原音訊仍另行附掛。voice service 的 output face tracks 是 50 Hz，與面部 landmark capture 30 Hz 及 body clip 30/60 Hz 有不同 clocks。
+- 對 Numanoit 而言，若不納入 MetaHuman private models/runtime，應將 Companion Speech2Face 列為 OPTIONAL/EXCLUDE；不可以空輸出或 fake model 替代。若保留 voice input，只能明確設計自己的來源與數據路徑；不應引用 Unreal binary assets 或其 proprietary payload。
+
+**E. Editor、project、keyboard、panel、automation 的已完整 caller path**
+
+本輪已完整讀取並 SHA-verifies：`src/app/editor.js`（1,079 lines）、`preview-toolbar.js`、`settings/session.js`、`projects.js`、`parts.js`、`foot-tests.js`、`automation/controls.js`、`dialogs.js`、`shell.js`。這些 files 已提升 inventory，並非只有 search excerpts。
+
+- Editor 初始化先建立 clothing workspace/dynamics，再建立 `motionPlayback(ctx)` 並掛到 `ctx.motion`。Project setup 依 restore/engine/tab/current dynamic state 決定 stop/park/resume；切 tab、pose/joint selection、voice panel 等走不同 interlock。它是持續屬於 active editor 的 controller，而不是 project snapshot 內的 serializable object。
+- Project workspace 切換時會 park 舊 project 的 document/origin/history/tab context，再 mount 新 project；mount 失敗須恢復既有 active workspace。motion state 依 policy stop、resume routine 或 projectClip，不能與 ProjectStore 的 bytes revision 混在一起。
+- Settings/session 只將 routine/fullTake preferences 放在 browser settings；project clip / body sequence 是另一個 project content route。
+- `shell.js` 裝配 toolbar、panel、tab navigation；`dialogs.js::ctx.events` 裝配 window/document keyboard and pointer event dispatch。Space 由 preview toolbar 依 tab/state 路由到 motion play 或 turntable，Escape 可呼叫 cancelPreview。事件綁定不是 solver；它卻是完整 command/lifecycle graph 必須納入的入口。
+- `parts.js`/ `foot-tests.js` 控制 Sitting/foot-test clip；`automation/controls.js` 在安全 tab/idle/outfit/model version 條件成立時才啟動固定 frame set 的 garment review，並在 finally restore camera/render state。Assistant review 不等同使用者 playback。
+- Export 的 `still(fn)` 是 temporarily committed scene transaction，使用者可見 export route 與 project save/thumbnail route 不可合併成同一個 serialization call。
+
+**F. Regression test sources（僅閱讀，沒有執行）**
+
+本輪完整閱讀的 test source 包括：
+- `tests/motion/face-performance.test.mjs`：head-local scale/yaw invariance、calibration、closed-lip jaw suppression、blink/smile asymmetry、missing-frame decay 與 CSV resampling/round-trip assertions。
+- `tests/motion/depth.test.mjs`：synthetic depth rasters、JSON/ZIP parity、head rigid movement registration、wink/jaw/smile/brow tracking、noise/missing frames/invalid bounds assertions。
+- `tests/motion/voice.test.mjs`：UHV1 validation、named-channel interpolation、audio tail、metadata slot assertions。
+- `tests/platform/motion-prompt.test.mjs`：local editor/Companion relay、Host/Origin/size limits、provider errors/timeouts、abort 與 no-retry behavior。
+- `tests/hair-studio/lock-motion.test.mjs` / `lock-friction.test.mjs`：parent/leaf coupling、sleep/wake/split、contact rails/chords、pins/tie、snapshot/restore、helical chord constraints、tangential friction、fan/slide/sleep behavior。
+- `tests/hair-studio/portrait-pose.test.mjs` / `portrait-player.test.mjs`：independent CPU pose decoder、quaternion sign/linear interpolation、quantized bounds, corrupt binary rejection、GPU texture resource sharing/disposal、view draw capacity、support-frame layout。
+  
+測試原始碼內有 assertions 和 synthetic fixtures，但本輪沒有執行 tests。不能將這些 assertions 寫成 test pass、parity、performance 或 runtime correctness 結果。
+
+**G. Current native boundary and unresolved details**
+
+- Face landmark/depth transform、sample clocks、basis solve 可作為研究對象，但仍要將 Three.js Vector/Quaternion 與 MediaPipe coordinate transforms 還原成 scalar operations，檢查 all coordinate handedness/units and degenerate behavior，再設計 independent oracle。
+- GLTF/FBX parser + AnimationMixer、MediaPipe runtime/model、ONNX Runtime/private Unreal assets、Companion server/provider、fflate/ZIP、game portrait archive/runtime、camera/depth sensor drivers 都是 external/dependency boundaries；每個應分別決定 REIMPLEMENT / OPTIONAL / EXCLUDE。不可假定都能直接移植。
+- Body/face/depth/voice tracks 的 clock、quantization、channel index、missing sample semantics 尚未合成一份 format contract；CSV/UHV1/JSON/ZIP/GLB reader/writer/migration graph 仍未全閉合。
+- 本輪新增 caller path 仍不等同全 repository exhaustive call graph：剩餘 dynamic imports、MCP callbacks、other panels/tools、worker failure/late-result、project race、export variants 仍要沿 SD-0/SD-1/SD-8/SD-9 完整覆蓋。
+- 所有分支仍屬 PARTIAL；本節只是補證據，沒有將 Rig/Pose/Motion、Face、Services 或 Hair 標成 SOURCE-TRACED/ACCEPTED。
