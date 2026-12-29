@@ -1115,6 +1115,7 @@ All test files above were read but not executed. No passing test result is claim
 ### 工作範圍與來源基準
 
 - Numanoit main 起始 HEAD：675b51f4419ec33f8f40f50059de84e82ccfa920；確認本輪之前的 commits 只有研究/交接文件與 inventory 變更，沒有 production implementation。
+- 本輪 source audit / prompt / inventory 更新 commit：623c0b575a8475bcc4054f254c053295085b2c10。
 - Humanoit 固定 1.4.0 source pin：b802c2a8429c640fa871c23e3491e76a5778f9f4；live main 未漂移，tree 為 3,097 entries（159 directories、2,938 blobs）。
 - 任務先讀 WORKING_RULES.txt、WORK_PROMPT.txt、DOCUMENT_MAP.md、WORK_STATUS.md。將 execution-path-first、跨檔 callers 與 JavaScript/Python language-aware de-encapsulation 規則整合進 WORK_PROMPT；沒有新增平行原則文件。
 
@@ -1149,7 +1150,7 @@ All test files above were read but not executed. No passing test result is claim
 
 ### 驗證與限制
 
-- 最終 inventory 預期 293/2,938 CONTENT_VERIFIED、2,645 NOT_READ_IN_CENSUS；159/159 directories TREE_TYPE_VERIFIED。提交前必須重新讀回驗證。
+- 提交後 read-back 已確認 inventory 為 293/2,938 CONTENT_VERIFIED、2,645 NOT_READ_IN_CENSUS；159/159 directories TREE_TYPE_VERIFIED，16 筆新增 row 的 status 與 pinned blob SHA 均核對通過。
 - 未執行任何 Humanoit tests/build/runtime/benchmark；沒有 production test pass。
 - 未變更 Numanoit C/HLSL/Win32/D3D/runtime/build source；未下載或複製 Humanoit assets/private assets。
 - Hair 全 workflow 仍未 source-traced；guide/follower producer、brush/lock picker/import、full editor/panel lifecycle、remaining workers/shaders/readers/format migrations、third-party internals/rights 和 independent numerical oracles 仍阻擋 implementation。

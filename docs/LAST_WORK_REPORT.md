@@ -7,6 +7,7 @@
 ## 起始與固定來源
 
 - Numanoit live main 起始 HEAD：675b51f4419ec33f8f40f50059de84e82ccfa920。
+- 本輪 source audit / prompt / inventory update commit：623c0b575a8475bcc4054f254c053295085b2c10。
 - Humanoit 1.4.0 pinned commit：b802c2a8429c640fa871c23e3491e76a5778f9f4；重新查詢 live main 後仍相同，無 source-pin drift。
 - Humanoit recursive tree：3,097 entries（159 directories、2,938 blobs），tree SHA 9f87847df26956b0fce3f41dcf651f7eb47c0d71，未截斷。
 - 本輪新增完整 reads 均先讀全檔，再以 pinned blob SHA 核對；search snippets/partial file ranges 不當成完整讀取證據。
@@ -57,12 +58,12 @@ Detailed evidence and pinned source links are in HAIR_CLOTHING_AUDIT.md §16.4.7
 - WORK_PROMPT.txt：納入 execution-path-first 與 JS/Python language-specific tracing principle，未另建重複規範。
 - HAIR_CLOTHING_AUDIT.md §16.4.7：記錄 lock input identity、snapshot/digest、worker/cache/builder/session lifecycle、export worker separation and remaining gaps.
 - SOURCE_DECOMPOSITION_PLAN.md：Hair remains PARTIAL; global gate remains CLOSED.
-- SOURCE_FILE_INVENTORY.csv：新增 16 source/test rows CONTENT_VERIFIED。目標為 293/2,938 blobs CONTENT_VERIFIED、2,645 unread；159/159 directories TREE_TYPE_VERIFIED。
+- SOURCE_FILE_INVENTORY.csv：新增 16 source/test rows CONTENT_VERIFIED。提交後 read-back 已確認 293/2,938 blobs CONTENT_VERIFIED、2,645 unread；159/159 directories TREE_TYPE_VERIFIED。
 - WORK_STATUS.md、WORK_LOG.md：同步 coverage、next steps 與 audit history。
 
 ## 驗證與限制
 
-- Inventory SHA checks are based on pinned Humanoit 1.4.0 blobs. Final read-back must confirm the 16 promotions and counts.
+- Inventory SHA checks are based on pinned Humanoit 1.4.0 blobs. Final read-back confirmed all 16 promotions and counts.
 - No tests, build, browser runtime, benchmark or independent numerical oracle were executed.
 - No Humanoit private/model assets were downloaded or copied.
 - No Numanoit C11/HLSL/Win32/D3D/runtime/build/production-test source was implemented.
