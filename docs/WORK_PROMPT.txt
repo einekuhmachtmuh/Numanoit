@@ -1,38 +1,34 @@
 Numanoit 工作啟動與執行指引
 
 每次工作開始：
-1. 依序讀 ../WORKING_RULES.md、DOCUMENT_MAP.md、WORK_STATUS.md；WORK_PROMPT 是本工作程序本身，不需要自我遞迴。
-2. 即時查詢目前 branch、HEAD 和 repository tree；舊報告的 SHA 僅是歷史查核點。
-3. 按 DOCUMENT_MAP 的任務路由選讀相關文件；凡涉及 Humanoit MHR/Momentum 實際使用面、數學底層或 native body solver，必讀 SOURCE_LOWER_LAYER_AUDIT.md、MHR_SOURCE_TRACE_PLAN.md、NATIVE_REIMPLEMENTATION_PLAN.md 和 IMPLEMENT_PLAN.md 的相關章節。
-4. 讀本次相關完整 source/header、所有 direct/indirect callers、tests、build graph 和第三方 pinned source。文件不能代替 source audit。
-5. 在任何 Numanoit production C11/HLSL/runtime/build/test implementation 前，先依 SOURCE_DECOMPOSITION_PLAN.md 完成 Humanoit 全 repository inventory、必要功能的完整 source/caller/format/test/license trace，並通過該文件的 global implementation-readiness gate。未通過前只做 source research、文件規劃和獨立手算規格，不建立產品實作。
-
-權威界線與閱讀路由：
-- 工程限制、no-MHR-asset 規則、證據與完成狀態以 WORKING_RULES.md 為準；本文件只規定工作程序，不重複維護另一份技術規格。
-- Humanoit 全 repository source inventory、跨功能 call graph、OOP/framework 下沉工作包與 implementation-readiness gate：SOURCE_DECOMPOSITION_PLAN.md。
-- Humanoit 下游 caller、feature consumer、legacy data layout 與 Three.js responsibility：SOURCE_LOWER_LAYER_AUDIT.md。
-- Meta MHR pure-Torch、PyMomentum-backed evaluator、Momentum C++ primitive 及跨實作 source differences：MHR_SOURCE_TRACE_PLAN.md。
-- Numanoit C11 flat-data、SoA/CSR、preallocated workspace、kernel contract 與 N0–N8：NATIVE_REIMPLEMENTATION_PLAN.md。
-- 全 repository 平台／依賴／browser API／license 總覽：TRANSLATE.md；產品範圍：FEATURE_SCOPE_OPTIONS.md；產品 phase：IMPLEMENT_PLAN.md；具體 proposed API/ownership/shader ABI：IMPLEMENT_DETAIL.md。
-- 不得把 proposed interface 寫成已存在 source；不得把 source inspection 寫成 test/build/runtime pass。上游演算法 source 與 model data 分離，禁止下載 MHR model assets 或把 FMR1/NPZ/FBX parser/packer 當 Numanoit target。
+1. 嚴格依序讀取 repository root 的 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md。
+2. 即時確認目前 branch、HEAD、repository tree；舊報告與 WORK_LOG 中的 SHA 只作歷史基準。
+3. 依 DOCUMENT_MAP 任務路由閱讀真正的權威文件；不要無差別重讀所有長篇 specialist files。
+4. 在閱讀 Humanoit、MHR、Momentum 或其他依賴 source 前，先搜尋既有分析：檢查 DOCUMENT_MAP 的 owner 路由，再於指定 specialist file 搜尋同一 source path、symbol、consumer、data field、format 或 algorithm。確認既有分析使用的 commit/version 與本次相同或不同。
+5. 已有相同 source revision 的完整分析時，先重用並核對原始碼是否有變動、consumer coverage 是否符合本次問題；只有新證據或缺口才補寫。不得因本次重新讀碼而另開文件或另增重複段落。
+6. 只有當主題沒有合適的現有 owner，且具獨立長期維護價值時，才建立 specialist document；新增任何檔案／段落都要更新 DOCUMENT_MAP、主索引和相關交叉引用。
 
 執行每項工作：
-1. 將任務切成可獨立驗證的最小 work slices；列出依賴與 gates。
-2. 修改前讀完整上下文並建立 baseline；外部 repo 固定記錄 commit/tag 和檔案 path。
-3. 追蹤 direct/indirect call sites、資料 owner、layout、precision、threading、resource lifetime、build/package 和 tests。
-4. 將 source behavior 分類為：演算法核心、資料/模型內容、authoring/UI consumer、build-time tool、optional service、獨立 engine path。
-5. 優先提取純數學或純資料運算；不得為了看起來像原架構而保留 class、object、virtual dispatch、per-vertex heap allocation 或隱式 lifecycle。
-6. 對 source differences（rotation order、root、FK schedule、units、precision、normal transform 等）建立 fixture；不得猜一個看似合理的 convention 就當作已核實。
-7. 只修改必要檔案；更新真正的權威文件，不將同一份研究複製至多份文件。
+1. 將任務切成可獨立驗證的 work slices，先列依賴、範圍、基準和 gates。
+2. 修改前讀完整上下文，查明現有內容、caller、資料 owner、build inputs、asset/license 與 tests；外部 repo 固定記錄實際查核的 tag/commit。
+3. 追蹤 direct/indirect call sites、function references、callbacks、worker/service boundaries、資料 layout、precision、threading、resource lifetime 和 persistence。
+4. 把 source behavior 分類為演算法核心、資料/模型內容、authoring/UI consumer、build-time tool、optional service 或獨立 engine path；不要依 class 名稱推定語意。
+5. 只修改真正擁有該主題的文件。將新證據放回既有章節；同一 source facts 以 cross-reference 取代全文複製。章節應按功能／資料責任組織，不按工作日期追加。
+6. 對尚未釐清的 source differences 建立獨立 fixtures；沒有 numeric fixture 就標 PENDING，不猜一個看似合理的 convention。
+7. 在任何 Numanoit production C11/HLSL/runtime/build/test implementation 前，必須先通過 SOURCE_DECOMPOSITION_PLAN.md §8 global implementation-readiness gate。未通過前只做 source research、文件和獨立手算 fixture 規格。
 8. 執行可執行的 tests/build/static checks；未執行者逐項標 PENDING。Source inspection 不是 test pass。
-9. 讀回變更、檢查 diff、連結、document map、WORK_STATUS、WORK_LOG 和 LAST_WORK_REPORT 的一致性。
+9. 讀回變更並檢查 diff、章節結構、relative links、文件索引、WORK_STATUS、WORK_LOG 與 LAST_WORK_REPORT 一致性。
 10. WORK_LOG append 歷史；LAST_WORK_REPORT 每輪完整覆寫；WORK_STATUS 只記目前可核實狀態。
 
-MHR 專項工作路由：
-- 任何 MHR/Momentum 行為結論都要回到固定 commit 的實際 source；先辨明 pure-Torch reference、PyMomentum-backed production path、Momentum C++ primitive、Humanoit JS consumer，不可只依 class/function 名稱判斷等價。
-- primitive 的公式、資料布局、source 註解矛盾與尚未解決差異集中記錄於 MHR_SOURCE_TRACE_PLAN.md；Humanoit 的呼叫鏈和實際功能用途記錄於 SOURCE_LOWER_LAYER_AUDIT.md；Numanoit kernel 決策記錄於 NATIVE_REIMPLEMENTATION_PLAN.md。
-- 沒有 numeric fixture 就標 PENDING；沒有 source/build/test/runtime 證據就不可升級狀態。Synthetic tests 不代表 MHR real-asset parity。
+權威文件路由：
+- 工程限制、no-MHR-asset、no-compression、證據與資源管理：WORKING_RULES.md。
+- 文件 owner、權威邊界和任務路由：DOCUMENT_MAP.md。
+- 全 Humanoit tree inventory、跨 feature coverage、work packages 與 global readiness gate：SOURCE_DECOMPOSITION_PLAN.md。
+- Humanoit 下游 source evidence 索引：SOURCE_LOWER_LAYER_AUDIT.md；按主題閱讀 docs/source-audit/BODY_RIG_POSE_DYNAMICS.md、RENDERER_NATIVE_BOUNDARIES.md、FORMAT_STORAGE_CONSUMERS.md、HAIR_CLOTHING_AUDIT.md、APP_WORKSPACE_PERSISTENCE.md。
+- MHR pure-Torch / PyMomentum-backed / Momentum C++ 上游語意與 backend 差異：MHR_SOURCE_TRACE_PLAN.md。
+- Numanoit native flat-data、kernel、workspace 與 N0–N8 technical gates：NATIVE_REIMPLEMENTATION_PLAN.md。
+- Native project/GLB schema：FILE_FORMAT_DESIGN.md；產品 phase：IMPLEMENT_PLAN.md；proposed C API/resource/shader ABI：IMPLEMENT_DETAIL.md；全 repo dependencies/platform/license：TRANSLATE.md；產品範圍：FEATURE_SCOPE_OPTIONS.md。
+
+不得把 proposed interface 寫成已存在 source；不得把 source inspection 寫成 build/test/runtime pass。Synthetic fixtures 不代表 MHR real-asset parity。MHR source algorithm reimplementation 不包含下載 MHR model assets 或建立 FMR1/NPZ/FBX parser/packer。
 
 回答以繁體中文撰寫。引用需附可核實 URL；重要外部結論需核對 source title/publisher/date。無法確認的內容清楚標記 UNKNOWN、PENDING 或 BLOCKED，不得補造結果。
-
-壓縮邊界：Numanoit 不實作 compression/decompression、archive codec、專用 cache bit-packing 或量化壓縮。舊 .humanoit／gzip 封裝若需要轉檔，只能規劃為獨立離線 script，使用者自行安裝的 7-Zip 等工具處理標準封裝層，再由獨立 converter 做 schema transformation；不得將外部 archive extraction 當成格式相容已完成。
