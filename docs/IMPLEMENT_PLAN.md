@@ -63,7 +63,7 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 - Hair grooming 與 Clothing pattern/sewing 是長期必要核心功能；實作排在第一個可驗證 body/editor milestone 之後。Phase 0 起必須保留 groom/strand 與 pattern/panel/seam/sewing graph 的資料擴充設計。
 - 第一 milestone 聚焦 Win32/D3D11.1、C geometry/data、基礎 body/editor、project state 與 GLB/OBJ subset。
 - 仍獨立待決：Momentum-derived body behavior 的首發 feature subset、Epic project import、.humanoit compatibility、GLB/OBJ extension subset、Hair/Clothing solver detail、Rig/Animation parity。MHR model assets 不屬於本專案預設資料路徑。
-- Source-level 底層演算法與套件分析見 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md)。候選 library 未經 UCRT64 build/test 前，不列為已選 dependency。
+- 下游 source evidence 由 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md) 索引至 `source-audit/` specialist files；全域 coverage 由 SOURCE_DECOMPOSITION_PLAN.md 維護。候選 library 未經 UCRT64 build/test 前，不列為已選 dependency。
 - MHR 移植採 source-code algorithm reimplementation，不取得 MHR model data；以 Numanoit 自有 procedural/synthetic profile 測試通用演算法。沒有 MHR mesh/weights/trained correctives 時，不宣稱 MHR model parity。
 
 ### 3.4 Initial release exclusion
