@@ -43,7 +43,7 @@
 | `docs/SOURCE_DECOMPOSITION_PLAN.md` | 全 Humanoit tree classification、跨 feature call graph coverage、SD-0…SD-11 work packages、global implementation-readiness gate |
 | `docs/SOURCE_FILE_INVENTORY.csv` | Pinned tree path/object/SHA/size 與 provisional role candidates；所有 NOT_READ_IN_CENSUS 仍需內容驗證 |
 | `docs/SOURCE_LOWER_LAYER_AUDIT.md` | Humanoit 下游 source audit 的穩定索引；不承載長篇 source analysis |
-| `docs/source-audit/BODY_RIG_POSE_DYNAMICS.md` | 下游 Body/Momentum/Epic、Rig/Pose、manual translate、geometry 與 dynamics source evidence（原 §1–4、§12–14、§17） |
+| `docs/source-audit/BODY_RIG_POSE_DYNAMICS.md` | 下游 Body/Momentum/Epic、Rig/Pose、manual translate、geometry、motion retarget/PBIK、toe/contact 與 tissue dynamics source evidence（原 §1–4、§12–14、§17） |
 | `docs/source-audit/RENDERER_NATIVE_BOUNDARIES.md` | Three.js renderer、dependency consumers、native module candidates、diagnostics/test boundaries（原 §5–11） |
 | `docs/source-audit/FORMAT_STORAGE_CONSUMERS.md` | Humanoit project/model/cache format writer-reader consumer samples（原 §15）；格式方案仍以 FILE_FORMAT_DESIGN 為準 |
 | `docs/source-audit/HAIR_CLOTHING_AUDIT.md` | Hair / Clothing source samples（原 §16）；目前 INITIAL SAMPLE |
