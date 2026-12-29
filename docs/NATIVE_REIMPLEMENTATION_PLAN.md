@@ -17,7 +17,7 @@ Numanoit 不以下載 Meta MHR、複製 MHR 模型資產、解析 Humanoit FMR1�
 - MHR、Momentum、Humanoit 的 class/object hierarchy、framework lifecycle、hidden allocations 或 serialization wrapper。
 - Humanoit 專用 FMR1 parser / packer。它們只用來查明 legacy data semantics，不是 Numanoit 新格式。
 
-可讀上游 source 作為研究參考，不等於複製其程式碼。若日後需要逐段改作或直接使用任何上游實作，必須先依 WORKING_RULES.md 的授權規則審查對應 license、notice 和衍生作品義務。
+可讀上游 source 作為研究參考，不等於複製其程式碼。若日後需要逐段改作或直接使用任何上游實作，必須先依 WORKING_RULES.txt 的授權規則審查對應 license、notice 和衍生作品義務。
 
 ### 0.1 關鍵技術界線：演算法與模型資料不能混為一談
 
