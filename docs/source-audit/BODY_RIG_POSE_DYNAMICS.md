@@ -53,6 +53,19 @@ Humanoit 有不同 body engine，不是單一模型路徑。這一輪選作研�
 - [studio/figure.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/studio/figure.js)
 - [studio/stage.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/studio/stage.js)
 
+**Facade / engine split and runtime caller closure (2026-12-29 source read).** `src/app/models.js::getEngine(key,onProgress)` keeps one Promise per engine key in a module-local object; a rejected Promise is removed so a later request can retry. The `epic` branch calls `loadEpic({native:false})`; every other key currently takes the Momentum branch, dynamically imports `src/body/index.js`, calls `loadBody`, then returns a shallow adapter record with engine label, UI control descriptors, presets/poses and `triangles = data.indices`. This facade does not make the two engines equivalent.
+
+`calculate(body,s,extra)` selects the appropriate evaluator by `s.engine`. For Momentum it merges defaults and project targets, builds a 130-element `Float32Array` of manual pose deltas from numeric angle keys (degrees converted to radians), forwards named-joint angle edits and translations, and calls `body.evaluate(values,pose,options)`; Epic instead forwards its separate option record to `body.evaluate`. Foot-contact setup is also conditional on body soles / requested contact. The wrapper is state-to-solver translation, not a numerical kernel.
+
+The current GitHub code-search results for `rigControls` show the record is created by `body/index.js`, returned on the model, and directly inspected by `tests/body/engine.test.mjs`; no additional application consumer was found in that search pass. Treat it as diagnostic/introspection metadata unless a later complete call-graph pass identifies a UI consumer. This negative search result is not a proof that no indirect/reflection consumer exists.
+
+Additional source:
+- [body/parameters.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/parameters.js)
+- [body/pose-data.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/pose-data.js)
+- [body/rig-controls.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/rig-controls.js)
+- [scripts/body/poses.py](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/scripts/body/poses.py)
+- [tests/body/engine.test.mjs](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/body/engine.test.mjs)
+
 ### 2.2 Epic path 不可混入 Momentum path
 
 src/app/models.js 的 getEngine('epic') 會呼叫 loadEpic({native:false})，並載入 Epic presets / Athletic body；其模型 identity、face、skin、fitting、character packages 有獨立資料格式和授權條件。Momentum 則透過 src/body/index.js 的 loadBody 載入 MHR-derived body archive。
@@ -75,6 +88,8 @@ src/body/archive.js 和 scripts/body/pack.py 共同顯示 FMR v1 layout：
 - 原始 packer 的類型為 u8/i16/u16/u32/f32；offset 對齊 4-byte。
 - archive loader 對格式版本與幾個主要陣列 dimensions 有 hard checks。source 固定檢查 73,639 base vertices、每 vertex 8 weights、147,274 triangles、127 parents、3,000 pose scales、117 shape scales，以及 UV/baseIndex count 關係。
 
+`readArchive({url,onProgress,signal,bytes})` 的實際順序是：若傳入 `bytes`，以 bytes 建立 stream；否則明確 URL 走 `fetch`，預設路徑走 `packFetch(new URL('body/momentum.fmr', document.baseURI))`；對 response body 經 `DecompressionStream('gzip')` 後再交給 `unpack`。Reader 以 `DataView` 讀 magic／header length，以 `JSON.parse` 取得 descriptors，再建立指向同一 decompressed ArrayBuffer 的 typed-array views。它驗證 format、header 上限與對齊、kind allowlist、offset/count 為 safe non-negative integers，以及上列主要 topology dimensions；typed-array constructor 另會拒絕其本身不允許的 byte alignment／越界 view。這份 legacy reader 並沒有在 JS 層逐項證明所有 descriptor 無重疊、無重複語義欄位、所有 payload 數值 finite 或每個 array count 都符合完整 schema；不可把固定幾個 dimension checks 誇大成完整 hostile-input validator。
+
 重要 source：
 - [archive.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/archive.js)
 - [pack.py](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/scripts/body/pack.py)
@@ -95,7 +110,11 @@ src/body/index.js:createBody 把原始 welded base vertices 與 render vertices 
 
 ### 3.3 Parameter mapping 與 shape basis
 
-src/body/parameters.js 定義使用者參數及正規化。Height 預設 173 cm；其他 slider 的百分值轉成比例（乘 0.01）。configure() 把 body controls 編碼到 204 個 rig parameter channels，並建立 45 個 identity coefficients。這不是每個 slider 都單純對應一個 morph target。
+src/body/parameters.js 定義 29 個使用者 controls，分 Body、Torso、Legs、Arms、Head 五組；height 預設 173 cm、範圍 145–210，其餘 controls 預設 0、範圍 -100–100、step 1。normalized() 將數值夾在範圍內，除 height 外都乘 0.01。configure() 把 controls 轉成 204 個 rig parameter channels，並建立 45 個 identity coefficients；有些 controls 同時影響 basis coefficient、骨長／關節通道與姿勢修正，不能簡化成「一個 slider = 一個 morph target」。
+
+`pose-data.js` 是 runtime 讀取的靜態角度資料，包含 13 組各 9 個 scalar 值的方向匹配結果。它不是獨立手寫的通用 pose library：`scripts/body/poses.py` 讀取外部 `MHR_ASSETS_DEST/assets/rig.npz`，從 parameter transform、joint offsets、parents、prerotations 和 limits 建立 FK，使用 SciPy `least_squares` 對手臂／腿段方向與足部 yaw 做 bounded fitting，加入 reference regularization 後輸出五位小數，再寫成 `pose-data.js`。因此 runtime 使用的是生成後資料，而不是在每次 pose evaluation 時呼叫 SciPy。這些角度資料有 MHR rig asset provenance；Numanoit 不應複製這些靜態 arrays，需以自有 skeleton／方向目標重新建立並生成自己的 pose data。
+
+`rig-controls.js::describeRig(data)` 把 `parameterNames/limits/jointNames/paramRow/paramCol/paramData` 轉成 frozen descriptor array：以 index ranges 命名 group、按 axis table 解釋 row、按 sparse column 建立 parameter-to-joint target lists，並以 index 範圍標示單位。它不做 FK、skinning 或 constraint solving；是 sparse rig metadata 的人類可讀 view。
 
 src/body/rig.js 的 packed() 將形變向量按 channel 壓縮：每個 output direction 有 scale；用 offsets/ranges 指出非零的連續 vertex spans；data 以量化值保存。運算時對每個 channel 把 coefficient × scale 乘到 span data 累加至 output。Native 實作要明確定義 signed quantized type、scale、rounding 和 accumulation order，並建立 tolerance，不可假定直接轉 float32 會逐 bit 相同。
 
@@ -148,7 +167,11 @@ The reference ordering in src/body/index.js:createBody/evaluate should be preser
 8. Apply crease fairing when the pose/detail path requests it.
 9. Compute ground/floor correction and target stature scale.
 10. Compute normals on canonical topology, then expand/duplicate to render topology and update bounds.
-11. Publish immutable-for-this-frame CPU result spans to renderer upload layer.
+11. Return the body instance's reusable frame-result buffers to the caller.
+
+**Closure state and buffer lifetime.** `createBody(data)` allocates `anchor`, `weldedIndices`, `shape/rest/v/n`, parameter/identity scratch, output record `m`, and the `cache/scale/floor` state once, then returns a plain record containing data plus `evaluate/evaluateRaw` functions. `createRig(data)` similarly captures its 127-joint transform arrays, local channels, 750 pose features, 3,000 hidden values, corrective scratch, identity-mesh cache and rest/posed states. These closures are the actual state owners; the returned functions mutate captured arrays and do not construct a fresh solver object per frame.
+
+The `m` result object and its typed-array fields are allocated once by `resultBuffers()`; `finish()` overwrites those arrays and returns the same `m` object. Therefore a later `evaluate()` or `evaluateRaw()` invalidates the previous contents even if the JS object identity is unchanged. Any consumer retaining a historical frame, passing data to an asynchronous worker, or comparing after another evaluation must copy/transfer an owned buffer or validate a generation token. This replaces the earlier, over-broad description of the result as immutable.
 
 This sequencing is a proposed C translation of inspected source behavior, not a promise that every option/branch has been enumerated. The Epic path, face/portrait, clothing and hair are not folded into this algorithm.
 
