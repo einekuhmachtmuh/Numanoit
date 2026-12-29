@@ -1192,3 +1192,47 @@ All test files above were read but not executed. No passing test result is claim
 - Four test files were read but not executed. No build/runtime/compiler/benchmark/parity/oracle was run.
 - AnyHair third-party legal, toolchain, dependency and rights review remains pending. Native-Web.txt is not complete.
 - Global implementation gate §8 remains CLOSED; no production C11/HLSL/Win32/D3D/runtime/build/test work began.
+
+
+## 2026-12-29 — Main Hair strands renderer、adaptive preview 與 GPU span path
+
+### Source baselines
+- Numanoit main task-start HEAD：360e07ef9e64cc63b1a24ab80558960c381ff20e。
+- Humanoit：1.4.0 pinned commit b802c2a8429c640fa871c23e3491e76a5778f9f4；重新查詢 live main，未發現 source-pin drift。
+- AnyHair upstream 仍固定於 Humanoit NOTICE 指定的 baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f。本輪沒有把 AnyHair card/WebGPU/D3D renderer 之類未證明為 Humanoit consumer 的部分擴張成移植範圍。
+
+### 新增完整 read + SHA verification
+- Runtime source 18 個：src/hair-studio/render.js、strand-spans.js、strand-preview.js、strand-preview-worker.js、strand-lookahead.js、strand-order-worker.js、strand-budget.js、strand-preview-order.js、strand-reduction.js、strand-visibility.js、strand-detail.js、strand-light.js、locks/optics.js、root-pigment.js、guide-width.js、headwear.js、src/studio/rig-light.js、src/hair-studio/mannequin.js。
+- Test source 7 個：tests/hair-studio/strand-detail.test.mjs、strand-preview.test.mjs、strand-preview-worker.test.mjs、strand-lookahead.test.mjs、strand-playback.test.mjs、strand-suspension.test.mjs、guide-width.test.mjs。
+- 所有 25 個檔案均完整讀取並與固定 Humanoit commit 的 blob SHA 逐一核對；SHA 與內容角色寫入 SOURCE_FILE_INVENTORY.csv。7 個 test source 只讀未執行。
+
+### Source findings
+1. hair-studio/index.js::hairStudio() 是目前確認的 strands() production factory caller；figure/panel 是 composition/UI lifecycle。strands() 封裝了 renderer coordinator、GPU resource owner、per-frame depth ordering、preview Worker、playback lookahead、portrait borrowing 和 suspend/resume，不是 Hair domain object。
+2. Draw representations 至少分 ordinary ribbons、shared ribbons、fine strands 三條。fine path 使用 cubic Hermite span subdivision；N=24 stations、phase unit 12、1–12 spans per knot interval、average target 3、8192 depth bins × inner/outer layer。
+3. Adaptive viewport preview 是獨立算法：private snapshot → Hermite projection → opaque-body occlusion / 26-direction angular visibility → visibility-weighted reduction → grouped transition。它不改 authoritative fitted fibers。Playback lookahead Worker 只預算下一個 depth order，兩個 Worker 的 state/ticket/generation/buffer ownership 不能合併。
+4. fine strand maps include rest XYZ + arc length, per-fiber identity/shade/dye, optional trim/width, per-guide root length/width, 3D extinction/light volume and per-view order. GPU shader reconstructs Hermite curve and applies motion/contact/root pigment/lighting.
+5. locks/optics.js::densityGrid() 是 strands fine renderer 使用的 shared voxel splat primitive；同檔 bakeOptics() 是 lock renderer 專用，不可誤認為 strands consumer。root-pigment packDye 和 guide-width packLockWidth 亦屬其他 transient lock/portrait path。
+6. Numanoit no-packed-storage policy 禁止照搬 transient uint descriptor/float ID packing、quantization-for-size 或 compression。未來若 gate 允許，native CPU data應明確分欄；GPU-specific upload representation 另行定義。
+7. headwear、rig-light、mannequin 分別為 garment/scene/thumbnail adapters；thumbnail 會暫借 active view/resource，必須保留 try/finally restore semantics。
+
+### Regression test scope（read only）
+- Span coverage/tip boundaries、budget/reduction/transition、fractional trim and contact-aware order。
+- Preview worker settings update vs fresh worker、cache equivalence、stale generation rejection。
+- Playback lookahead vs direct sorting、ticket/plan invalidation、transfer ownership。
+- Dense/compact contact mapping、suspend/resume resource lifecycle、thumbnail failure cleanup、root/guide-width mapping。
+- 以上是 source assertions，不是本輪 test pass，也不能直接替代 independent mathematical oracles。
+
+### Documentation and inventory
+- Extended HAIR_CLOTHING_AUDIT.md §16.5.6 with source table, callers, renderer representation, Hermite subdivision, adaptive preview, GPU texture/GLSL, optical density, state ownership, test boundary and remaining closure.
+- Updated SOURCE_LOWER_LAYER_AUDIT.md §16 route.
+- Updated SOURCE_DECOMPOSITION_PLAN.md: Hair remains PARTIAL; inventory 345/2,938 CONTENT_VERIFIED and 2,593 NOT_READ_IN_CENSUS; runtime role counts 38 and SOURCE_CANDIDATE 1,404. The 159 directory entries remain TREE_TYPE_VERIFIED.
+- Updated SOURCE_FILE_INVENTORY.csv: 18 source rows promoted to RUNTIME_SOURCE/CONTENT_VERIFIED; seven tests remain TEST_SOURCE_OR_FIXTURE and are CONTENT_VERIFIED.
+- Global implementation readiness gate §8 remains CLOSED. No Numanoit implementation source, C11/HLSL/Win32/D3D runtime, build integration or executable tests were created.
+
+### Remaining next work
+1. Continue Hair call closure from strands() into panel/editor commands, all stage/portrait/game/export/package readers and dynamic/indirect consumers.
+2. Complete renderer/GLSL/material/pass/texture/upload/shadow consumer map, then establish D3D11-specific resource/layout/synchronization contracts against exact dependency source.
+3. Close HAI/GLB/project/library/portrait/runtime format writers/readers/migrations without introducing archive codec or packed persistent fields.
+4. Read remaining AnyHair v1.3.0 native translation units/helpers in full, including SIMD/scalar branches, threading, error/allocation/free paths and relevant tests; current native audit remains selected ranges only.
+5. Create independent cubic/Hermite/voxel/counting-sort/visibility fixtures and close failure/degenerate cases.
+6. Continue SD-0 bounded inventory batches; 2,593 Humanoit blobs are still not content verified.
