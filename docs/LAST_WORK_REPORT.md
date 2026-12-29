@@ -2,28 +2,32 @@
 
 ## 本輪完成
 
-- 已先讀取 `WORKING_RULES.txt`，並按啟動順序檢查工作提示、文件地圖、工作狀態與既有 source audit。
-- 在 `WORKING_RULES.txt` 與 `docs/WORK_PROMPT.txt` 加入語言彈性：繁體中文為預設但非強制；大型 source audit、call-graph tracing、algorithm/API decomposition 可優先使用英文，保留原始 identifiers / API names / source terms，不為語言一致重複製作雙語文件。
-- Humanoit source pin 未漂移：1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`，recursive tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`，共 3,097 entries、2,938 blobs。
-- 在前一輪完整讀取 `src/start.js` 的基礎上，本輪又完整讀取 31 個 Body/Pose/Rig/Motion source/test blobs，核對每個 blob SHA，並更新 inventory。總計 86/2,938 blobs CONTENT_VERIFIED；2,852 remain NOT_READ_IN_CENSUS。
-- 深化 `BODY_RIG_POSE_DYNAMICS.md` §17.3–17.7：Epic createPoser 的 local/control-frame → FK → 3×4 affine palette → CSR deformation → foot lock/clearance/relief/grounding；shape-dependent skin weights 與低秩 predictor；三種不同的 leg solver；poseDrag callers；Footsie motion chain；Momentum scalar rig；Three.js r181 的數學邊界。
-- 把各 source/test 的角色、SHA 與本輪查核結果寫回 `SOURCE_FILE_INVENTORY.csv`；同步 `SOURCE_DECOMPOSITION_PLAN.md`、`WORK_STATUS.md`、`WORK_LOG.md` 及本交接報告。
+- 按規定先讀取 `WORKING_RULES.txt`，再讀取 `WORK_PROMPT.txt`、`DOCUMENT_MAP.md`、`WORK_STATUS.md`；接著查詢 live refs、工作索引與既有 specialist audit，沒有另建重複 source 文件。
+- Numanoit `main` 本輪開始時 HEAD：`ab0bfbcab31ac0f64a290f9154e733a95a83ac75`。Humanoit `main` 仍固定於 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`，tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`，3,097 entries（159 directories、2,938 blobs），無 source-pin drift。
+- 本輪完整讀取並核對 26 個此前未標記內容驗證的 Humanoit blobs；另重讀一個先前已驗證的 `src/posing/poses.js`。inventory 現為 112/2,938 blobs CONTENT_VERIFIED，2,826 blobs NOT_READ_IN_CENSUS，159 個 directory objects 均 TREE_TYPE_VERIFIED。
+- 在 `BODY_RIG_POSE_DYNAMICS.md` §17.8 深化 Motion/Pose source trace：`animateIdentity` stateful orchestration、內建 Idle sampler、內部 retarget FK/PBIK/analytic planted stance、外部 GLB/FBX loader/AnimationMixer/foot placement、seated capture、toe relaxation/contact、toe spring、tetrahedral tissue XPBD 及跨功能 consumers。
+- 確認 `createRetargeter` 除播放以外也由 `src/rig/body-fit.js::bodyMotionBasis` 使用；`softBodyMotion` 也由 `src/epic/torso.js` 的 sculpt preview 使用。以 indexed direct-reference list 記錄 `animateIdentity` 呼叫者，但未把搜尋索引冒充完整動態 call graph。
+- 同步 `SOURCE_FILE_INVENTORY.csv`、`SOURCE_DECOMPOSITION_PLAN.md`、`WORK_STATUS.md`、`WORK_LOG.md` 與本報告。
 
 ## 主要技術判斷
 
-- Epic `createPoser` 與 Momentum `createRig` 是兩套不同 solver/data contract。Epic 使用 CSR sparse skinning，shape-dependent table 最大保留 12 influences；Momentum rig 使用 127 joints 與 fixed 8 influences。不得合併其 schema。
-- `bindDeform` 的 innermost vertex loop 已是 scalar arithmetic；真正需要拆除的是 FK 前段的 per-joint Three.js object graph，並保持 column-major matrix、parent*local order、nonuniform-scale shear、aliasing 和 precision。
-- `prepareLegs`（stance/motion support）、`prepareFootLock`（post-skin sole correction）與 `poseDrag`（interactive IK）是三個不同演算法；Footsie 又有獨立的 capture/support/re-solve/contact flow。
-- Three.js `0.181.2` 的部分 primitives 已追到原始 arithmetic 及零向量、antiparallel、Euler singularity 等分支；仍需做獨立 fixtures 和全 caller closure。
+- `animateIdentity` 是 closure-backed preview/session facade，不是底層 solver。它管理 9-value-per-joint channel、frame/time、sampler、normal scratch、face/toe/soft-body state，並分開一般 pose、deferred dynamics pose 與 project apply。
+- Built-in Idle 的 retarget path 與 external GLB/FBX path 不同：前者使用 bind-specific FK、four-pin PBIK 與 analytic planted stance；後者由 Three.js loader/AnimationMixer 取樣、骨名映射與另一套 footPlacer 完成。不能因兩者最後寫入相同 channels 就視作相同演算法。
+- PBIK 已追到 centroid/weight、pin/joint/hinge constraints、clamped quaternion rotation、subtree/full passes、un-stretch 及 endpoint reconstruction。其 temporary non-unit quaternion residual correction 是實際數值語意，不能以「quaternion 正規化即可」簡化。
+- Seated、Footsie、foot-test 是獨立 capture branches；toe relaxation、toe spring、pad contact 亦各有獨立資料與 lifetime。`createFootContact` 目前只讀到 binding/wrapper，`pad-contact` kernel 未讀。
+- Soft-body 從 27-node/48-tetra cage 追到 deformation gradient、coupled 2×2 XPBD multiplier 與 global volume correction；但材料參數、穩定性與獨立 oracle 未建立。
+- `tests/motion/retarget.test.mjs` 七項測試與 `tests/motion/playback.test.mjs` 五項測試只讀取，沒有執行；它們依賴 repository QA rig/Epic/head data，尚不能充作可攜、獨立 native acceptance oracle。
 
 ## 尚未完成／限制
 
-- 86/2,938 只佔 2.93%；尚有 2,852 blobs 未逐檔讀取，Humanoit 全 repository audit 沒有完成。
-- 本輪只讀了 `src/motion/frame.js` 的部分內容，因此 inventory 仍維持 NOT_READ_IN_CENSUS；不得把局部 caller trace 冒充完整 read。
-- Tests were inspected but not executed. No build/runtime/benchmark/native compilation was performed.
-- Model tables, binary assets and generated solver coefficients still need producer/provenance/license review. No Humanoit model assets were downloaded.
-- `SOURCE_DECOMPOSITION_PLAN.md` §8 remains CLOSED. No production C11/HLSL/Win32/D3D/runtime implementation was started.
+- 112/2,938 只佔 3.81%；仍有 2,826 blobs 未逐檔內容驗證，Humanoit 全 repository source audit 未完成。
+- `animateIdentity` 的 indexed direct references 尚未完成 UI event、indirect callback、worker/service、dynamic import 的上下文追蹤；`readMotion` loader caller closure亦未完成。
+- `src/extremities/lower-leg.js` 本輪只有部分讀取，不列入 CONTENT_VERIFIED；lower-leg motion/heel/contour/calf/fibre/knee submodules 未閉合。
+- `dynamics/pad-contact.js`、foot rig/pad/crease solver、完整 head/face projection/attachment，以及 Three.js GLTFLoader/FBXLoader/AnimationMixer 內部仍未追完。
+- Tissue source code comment 有 Macklin & Müller MIG 2021 attribution，但論文完整書目與公式對應未獨立核實。
+- Tests、build、runtime、benchmark、compiler、renderer 均未執行；沒有建立任何 Numanoit production C11/HLSL/Win32/D3D code，也沒有下載 Humanoit model/package/motion assets。
+- `SOURCE_DECOMPOSITION_PLAN.md` §8 global implementation-readiness gate 仍 CLOSED；Body/MHR、Rig/Pose/Motion、Dynamics 仍為 PARTIAL。
 
 ## 下一步
 
-繼續 SD-0 bounded batches，逐檔讀完剩餘 blobs；Body/Pose 下一批優先補齊 `frame.js` 完整流程、所有 motion clip/worker callers、solver-data producers、generated tables 與 independent numerical fixtures。然後回到整體 Humanoit audit，完成 Hair、Clothing、Head/Face、Renderer、App/Workspace、Storage/Formats、Services、Tests/Rights 的全 caller/data/asset graph。只有 §8 全部要求通過後才開始 production implementation。
+繼續依 `SOURCE_DECOMPOSITION_PLAN.md` §6 的 bounded-batch SD-0 規則讀取剩餘 blobs；Motion/Body/Dynamics 後續優先補齊 lower-leg/contact/face 的真正 kernel 與 callers/workers，再處理全 repository 其他功能與 rights/test graph。沒有 §8 全項證據前，不開始任何 production implementation。
