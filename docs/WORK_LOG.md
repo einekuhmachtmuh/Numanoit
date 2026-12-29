@@ -1109,3 +1109,49 @@ All test files above were read but not executed. No passing test result is claim
 3. Clothing SD-4: complete pattern→panel/seam→triangulation/weld→fit/drape/contact→backend→writer/reader and all materials/callers.
 4. Resume Head/Face, Body/Rig/Dynamics, Renderer, Storage, Services and rights workstreams; trace third-party dependencies to exact source versions, or mark them opaque/optional/excluded with evidence.
 5. Do not start production implementation until every global §8 requirement passes.
+
+## 2026-12-29 — Hair lock preparation、session/cache 與 worker lifecycle
+
+### 工作範圍與來源基準
+
+- Numanoit main 起始 HEAD：675b51f4419ec33f8f40f50059de84e82ccfa920；確認本輪之前的 commits 只有研究/交接文件與 inventory 變更，沒有 production implementation。
+- Humanoit 固定 1.4.0 source pin：b802c2a8429c640fa871c23e3491e76a5778f9f4；live main 未漂移，tree 為 3,097 entries（159 directories、2,938 blobs）。
+- 任務先讀 WORKING_RULES.txt、WORK_PROMPT.txt、DOCUMENT_MAP.md、WORK_STATUS.md。將 execution-path-first、跨檔 callers 與 JavaScript/Python language-aware de-encapsulation 規則整合進 WORK_PROMPT；沒有新增平行原則文件。
+
+### 新增完整讀取的 16 個 source/test blobs
+
+- Hair runtime / data identity：src/hair-studio/index.js、trim.js、preview.js。
+- Lock request / state / cache / builder：src/hair-studio/locks/session.js、prepare.js、worker.js、cache.js、build.js、runtime.js。
+- Rendering / contact / export：src/hair-studio/locks/render.js、field.js、runtime-worker.js、src/hair-studio/bake.js、services/preview-version.mjs。
+- Test sources：tests/hair-studio/lock-session.test.mjs、tests/hair-studio/lock-prepare.test.mjs。
+- 每個檔案均讀取完整內容並核對 pinned blob SHA 後才更新 inventory。既有已驗證的 live.js、view-bins.js、locks/package.js 等作為 caller/contract cross-check，不重複計入本輪新增數。
+- panel.js、studio/figure.js 僅讀取有關 caller 片段，未列為 full-read，也未提升 inventory classification。
+
+### 主要 source findings
+
+1. lockInput 建立的是最終 fitted/trimmed fiber data；trim.js::fiberKey 依 imported links、preset identity 或 cascade child/guide mapping 還原穩定 source ID。render order、source fiber ID 與 lock cluster ID 必須分開。
+2. locks/prepare.js 先複製 typed-array snapshots，再依 schema revision、lockVersion、cut、field names/types/lengths/exact view bytes 計算 SHA-256；同 key requests 共用 worker，各 consumer 獨立 cancel/result ownership，最後一位 consumer 才 terminate worker。
+3. locks/worker.js 先載入並驗證 cache；miss/invalid 才呼叫純 builder buildLocks。locks/cache.js 使用獨立 IndexedDB geometry/usage stores，12-entry/128 MiB LRU；quota/write failure 不會使已生成 bake 失效。
+4. buildLocks 是 typed-array assembly pipeline（cluster → frames → optics → cards → exposure → bindings），並非需要複製 class hierarchy 的 domain model。
+5. locks/session.js 是 closure-owned viewport state machine，具有 bind/cancel/rebuild/observer/dispose 與 replacement commit/rollback；舊 view 在新 worker/build/render/ready 全部成功前仍保持有效。
+6. lockVersion 僅由 build.js 的 esbuild import dependency graph 加 package-lock 計算，不代表整個 Hair Studio 或 export/render worker 都受同一 cache version 保護。preview-version.mjs 另行 hash clothing Python source，該路徑不屬於 Hair lockVersion。
+7. locks/worker.js、locks/package.js 的 package-worker.js 與 locks/runtime.js/runtime-worker.js 是不同 worker pipelines；game package 與 live ZIP writer不可誤認為 lock generation worker。render.js 是 Three.js resource adapter，不是 lock-array source model。
+8. preview.js 有 rig 時走 60 Hz reduced-lock solver，沒有 rig 時走 120 Hz dense solver；兩者雖共享 pose input，仍是不同 state space / integration branches。
+9. lock-session.test.mjs 與 lock-prepare.test.mjs 完整讀取，但 prepare/render/Worker/IndexedDB boundary 以 mocks 驗證；兩個 test files 均未執行。
+
+### 文件與 inventory
+
+- WORK_PROMPT.txt：把 workflow-first 跨檔追讀與 JS/Python language-specific 下鑽合併進既有執行原則。
+- HAIR_CLOTHING_AUDIT.md §16.4.7：記錄 lock input、digest、worker/cache/session lifecycle、export worker 分流、tests 與剩餘缺口。
+- SOURCE_DECOMPOSITION_PLAN.md：Hair coverage 仍 PARTIAL；更新 293/2,938 verified 與 2,645 unread。
+- SOURCE_FILE_INVENTORY.csv：新增 16 rows CONTENT_VERIFIED；SHA 逐檔與 pinned Humanoit source 核對。
+- WORK_STATUS.md、LAST_WORK_REPORT.md：同步目前狀態、缺口及後續順序。
+
+### 驗證與限制
+
+- 最終 inventory 預期 293/2,938 CONTENT_VERIFIED、2,645 NOT_READ_IN_CENSUS；159/159 directories TREE_TYPE_VERIFIED。提交前必須重新讀回驗證。
+- 未執行任何 Humanoit tests/build/runtime/benchmark；沒有 production test pass。
+- 未變更 Numanoit C/HLSL/Win32/D3D/runtime/build source；未下載或複製 Humanoit assets/private assets。
+- Hair 全 workflow 仍未 source-traced；guide/follower producer、brush/lock picker/import、full editor/panel lifecycle、remaining workers/shaders/readers/format migrations、third-party internals/rights 和 independent numerical oracles 仍阻擋 implementation。
+- SOURCE_DECOMPOSITION_PLAN.md §8 global implementation-readiness gate 仍 CLOSED。
+

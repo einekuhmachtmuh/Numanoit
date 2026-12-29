@@ -244,3 +244,79 @@ Source links (all Humanoit at b802c2a8429c640fa871c23e3491e76a5778f9f4):
 這些 test bodies 提供可參照的 assertions，但尚未執行；portrait-player tests 還依賴 `fflate` archive fixtures / Three.js resources。不能把 read 當 pass。
 
 Hair 全 workflow 仍未閉合：`locks/session.js`、`cache.js`、`worker.js`、build/trim/import/brush/authoring UI、all guide/follower data producer、all shader variants、portrait manifest/schema consumers、export/reader/migration、AnyHair WASM、third-party meshoptimizer/Three.js/fflate internals、private assets/rights、error/cancel/late results 和 independent numerical oracle matrix 仍須繼續追查。因此 Hair 仍是 PARTIAL，不得因兩類 solver 和 game player 已深入就提升為 SOURCE-TRACED。
+
+#### 16.4.7 Lock preparation session、cache 與 worker lifecycle
+
+本節沿實際 execution path 拆解 Hair lock bake 的 closure、typed-array snapshot、worker ownership、cache 與 export adapter。此分支是 JavaScript；不把 Humanoit 其他 Python service 的版本雜湊誤當成 Hair Python backend。
+
+**入口與資料 owner**
+
+- Epic figure 建立 portrait 後才建立 Hair Studio；src/studio/figure.js 的已查核片段顯示 hairStudio(body,portrait.group)。Editor tab route 經 src/app/parts.js 在 sub === 'Hairstyle' 時呼叫 hairPanel(ctx,hair)。hairPanel 取得 ctx.stage.figure.studio。本輪只讀 panel.js、figure.js 相關片段，沒有完整讀完兩檔，因此其完整 caller graph 仍未閉合。
+- hairStudio(body,parent) 在 src/hair-studio/index.js 建立 Three Group 與閉包狀態；lockSession(root,ready) 是 viewport lifecycle owner，ensureLocks 只是 session.ensure 的薄 adapter。fit() 產生 fitted/styled/fiber/contact/scalp 資料後呼叫 session.bind({base,current,fibers,scalp,contact})。clear()/attach()/dispose() 停止 solver、unbind 或 dispose session，防止舊異步工作污染新 fit。
+- display() 在 root 可見且 Hybrid/Locks 模式需要 lock 時呼叫 session.schedule()；schedule 使用 125 ms debounce。Hair panel 的「Rebuild locks」直接呼叫 studio.ensureLocks({rebuild:true})，watcher 以 AbortController signal 管理。本輪僅確認 UI 相關 source 片段，完整 panel/editor lifecycle 尚待讀取。
+- 同一 API 還被 motion prepare、game package、GLB/static-card export、live export 和 automation/QA scripts 使用；不能以單一 UI button 代表全部 callers。
+
+**從 fitted fibers 到穩定 source identity**
+
+- lockInput(base,style,fibers) 將最終 fitted/trimmed output 轉為 builder input：out、ids、inner、holds、zones、cut、keys，並視來源附上 sourceLocks/wisps；輸入不是原始 source groom。
+- trim.js 的 fiberKey() 將輸出 fiber 映射回原始來源：imported fibers 依 links/count 取樣；一般 preset 使用 identity；cascade 依 child ordinal 與 guide 重組 key。trimFibers() 共用 mapping，將 sparse Scissors cuts 與 stagger refinement 套回正確 fiber，並為縮短曲線建立 Float32 guide-times。原始 identity、render index、lock cluster index 是不同 index space。
+- lockInput 的 keys/sourceLocks 讓 builder 將來源標籤與目前排列分開保存；不可把目前 draw order 當成穩定來源 ID。
+
+**prepareLocks：snapshot、digest、coalescing 與 cancellation**
+
+- locks/prepare.js 是 request coordinator，不是 solver。它先對每個 typed-array field 做 slice snapshot，避免 hashing/worker 啟動前 editor 覆寫來源 buffer；再依 field 名、typed-array constructor、length 與精確 view bytes 計算 SHA-256。
+- lock key 包含 schema revision、Vite 注入的 lockVersion、cut，以及 out/ids/keys/holds/zones/sourceLocks/inner/wisps。digest 針對 view 的 byteOffset/byteLength 範圍，不包含 backing ArrayBuffer 的無關 prefix/suffix；lock-prepare.test.mjs 對 subarray、padding、field mutation、material/unrelated fields 有 assertions。
+- 模組層級 pending Map 依 digest 合併相同 request。多個 consumer 各自保有 client/promise/cancellation；取消一個 consumer 不會中止其他 consumer，最後一個 client 取消才 terminate worker。rebuild 可取代正在做 cache lookup 的舊 request；不同 consumer 不共享可變結果 ownership。
+- Browser path 以 module Worker 啟動 locks/worker.js，透過 postMessage transfer list 傳送 snapshot arrays。這是 ownership transfer；snapshot 與 editor 原始 buffers 已分離。
+
+**Worker、builder 與 cache 是不同責任**
+
+- locks/worker.js 先嘗試 loadLocks(key)，再驗證 bake 關鍵 shape：fiberLocks 長度、rig.frames、clusters.groups、cards.atlas coverage、optics arrays、view-bin bindings 與 exposure。cache miss/invalid 才 dynamic import locks/build.js 執行 buildLocks(input,progress)。
+- buildLocks 是純資料 pipeline：clusterLocks → buildFrames → bakeOptics → buildCards → bakeExposure → bindSections，輸出 rig/clusters/cards/optics/fiberLocks/exposure/bindings；沒有用 class instance 作為主要資料契約。
+- view-bins.js 驗證 exposure resolution/block layout、directions、mask dimensions，以及 path/tip-length/bindings arrays 的型別與容量；這不等於完整 archive reader validation。
+- locks/cache.js 使用獨立 IndexedDB database forma.hair-locks，只存 usage 與 geometry bake rows，不存 project、原始 wig、groom authoring state 或 motion playback。saveLocks 在同一 read-write transaction 中刪除淘汰 rows 並寫入 bake/usage；LRU 受 12 entries 與 128 MiB budget 限制。storage/quota error 不會抹掉已算出的 bake，worker 仍可回傳結果並標示 storageError。
+- Worker 以 Set 去重共享 ArrayBuffer 並建立 transfer list；回傳 bake 時轉移各 backing buffer。這個 buffer-transfer boundary 與 prepareLocks 的 consumer result ownership 必須分開分析。
+
+**Build-version scope 與 Python boundary**
+
+- services/preview-version.mjs 的 inputs() 以 esbuild 對 src/hair-studio/locks/build.js 建立 bundle metafile，收集 builder 的 transitive source inputs，再把 package-lock.json 納入版本 hash。previewVersionPlugin 將結果輸出為 virtual:dynamic-version 的 lockVersion；prepare.js 將此值納入 lock key。
+- lockVersion 對應 lock builder import graph 與 package-lock，不是整個 hair-studio UI、session/cache/worker、runtime ZIP writer 或全部 shader resources。資料 validation 是另一層；不得聲稱該 digest 涵蓋整個 Hair application。
+- 同一 preview-version.mjs 有獨立 clothVersions() 路徑，讀取 scripts/cloth-bake 下的 garment.py、garment_portable.py、garment_cuda.py 等 Python source。這是 clothing endpoint versioning，不是 Hair lockVersion 的 Python backend；本輪沒有追完這些 Python solver 的內部演算法。
+
+**Session 的 commit/rollback 與顯示生命週期**
+
+- locks/session.js 是 closure-owned state machine，保存 fit/job/timer/hybrid/bake/status/listeners。bind(newFit) 會 cancel 舊 job、清除 timer、dispose 舊 hybrid、清掉 bake，再發布 idle status。
+- ensure() 對相容 in-flight job 回傳同一 promise；若 bake 已有效且未要求 rebuild，直接重用；否則建立 AbortController 並呼叫 prepare(lockInput(...))。worker 完成後才呼叫 render 建立 replacement view；replacement 加入 root、ready callback 成功後才提交新 bake/view 並釋放舊 view。
+- worker、geometry validation/render 或 ready callback 失敗時，上一個有效 bake/view 仍保留；過期 job、rebind 或 dispose 後抵達的 progress/result/error 不得復活舊 viewport。watch(fn,signal) 帶立即狀態回放與 AbortSignal unsubscribe；publish 防範 listener 執行時重入 bind 所造成的舊狀態通知。
+- index.js 的 ready callback 重新檢查 root visibility、目前 groom、playback 與 lock mode，再 display/applyMotion/shake/render。這是 UI/session 與 simulation/render 的交界，不是 worker build 演算法。
+
+**下游 consumer 與兩個 export worker**
+
+- locks/render.js 的 hybridHair 將 bake arrays 轉成 Three Group、BufferGeometry、DataTexture、shader uniforms 與 dispose lifecycle；render resource identity 是 adapter，不是 lock rig 資料模型。
+- preview.js 明確分流：有 rig 時建立 60 Hz createLockSolver；沒有 rig 時走 120 Hz dense simulate。兩者共用 pose input，但 state/layout/contact path 不同。
+- bake.js 的 GLB 路徑先 fittedCards() → studio.ensureLocks() → locks/game.js::staticMesh；game export 走 locks/package.js，取得 bake/可選 motion clip 後啟動 package-worker.js。live export 則走 locks/runtime.js → runtime-worker.js，產生另一套 manifest/layout/typed-array member 的 live ZIP。這兩種 export workers 都不是 lock generation 的 locks/worker.js。
+- runtime-worker.js 驗證 little-endian、typed-array constructors/shapes、legacy fibers 與 fitted runtime fit 一致、hierarchy/index ranges，再輸出 forma.hair.locks manifest、arrays、GLSL 與 ZIP。這是 Humanoit runtime export codec，不等於 Numanoit 已核准的 native project/GLB format，也不能直接搬入 Numanoit。
+
+**已讀測試與證據邊界**
+
+- tests/hair-studio/lock-session.test.mjs 完整讀取：lockInput 原始 identity、trim/cascade key mapping、ensure promise coalescing、reentrant watchers、debounce、rebind/dispose、stale replies、replacement rollback 與舊 view preservation。其 prepare/render 由 test doubles 提供，不是 browser Worker/render integration test。
+- tests/hair-studio/lock-prepare.test.mjs 完整讀取：digest exact view bytes、builder purity/array contracts、buffer deduplication/transfer、LRU/byte budgets、IndexedDB quota fallback、shared request/client cancellation、forced rebuild、bad worker messages 與 recovery。Worker/IndexedDB 是 mocked boundary。
+- 上述兩個 test bodies 均未執行；沒有宣稱 test pass、browser runtime pass 或 numerical parity。
+
+Source links（均固定 Humanoit 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4）：
+- [Hair Studio runtime owner](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/index.js)
+- [lock input/session](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/session.js)
+- [request hashing and worker clients](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/prepare.js)
+- [generation worker](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/worker.js)
+- [disposable geometry cache](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/cache.js)
+- [pure lock builder](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/build.js)
+- [stable fiber identity and trim](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/trim.js)
+- [lock build version plugin](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/services/preview-version.mjs)
+- [Three.js hybrid render adapter](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/render.js)
+- [live runtime writer](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/runtime-worker.js)
+- [game package adapter](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/package.js)
+- [live simulation preview](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/preview.js)
+- [session tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-session.test.mjs)
+- [prepare/cache tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-prepare.test.mjs)
+
+本節只把 lock preparation/session/cache/worker 的 bounded branch 提升至 source-read verified；Hair 全 workflow 仍為 PARTIAL。尚未閉合的項目包括 guide/follower source producers、brush/lock picker/authoring/import 完整呼叫鏈、panel/editor lifecycle 的全 caller graph、所有 worker/shader/backend 分支、storage/reader/schema migrations、third-party internals/rights，以及可執行 tests 與獨立 numerical oracles。panel.js、figure.js 本輪僅讀取相關片段，未提升 inventory 狀態。

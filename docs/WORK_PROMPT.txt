@@ -11,8 +11,8 @@ Numanoit 工作啟動與執行指引
 執行每項工作：
 1. 將任務切成可獨立驗證的 work slices，先列依賴、範圍、基準和 gates。
 2. 修改前讀完整上下文，查明現有內容、caller、資料 owner、build inputs、asset/license 與 tests；外部 repo 固定記錄實際查核的 tag/commit。
-3. 追蹤 direct/indirect call sites、function references、callbacks、worker/service boundaries、資料 layout、precision、threading、resource lifetime 和 persistence。
-4. 把 source behavior 分類為演算法核心、資料/模型內容、authoring/UI consumer、build-time tool、optional service 或獨立 engine path；不要依 class 名稱推定語意。
+3. 以可追蹤的 end-to-end execution path 為主線，不採僵化 file-by-file：從 entry/UI/command → state/data owner → direct/indirect calls → primitive operations → worker/service → persistence/export 跨檔追讀，並回查 callers、callbacks、function references 與 tests。
+4. 穿透 class/facade/closure/adapter，不依名稱推定行為；按語言特性下鑽：JavaScript 查 closure、Promise/event loop、callbacks/dynamic import、typed-array/view/backing-buffer transfer；Python 查 object/protocol/decorator、generator/async、NumPy/Torch tensor shape/dtype/device/stride、native-extension boundary，直至 state/data mutation、scalar/array loops 與 library/OS calls。再將路徑分類為演算法核心、資料/模型內容、authoring/UI consumer、build-time tool、optional service 或獨立 engine path。
 5. 只修改真正擁有該主題的文件。將新證據放回既有章節；同一 source facts 以 cross-reference 取代全文複製。章節應按功能／資料責任組織，不按工作日期追加。
 6. 對尚未釐清的 source differences 建立獨立 fixtures；沒有 numeric fixture 就標 PENDING，不猜一個看似合理的 convention。
 7. 在任何 Numanoit production C11/HLSL/runtime/build/test implementation 前，必須先通過 SOURCE_DECOMPOSITION_PLAN.md §8 global implementation-readiness gate。未通過前只做 source research、文件和獨立手算 fixture 規格。
