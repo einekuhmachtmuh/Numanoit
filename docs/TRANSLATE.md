@@ -52,7 +52,7 @@ Humanoit 不是單純 Three.js viewer。其主要功能包括角色建立與編�
 | src/posing/、src/rig/、src/motion/ | Rig、skinning、IK、poses、animations、external FBX/GLB | C skeleton/animation formats、CPU deformation、GPU skinning |
 | src/conform/、src/extremities/、src/math/ | Spatial fitting、BVH queries、mesh processing、math | C geometry/math/BVH modules |
 | src/platform/ | Browser host abstraction、project files、package reader、Companion、browser filesystem | Win32 platform layer + file/data services |
-| src/automation/、mcp/ | Tool schemas、editor session、MCP server/bridge | Optional native command protocol / stdio / Winsock |
+| src/automation/、mcp/ | Tool schemas、editor session、MCP server/bridge | Initial scope excluded；不實作 native MCP/JSON-RPC command protocol 或 Winsock WebSocket bridge |
 | services/、companion/ | Node HTTP service、package downloads、native subprocesses、provider APIs | Optional companion process or native service adapters; do not mix with renderer |
 | scripts/、tests/ | Build/QA/research/import/fit/export/testing scripts | Keep only reproducible, rights-cleared tests and C tooling relevant to Numanoit |
 | public/、skills/、docs/ | Models, images, fonts, WASM, guides, licenses, browser assets | Asset-by-asset license gate; never bulk-copy |
@@ -230,7 +230,7 @@ Numanoit policy:
 | pako | Companion archive repack | 不保留 Companion/runtime 時無需 native replacement；不得轉成 C compression dependency。 |
 | fetch | package/model/provider/local service requests | WinHTTP；TLS、host allow-list、timeouts、redirect policy、content-length/stream limit、hash verification。 |
 | Node http/net | Companion server/ports | 初期不需要；若保留 local service，用 Win32 HTTP Server API 或 Winsock，並限制 loopback、origin/token/authentication。 |
-| ws | paired editor↔MCP WebSocket | Winsock WebSocket framing/protocol implementation；若只本機使用，可先考慮 named pipes/stdio 的較小 protocol。 |
+| ws | paired editor↔MCP WebSocket | 隨 optional MCP/Companion scope 排除；不實作 Winsock WebSocket。若日後另行核准，protocol adapter 必須獨立於 native data/storage schema。 |
 | MCP SDK + zod | stdio MCP tools/resources、schema validation | initial scope excluded；native core 不加入 MCP/JSON-RPC 或 JSON schema runtime。若日後另行核准，維持獨立 external adapter，native messages 仍 binary-only。 |
 | crypto.subtle／Node crypto | SHA-256、random IDs、auth/signing | BCrypt CNG；安全 random 使用 BCryptGenRandom；不得以弱 PRNG 替代 credentials。 |
 | Node child_process | NeDO、Python、speech/hair tools | CreateProcessW 只能是明確 optional interop。離線 7-Zip converter 是獨立工具，不是 Numanoit runtime feature，也不代表 core pure C port 已完成。 |
@@ -469,7 +469,7 @@ Humanoit README 明確列出 Body/Face、Hair、Clothing 三種創作工作流�
 - pako 的已確認 source use 是 services/character-tools/archive.mjs，屬 Companion archive path；不保留 Companion 就不需要 app runtime replacement。
 - acorn 的 app use 是 src/platform/table.js：以 parser 將受限制的 generated JS literal tables 轉成資料。保留必要且不可推導的 table 時，改成 fixed/versioned binary records；可推導資料直接生成或移除，不引入 JSON/JS parser。
 - zod 除 MCP/protocol 外，也用於 src/content/accessories.js。移除 MCP 不代表可無條件刪除所有 validation；若支援 accessory imports，需有 C schema validator。
-- fflate 在 src/app/storage.js、src/platform/project-file.js 用於 .humanoit project archive。移除 browser IndexedDB 不會消除 ZIP project compatibility 的需要。
+- fflate 在 src/app/storage.js、src/platform/project-file.js 用於 legacy .humanoit project archive。Numanoit 不承諾 native ZIP compatibility；若日後另行核准 .humanoit import，僅以外部 7-Zip + offline semantic converter 處理。
 
 ### 13.4 Solver boundaries
 
