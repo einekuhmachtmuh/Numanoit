@@ -1643,3 +1643,40 @@ Continue SD-0 bounded batches and verify all remaining 2,575 Humanoit blobs; pri
 - Post-write parsing detected a missing final quote in the 15 inventory rows added in the JSON static-data follow-up. Repaired those row terminators and re-read the complete CSV; all 3,097 rows have eight quoted fields and valid row boundaries.
 - Recomputed counts from the repaired file: 409/2,938 blobs are CONTENT_VERIFIED; 2,529 remain NOT_READ_IN_CENSUS; 159 directories are TREE_TYPE_VERIFIED. Role totals are ASSET_OR_DATA 139, RUNTIME_SOURCE 54, SOURCE_CANDIDATE 1,388, STRUCTURED_DATA_OR_MANIFEST_PENDING 21 (other role totals unchanged).
 - The 17 fully read production modules with a confirmed JSON file/data dependency are: `src/app/storage.js`, `src/platform/project-file.js`, `services/character-body/archive.mjs`, `src/epic/archive.js`, `src/body/archive.js`, `src/motion/depth-sequence.js`, `scripts/speech/metahuman.py`, `src/portrait/creator-eyes.js`, `src/content/accessories.js`, `src/content/body-presets.js`, `src/epic/design.js`, `src/motion/sitting-setup.js`, `src/portrait/head-properties.js`, `src/portrait/makeup.js`, `src/posing/templates.js`, `src/skin/creator.js` and `src/state/source.js`. This is verified subset coverage, not the whole repository.
+
+
+## 2026-12-29 — Humanoit Hair refinement、moving support 與 adaptive section 下層追蹤
+
+### 起始狀態與 source pin
+
+- 本輪 task-start live Numanoit main HEAD：e526c4ecb3e7b7925aeedf3675e13ab1c8d8a90d；該提交修訂 MCP/JSON-RPC 與 native legacy ZIP compatibility scope，沒有 production source changes。
+- Humanoit 1.4.0 pin：azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4；重新查詢 Humanoit main ref 仍指向該 commit。
+- 依啟動順序先讀 WORKING_RULES.txt、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md，再查閱既有 Hair audit、source inventory、coverage plan 和 index。沒有重做已有的 CurveRefiner/AnyHair helper 或既有主 renderer 描述。
+
+### 本輪 source trace
+
+- Authoring path：panel.js → lock-refine-panel.js → setRefinement / setGuideWidth → curves.js::children → refineFollowers → gatherStrand / softenStrand；另有 trim.js::trimFibers → fiberKey / staggerEnd / shorten。拆清 Refine row recipe 和 Local thickness 分開儲存；selection 不進 recipe；gather 移除 guide tangent component；soften 是兩輪 length-weighted snapshot relaxation；stagger 使用 stable key hash 和 fractional tip station，並與 Scissors 取較早 cut。
+- Shape path：panel.js → lock-shape.js::shapeTool（DOM/pointer/RAF/AbortController lifecycle）→ shape-stroke.js::shapeStroke（camera/root transform、screen arc-length mapping、Float64 scratch、suffix-only displacement、fractional tip redistribution）→ commitShape（edit coalescing/overflow protection）。區分 UI event adapter 與數值資料 kernel。
+- Lock lifecycle：locks/session.js::lockInput → lockSession → prepare.js（array snapshot、SHA cache key、worker coalescing、per-client cancel）→ worker.js（cache validation / buildLocks）→ cache.js（transient IndexedDB bake store、deduplicated ArrayBuffers、LRU/size budget）→ hybridHair replacement/rollback/dispose。
+- Bake/data path：buildLocks → clusterLocks → buildFrames → bakeOptics → buildCards → bakeExposure → bindSections；sectionRisks/sectionLayout 的 rest-space candidate 和 section error 與 pose-time garment support correction 分離；每 fiber 23 spans / 6 blocks，view bins 66 directions。exposure bake 有 deterministic budget/histogram；sectionSelection union three view bins，產生 compact lane draw list 和 represented optical mass。
+- Contact path：contact.js::contactField 是 full-field reference；locks/field.js::createLockField 是帶 topology history/material-flow/cache invalidation 的 per-stream workspace。它用 barycentric correspondence 記錄 garment tangential displacement；support.js 將 near/far field 映射到 RGBA8 texture；render-shaders.js 中實際 pose-time path 為 GLSL，render.js 的 Three resources 在 owner adapter 中建立/更新/釋放。
+- 已辨認 OOP/closure 拆除方向：LockFieldWorkspace、LockSession/JobState、SectionSelectionWorkspace、FramePalette staging arrays、renderer-thread-owned resource handles；所有 arrays/capacity/lifetime/cancel/error/reset/dispose 必須明確化，不能只把 JS object 改成 C struct 並保留隱藏 state。
+- 數值限制：support RGBA8 depth code 的 6mm cell / scale64 相當於約 0.09375mm per code step；它是 GPU transport quantization，不是 canonical model data。Numanoit 禁止 lossy quantization/size-only packing，因此不直接移植。Humanoit 的 JSON/ZIP legacy grooming test path 也不構成 Numanoit 格式相容義務。
+
+### Tests / inventory
+
+- 完整讀取 9 個 regression test sources：lock-refine、lock-shape、lock-bends、lock-exposure、lock-sections、lock-support、lock-field、lock-field-motion、lock-render。覆蓋 mixed fields、guide curve mutation、trim identity、pointer cancel、synthetic exposure/section masks、support depth/long spans、dynamic surface material motion、render palette/snapshot/dispose 等。
+- 所有 tests 僅閱讀，未執行。lock-field 對 contactField 的 comparison 是同 repository reference，不是獨立物理 oracle；lock-shape worker/local simulation 比較也非外部真值；目前仍缺獨立幾何/外觀/GPU readback fixture。
+- SHA/size 核對後將 18 個 previously-unverified rows（9 source/runtime + 9 tests）提升 CONTENT_VERIFIED；已核對的舊列不重複計數。Inventory 從 409/2,938 提升至 427/2,938；NOT_READ_IN_CENSUS 從 2,529 降至 2,511；159 directory rows 不變。
+- 詳細 source path、symbol、公式、測試證據和限制新增於 HAIR_CLOTHING_AUDIT.md §16.5.11；SOURCE_LOWER_LAYER_AUDIT.md §16 index、SOURCE_DECOMPOSITION_PLAN.md §5 Hair row 和 WORK_STATUS.md 同步更新。
+
+### Limits / gate
+
+- 本輪僅 source research 和文件/inventory updates；沒有修改 Humanoit source，沒有建立 Numanoit C11/HLSL/Win32/D3D/runtime/build/test code。
+- 沒有執行 Humanoit tests、build、WebGL shader compile、GPU readback、performance/visual benchmark；沒有執行 Numanoit build/runtime/tests。
+- 未完成 Humanoit Hair 全 call graph；portrait/game/export、all panel/edit ops、persistence migration、all shader/material/pass and D3D stage mapping、worker/resource failure and late-result closure、independent numeric/visual oracle 仍 pending。
+- SD-0 尚有 2,511 blobs 未作內容驗證；其餘 workstreams 仍未完成；Hair 仍 PARTIAL；SOURCE_DECOMPOSITION_PLAN.md §8 global gate CLOSED。
+
+### Next
+
+依 SOURCE_DECOMPOSITION_PLAN.md §6，不跳過 SD-0：續作 bounded inventory batches，逐檔 full read / SHA-size reconciliation / semantic role / producer-caller-consumer-test-rights mapping。其後閉合 SD-1 event/callback/async races，再完成 SD-8 schema writer/reader/migration；進入 SD-3 後，先續追 AnyHair precision_edits.cpp / precision_postpass.cpp remaining branches，再依 Hair graph 完成剩餘 Humanoit callers/shaders/persistence、tests 和 independent oracles。只有 §8 全部條件通過後才能開始 production implementation。
