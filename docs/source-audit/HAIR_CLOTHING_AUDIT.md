@@ -1156,11 +1156,11 @@ Future native contracts should express these as plain arrays/spans plus explicit
 | geodesic_and_clumps.cpp | f359f646a45a8f89879f864d94cb022ffb884c2e | 190,718 bytes / 3,786 lines | Full pinned fetch/function index; selected semantic ranges for build_structural_locks, synthesize_clumps, group_motion_locks |
 | strand_rooting.cpp | 9fac5f3406263651cda5ee114c4649e2ee9fd3b5 | 127,277 bytes / 2,536 lines | Full pinned fetch/function index; selected semantic ranges for undercoat, master/render fitting, refill, emit, root_groom and strip branch |
 | strand_root_fitting.cpp | 22a5332d167c60d784b9e7c940748238a1009a37 | 203,455 bytes / 3,892 lines | Full pinned fetch/function index; selected semantic ranges for profile/stream repair, root route, fit_fiber, bind_fiber and compact_fiber |
-| precision_postpass.cpp | 0f6b05f07cce4d7465036daa2fe679e4215b9850 | 162,194 bytes / 2,996 lines | Full pinned fetch/function index; selected semantic ranges for all six stages and D3D11 acceleration fallback |
+| precision_postpass.cpp | 0f6b05f07cce4d7465036daa2fe679e4215b9850 | 162,194 bytes / 2,996 lines | Full pinned fetch; all six RootedRefinement stages, CPU envelope/tube helpers, stage ordering and output packing semantically read in §16.5.9.9; cross-TU helpers/parity still pending |
 
 No native test/build/runtime/benchmark ran. A useful future independent-oracle list is: deterministic lane grouping under shuffled input; structural-lock vs motion-lock ID invariants; area-uniform scalp triangle sampling; root-pin/gather boundary invariants; stream_u strict monotonicity and arc reparameterization; fit_fiber section arc-length convergence; chord/cavity/support predicates against exhaustive surface references; compact_fiber geometry error/fillet invariants; master/follower root independence; batch compaction offsets; comb energy/residual change; sibling donor selection determinism; CPU vs D3D11 envelope-fit parity; sampling repair termination/control ceiling; tube clearance preserve-root guarantees; strip branch UV/alpha seam invariance. These are design specifications, not executable tests or claims of expected pass.
 
-**Hair remains PARTIAL.** Four large AnyHair translation units in this section were fetched fully and symbol-indexed, but semantic review is still selected-range only. Their helper headers, the full SIMD/scalar branches, complete exception/allocation/thread behavior, and all consumer/output relationships remain to be read. No Numanoit implementation was started; global SOURCE_DECOMPOSITION_PLAN.md §8 gate remains CLOSED.
+**Hair remains PARTIAL.** The listed large AnyHair translation units were fetched fully. precision_edits.cpp and precision_postpass.cpp now have all in-file function bodies semantically reviewed (§16.5.9.9 and §16.5.10.7); geodesic_and_clumps.cpp, strand_rooting.cpp, strand_root_fitting.cpp and facial_hair.cpp still have selected-range semantic coverage. Helper headers, full SIMD/scalar branches, complete exception/allocation/thread behavior and all consumer/output relationships remain open. No Numanoit implementation was started; global SOURCE_DECOMPOSITION_PLAN.md §8 gate remains CLOSED.
 
 Pinned source links:
 - [AnyHair solve orchestration](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/c_api.cpp)
@@ -1169,6 +1169,55 @@ Pinned source links:
 - [root fitting and constrained compaction](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/strand_root_fitting.cpp)
 - [rooted postpass](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_postpass.cpp)
 
+
+
+#### 16.5.9.9 RootedRefinement 全 stage 語義、sampling recovery 與 D3D11 envelope backend
+
+本節依固定 AnyHair v1.3.0 commit `77e1a58f20c695d42f1124364e97740c1180e09f`，補足 §16.5.9.5 的 RootedRefinement 摘要。已逐段讀完 `precision_postpass.cpp`（2,996 lines / 162,194 bytes）與 `gpu_surface_accel_d3d11.cpp`（1,549 lines / 58,387 bytes），並讀取 GPU interface/header、C API caller 和代表性 integration tests。這表示本輪對列出的 stage body 有 source-level semantic coverage；不等於整個 Hair dependency graph、所有外部 helper、native error/resource behavior 或 CPU/GPU numerical parity 已閉合。
+
+**真實 caller 與 state owner。** `c_api.cpp::refine_draft()` 的 pinned caller 將 `open_ahoge_tips → snap_bang_rim → bridge_crown_gaps → root_groom → shaft radius ceiling → refine_rooted_curves` 依序串接。前四個 draft/root stages 依序讀寫 `GroomDraft`；最後一個建立單次呼叫的 `RootedRefinement` work aggregate，持有對 `SourceAnalysis`、`FlowAndFeatures`、`GeodesicField`、`SolveOptions`、`GroomDraft` 的 reference，並建立每 curve 的 `Extra`、batch、reference、sibling map 與 point-budget state。這些不是 persistent per-strand objects：在函式返回時，工作 aggregate 與其 scratch vectors 隨本次 solve 結束；最終有效幾何寫回 `GroomDraft::curves/points`。
+
+**fit_and_comb。** Macro guides 先以 part-bank-aware 的 5 mm spatial cells 建立 `CrownFlow` reference，再為 render paths 依 guide identity、`stream_u`、support face/flow、outward normal 和 bank 建 per-path reference。Fitting 每批最多 192 curves；undercoat、thin-tier 和 authored-shell path 依 predicate copy-through，其餘各自進入 `CurveRefiner`。初始 fitting spacing 依 parent count 在 14–24 mm 之間決定；若估計 points 超過 budget，且第二次較疏重算仍有預算空間，才以 25 mm spacing retry。其後做四輪 crown comb：在約 4 mm local cells 中按 flow mode 累積方向 witnesses，以 support component、surface normal、bank 和 tangent agreement 排除不相容 witness；每個 point 的位移不是獨立硬轉方向，而是對局部 coupled scalar system 求解，再依 normal / total movement envelope、parting、cavity、segment length 和 source support 驗證。Root/launch 區域有較小的 displacement cap。這裡應分離 guide-reference builder、spatial witness gather、direction consensus、per-curve displacement solve 與 candidate validator。
+
+**recover_siblings。** 先對 fitted curves 計算 residual，再以 `(lock_id, source_component)` 分組可用 siblings。只有 residual 高於約 1.02 的曲線才建立 recovery proposal；先試其原 master guide，再試最多六個近鄰 sibling donors。Donor 只提供 shaft geometry，不應覆蓋目標 curve 的 scalp pin/root identity；braid bundle、authored shell、source component、cavity/part 和 source support 都有額外限制。被接受的是 candidate path，不是 donor object 或 donor lifecycle。
+
+**refine_silhouettes。** CPU `fit_envelope` 將每段 chord 的 1/4、1/2、3/4、終點作 envelope probes，對 unsupported span 施加 surface-normal/radial correction；每個 proposal 同時受 root immobility、位移上限、part/cavity、曲率角及 exterior segment length 限制。Dirty-segment version tags 用於略過未變動的 segment。遇到無法收斂時，不任意保留半成品，而是搜尋可通過 tube/support 檢查的 prefix 或拒絕 proposal。完成 silhouette fitting 後，仍可能接著做 residual-angle polish、crown reseat、unsupported-tail release、folded-tip release、distal continuation、peer-supported return release、compact crown return trimming、short-crown tip seating、raised crest rounding/fairing 或 feather-terminal repair；這些都是不同 predicate 驅動的 sequential edits，不是一個泛用 smooth pass。
+
+**resolve_sampling。** Sampling repair 先對每條非 authored-shell curve 檢查 `sampling_fault`；順序是已完成 path、`finish_sampling`、residual-angle polish、fitted path、原始 rooted path，接著才嘗試 sibling alignment。Sibling pool 依 lock/source component 建立；局部嘗試最多 12 個候選。若仍失敗，會先檢查末端 fault 是否可安全 trim，再進入全域 unresolved recovery。全域 donor 集合只包含當時 fault-free paths，並按 13 mm root cell 建索引；candidate 要求同 source component、braid/updo/stem-routing 類別一致，root/tip/中段 gap 各有硬上限，score 才加 lock/feature penalty。Recover 成功的 row 會在後續查詢前重新登記成 donor。Explicit scalp + closed head 下，不會因找不到 donor 就任意合成新的 root；非 explicit scalp 才可能改試同 donor 的 root-shift/pin path。此處 donor ordering、in-place row mutation 與 index invalidation 是實際演算法語意，不能簡化成「找最近曲線」。
+
+**reseat_and_pack。** 只對特定 rear/crown seam shell samples 建立局部候選；使用 7.7 mm shaft spatial cells、約 1.8 mm shell-cell occupancy 與有界 donor budget。對每個 exterior sample，先統計已覆蓋的不同 rows，再選 source component 相同、outward normal 足夠一致且 root/join 附近有可移動弧長的 strand。沿 arc station 形成 bell-shaped/eased displacement，檢查 parting、cavity、sampling、curve residual、source span support 與 open-head guard；每條 curve 最多 reseat 一次。最後重新計算 point count，超過 `INT32_MAX` 就回報 `MTG_LIMIT_EXCEEDED`，否則按 row 順序將各 curve path 緊密 pack 回單一 point array，重寫 offset/count/gather-end。這是有條件的 coverage repair + array compaction，不是壓縮編碼。
+
+**clear_and_compact。** 只有輸入含 explicit head 或 explicit scalp 時才進行最後 tube clearance。Explicit scalp 或 open explicit head 走 `clear_authored_tube`；普通 closed head 走 `clear_curve_tube`。每條 curve 獨立產生 clearance status/keep-prefix；authored-shell path 被調整/裁短後，還要重驗 root prefix、scalp approach、parting、cavity 與 source span support。Explicit scalp 情況另驗證 lower launch，並計算 invalid pin/contact launch/surviving root diagnostics。若出現 blocked pin/no-clear-prefix 或 trimming，會按保留下來的 guide 再建立 guide/lock remap，移動 packed point spans、更新 curve offsets/counts、截短 gather index，並刪除失敗 render/guide rows；若剩餘資料不構成完整 groom，回傳 `MTG_NO_GROOM`。因此 output remap 是 clearance 後置資料操作的一部分，並非 renderer 的工作。
+
+**D3D11 GPU branch：host 與 shader 都不是透明的函式替換。** `refine_silhouettes` 在 `_WIN32 && !__EMSCRIPTEN__` 且至少 4,096 curves 時，才嘗試 `GpuSurfaceAccel::create`。Backend 另建 D3D11 device/immediate context，動態載入 `d3d11.dll`、`d3dcompiler_47.dll`，要求硬體 device，先試 feature level 11_1，再試 11_0；HLSL 編譯目標為 `cs_5_0`。Shader source 內嵌於 C++，DXBC 可依 FNV-1a64(source + entry + flags) 存入 `LOCALAPPDATA`，否則 `TEMP` 下的 `AnyHair/dxbc_cache`；這是 binary shader cache，不是 Numanoit project data。
+
+- `GpuBvhTri` 為 64 bytes，`Bvh4Node` 為 128 bytes；`GpuCurveDesc` 和 `GpuCurveResult` 各 16 bytes。Host 先把 immutable exterior/cavity BVH4 nodes/triangles 建成 structured SRV；每次 envelope call 再建立 descriptors、input/output structured buffers、UAV 和 CPU-readable staging buffers。
+- `CS_NearestExteriorBatch` 每 query 64 threads，對 BVH4 做 nearest-triangle traversal；`CS_FitEnvelopeResident` 每 curve 一個 32-thread group，curve controls 暫存於 groupshared arrays（上限 64），在 GPU resident 狀態中執行多輪 local relaxation，避免每輪往返 CPU/GPU。
+- Shader 內部仍明確實作 triangle closest-point barycentric calculation、AABB distance、cavity segment ray/triangle tests、piecewise-linear parting lookup、surface correction、tangent bend projection、chord clamp、segment/cavity validity 與 peak-turn checks。它不只是把 `std::vector` 或 C++ class 移到 GPU。
+- `GpuCurveResult::packed`：bits 0–15 表示 passes；bit 16 modified；bit 17 needs_cpu；bit 18 valid_geom。Distal tube containment 需 CPU 雙 ray 判斷時，shader 設 needs_cpu；GPU host 只在 needs_cpu row 再呼叫精確 CPU `fit_envelope`。Invalid geometry 不被接受；host 不把 invalid result 寫回 path。
+- Backend 遇到 open explicit head、parting knots 超過 64、device/library/compiler/compile/upload/resource/dispatch/map failure 等情形會拒絕或回報 false，外層改由 CPU 路徑繼續。Shader 和 CPU 的 operation order 不同，GPU 以 32-thread parallel proposal/同步 barrier 更新，CPU 使用 sequential loops + versioned dirty segments；相同閾值不構成 bitwise/numerical equivalence proof。
+- Host D3D11 runtime 使用 process-wide mutex 保護 shared context；device 以 `D3D11_CREATE_DEVICE_SINGLETHREADED` 建立。Runtime 是 `static` pointer 指向 heap-allocated singleton；shader/device/context 和兩個 constant buffers 維持 process lifetime。每個 `D3D11SurfaceAccel` 持有 immutable BVH buffers/SRVs；GPU query I/O buffers 會擴張重用；resident envelope call 的 temporary buffers/staging 由 local COM owner 在呼叫結束時 Release。每次 readback 後 unbind SRV/UAV/CS；map/dispatch failures 亦有相應 unbind 路徑。
+- Interface 還宣告 `nearest_exterior_batch`，其 64-thread query shader、query/result/staging buffer grow-and-reuse 機制已存在；本輪尚未閉合它在 pinned upstream 全 source tree 的實際 caller，因此不將其列為 Humanoit 已使用的必要行為。
+
+**對 Numanoit 的重要限制。** Numanoit `WORKING_RULES.txt` 限定 D3D11 immediate-context 操作權屬 renderer owner thread；AnyHair accelerator 則自行建立 context，透過 mutex 從 solver/backend 呼叫。不能直接照搬其 worker-call architecture；應先決定 GPU compute 是否由 renderer owner thread 排程，或採用經審核的 command-list/CPU path。Shader-model、buffer layout、BVH traversal、fallback contract 可作演算法研究資料，但 AnyHair 的 dynamic DLL loading、device lifetime、shader cache 路徑和 readback policy 不是 Numanoit 既定設計。
+
+**Test surface / oracle status。** 已讀取 pinned `tests/test_v010_unified_cpp.py` 中 explicit scalp/head contact clearance、root barycentric/UV pin、gather index、exterior chord 及 curvature checks；`tests/test_front_auto_bvh4.py` 中 BVH4/open-head/crown root tests；`tests/test_groom_contracts.py` 中 native field/ABI ownership contracts。這些提供 output-level integration/contract evidence，但在本輪檢查的 tests 中沒有找到專用 CPU-vs-D3D11 envelope parity test，也沒有直接測量 HLSL intermediate states 的 readback oracle。所有 test sources 僅閱讀，未執行；不能宣稱 GPU path 已被測試通過。
+
+Exact pinned blobs:
+| File | Blob SHA | Size / lines | Coverage |
+|---|---|---:|---|
+| `native/src/precision_postpass.cpp` | `0f6b05f07cce4d7465036daa2fe679e4215b9850` | 162,194 bytes / 2,996 lines | All six RootedRefinement stages, envelope/tube helpers, final stage ordering and output compaction read |
+| `native/src/gpu_surface_accel.hpp` | `d4f2f3d6c656fa36467c9727849176f9a1cdc279` | 2,722 bytes / 80 lines | POD ABI, GPU interface, failure/fallback conditions |
+| `native/src/gpu_surface_accel_d3d11.cpp` | `f5f6a891630202076656ce06030c8081d8d505ee` | 58,387 bytes / 1,549 lines | HLSL nearest/envelope kernels, D3D11 runtime, upload, dispatch, staging, cache, COM ownership |
+| `native/src/groom_internal.hpp` | `6b012029c6385b79d412d2486526bc8b8daf1d18` | 41,719 bytes / 995 lines | Draft POD/source context/interface boundaries read in selected ranges |
+| `native/src/c_api.cpp` | `ba70e5d332963ade4e53c4538f475620cfca6c00` | 93,588 bytes / 1,864 lines | refine_draft caller range read; other API entry/error paths remain selected-range |
+| `tests/test_v010_unified_cpp.py` | `f8e787a9ddf261f419cc287cf4235f52ddf10e26` | 69,573 bytes / 1,177 lines | Root/contact/sampling/output integration checks read |
+| `tests/test_front_auto_bvh4.py` | `9d50baa4a83c255dbdd3132b93e7e66812c1d182` | 15,154 bytes / 326 lines | BVH4, open-head and crown integration checks read |
+| `tests/test_groom_contracts.py` | `676012c3476dd82958fa12a751c3cd39f94f2da7` | 50,070 bytes / 870 lines | Architecture/ABI/field ownership contracts read |
+
+Pinned sources: [precision_postpass.cpp](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_postpass.cpp), [gpu_surface_accel.hpp](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/gpu_surface_accel.hpp), [gpu_surface_accel_d3d11.cpp](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/gpu_surface_accel_d3d11.cpp), [c_api.cpp](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/c_api.cpp).
+
+**尚未閉合。** `RootedRefinement` 的 stage bodies 及其 CPU/GPU envelope implementation 已讀；但 `precision_postpass` 所依賴的完整 `CurveRefiner` internals、parallel_ranges backend、所有 scalar/SIMD query parity、exception/allocation overflow、GPU call scheduling、所有 C/WASM/Cards consumers 仍未完成跨檔案閉合。這一節不等於 Hair solver 完成。
 
 ### 16.5.10 AnyHair pre-root precision edits、CurveRefiner 與 Facial API 分流
 
@@ -1247,7 +1296,7 @@ Humanoit pinned tree 搜尋 AnyHair 的 \`mtg_wasm_solve_facial\`、\`mtg_solve_
 
 | Source | Pinned blob SHA | Size | 本輪 semantic coverage |
 |---|---|---:|---|
-| \`native/src/precision_edits.cpp\` | \`bfe110d5a7f5dba8bbecbe9c7bc46ec0b22222a9\` | 108,769 bytes / 2,139 lines | Full fetch/index；ahoge, bang rim, crown continuation ranges inspected |
+| \`native/src/precision_edits.cpp\` | \`bfe110d5a7f5dba8bbecbe9c7bc46ec0b22222a9\` | 108,769 bytes / 2,139 lines | Full pinned fetch；all function bodies semantically reviewed, including bang/ahoge, CrownContinuations, crown gap generation and all terminal/return repairs；cross-TU helpers remain pending |
 | \`native/src/precision_curve_refiner.cpp\` | \`1bd9db806de8b6e6a3d147c1721fed7b1902b999\` | 139,804 bytes / 2,640 lines | Full fetch/index；run/recover/resume_bending、fit_bends、relax_elastic、choose_stations、relax_controls、residual chord/bend repairs、corner/part-launch repair 與 supporting predicates 已作 method-level semantic review；完整 TU closure 仍未完成 |
 | \`native/src/precision_internal.hpp\` | \`ed528ebad99929e85f5fbe2d2dd9b53de20c8cb0\` | 21,336 bytes / 439 lines | Full fetch；CurveRefiner scratch fields and method boundaries inspected |
 | \`native/src/facial_hair.cpp\` | \`d2f63b7a6051e41de6f6dca2c25de11f68852fb6\` | 107,596 bytes / 2,109 lines | Full fetch/index；entry, field/skin setup, guides/followers, batch output ranges inspected |
@@ -1339,6 +1388,34 @@ Pinned source links: [precision_curve_refiner.cpp](https://github.com/baitouwuya
 **本輪結論與尚待完成事項。** CurveRefiner 的核心演算法鏈、scratch-state、主要 local/global repair、source-support guard 與 postpass caller 已由 selected ranges 擴展到 method-level semantics；但不能標記整份 Hair source closure 完成。仍需逐一 closure precision_edits 的所有 fallback/trim branches、precision_postpass 其他 stage/exception/allocation/thread edges、各 source file 的 scalar/SIMD parity、facial/Cards exports and consumers、Humanoit 實際 UI→native→renderer/persistence 的完整 direct/indirect call graph，並以自製 reference oracle 驗證 degenerate vectors、duplicate stations、near-zero chords、closed/open surfaces、multiple sheets、part seam、ribbon、return hook、control-cap saturation、non-monotone stream_u 與 line-search fallback。No native implementation or tests have been run; Hair remains PARTIAL and global §8 remains CLOSED.
 
 
+
+
+#### 16.5.10.7 precision_edits.cpp 全函式語義與 CrownContinuations 的資料化拆解
+
+本節補足 §16.5.10.5 原先只列 selected ranges 的缺口。已讀完 pinned `native/src/precision_edits.cpp` 全部 2,139 lines / 108,769 bytes；以下按資料輸入、條件、proposal、validation 與 commit 分開記錄。Source SHA 為 `bfe110d5a7f5dba8bbecbe9c7bc46ec0b22222a9`。
+
+**Bang rim fitting。** `RimSpline` 將依高度排序的 `RimKnot` 轉成 shape-preserving cubic Hermite interpolant：端點斜率限制，內點斜率以相鄰 secants 的 weighted harmonic mean 計算；`eval` 由 knot interval 對 z 與 slope 做 Hermite evaluation。建立 spline 前先要求 rim run 至少兩個點且高度嚴格遞增；duplicate/non-increasing y 不建立 spline。對符合 bang feature、distal tangent 向下、root/support face 有效且不是 macro/guide routing 的候選，`fit_tip` 先尋找 slope/距離合格的 rim，計算 gap；若髮尾超過 rim，使用固定 14 次 binary search 找 trim station；若髮尾不足，沿 tangent 延伸，但限制最大 16 mm 與 lateral deviation。候選 path 的每個新 segment 都要通過 point/midpoint support 與 cavity test；整條 candidate 完成 validation 後才 commit，避免半條 curve 已被修改。
+
+**Ahoge return opening。** `ahoge_return_cut` 先排除 braided/updo 等類別，再尋找上升 apex 與下降 terminal leg。以相對 skull radius、stem segment proximity 和 crown-bed support 判斷是否為重複折返；需要開啟時，用 clearance predicate + binary search 找到第一個重新進入受支撐區域的 station。`open_ahoge_tips` 保留 stem/crest 前段，只重排/裁短下降尾段，使用 `ArcStations` 與 `at_index` 保留 fractional station 上的 sample attributes。這不是單純依 z 值刪除點。
+
+**CrownContinuations：class 的實際內容。** 它持有 immutable source/draft references、head center/skull radius/mm、18 mm spatial cell size，以及 `CellKey → Downstream` multimap；Downstream 只包含 guide id、segment/station、fractional station 與 direction。建索引時排除 raised/過短/過高候選，要求剩餘 downstream arc length 與 crown zone 條件；rooted guide 的長 segment 約每 8 mm 建 slot，non-rooted guide 使用單 slot。Graft 查詢目標周圍 27 cells，依 root state 要求約 1.5–18 mm 或 1.5–21 mm 的 gap，並檢查 forward direction、outward normal、source component、part bank、braid/feature context。先排序分數，最多試 top 8；每個 candidate 建立三個中繼 points 的 eased handoff，逐段檢查 cavity/part、外表面支撐及 0.25/0.5/0.75/1.0 probes，全部通過才 append donor tail。去除 class 時，應留下 cell-key array、bucket offsets/entries、candidate scoring、handoff builder 和 validation；不保留 hidden map 或 per-instance object identity。
+
+**bridge_crown_gaps：coverage-driven generation。** 以 `render_budget()` 與 guide count 得到 bounded repair count，先由 scalp/cap faces 建 occupancy。對符合 hairline/aperture、component/bank 條件的 patch 計算 triangle area（由 Gram determinant 得出），結合未覆蓋比例、patch area、rim/bank weights 建 deterministic cumulative distribution；另沿 valley/parting line 補充 seed。每個 seed 綁定 scalp triangle/barycentric/UV island，根據 local flow tangent、part slope、radial/down/fan direction 建 strand。取樣時同時檢查 head/cavity/part crossing、外表面/牆面 support、aperture、distal continuation；必要時由 `CrownContinuations` graft 到 measured downstream guide。Generated row 帶有 `ScalpPin`、feature/layer/kind、density/flyaway key、radius ramp 與 `feather_tip` 等 attributes。並行生成先放入 row-local repair arrays，完成後再回寫 `GroomDraft` 並更新 guide count/stats；不同 patch direction 可各保留獨立 master，不可把所有結果合成一條 shared guide。
+
+**其他 terminal / return repairs。**
+- `reseat_crown_span` 用 arc span/chord/curvature/source support 限制 cubic bridge 候選，嘗試不同 padding/handle 與 inward inset；要求 join chord、turn、cavity/part/bank 和 residual 合格。
+- `return_support_reaches` 預算每段到 exterior shell 的支撐距離；`unsupported_return` 用 source `stream_u` 對應 authored stations，計算 turn/sweep、長度與 gap 門檻。這些資料是 return-specific，不應與普通 surface nearest cache 合併。
+- `reseat_unsupported_return` 以 cubic bridge/handle proposals 修復 unsupported return，重驗 source envelope、join、barrier 與 physical residual；失敗時保留原路徑。
+- `trim_free_tip` 可在 fractional arc station 裁尾並補 interpolated point，重設最後 stream_u=1，依剩餘 length taper radius；`release_folded_tip` 將無法容納 fillet 的尖銳 terminal fold 裁至 fold，若可行才補一段 supported exterior chord。
+- `release_unsupported_tail` 對 deep lower tail 逐段檢查 wall support，超過允許 unsupported run 才裁剪；`distal_retrace_cap` 尋找近距離反向重疊 segment 並保留 outgoing extremum；`supported_distal_hook` 是低位 hook 的特例且要求 scalp/support evidence。
+- `open_compact_crown_return`、`closed_return_station`、`ahoge_return_cut` 是三種不同 closed-return detector；其輸入幾何形態、curve categories、sweep/height/length threshold 不同，不能改成單一 angle cutoff。
+- `feather_terminal` 對 braid/plait/paired-tail 保留 lane count 並調整 transverse direction；`continue_distal_tip` 只延續特定 lower distal lock，依 flow/exterior support 與 4.6–6.7 mm pitch 逐步前進，限制 self-loop 與 physical strain；`bed_short_crown_tip` 將短 crown tip 拉回 radial surface 但保留原 terminal fade。
+- `release_sparse_return` / `release_isolated_neck` 用 peer-tangent spatial field 判斷是否為共享 return/neck geometry；`release_compact_crest` 裁除重新進入 crown sheet 的小型 crest。Peer support 是鄰近方向的統計證據，不代表 source topology connection。
+- `round_terminal_crest` 對 raised/stem-routed crest 嘗試 CircularSpan/Bezier-like rounding，失敗可退回 trim；`fair_raised_crest` 則用 bounded chord-midpoint/Laplacian-style displacement 降低 raised arch roughness，並保留 source support、cavity 與 residual。
+
+**直接的去物件化結果。** `precision_edits.cpp` 的真實責任可攤為五個 flat workspaces：RimSpline knots/slopes；CrownContinuation cell buckets/entries；per-row proposed DraftPoint buffers；surface/support query caches；per-stage counters/budget. 演算法則分為 spline evaluation、binary-search trim/extend、spatial candidate lookup/ranking、area-weighted seed selection、curve handoff generation、support/barrier validation、trim/release/fairing。只有 immutable `SourceAnalysis/FlowAndFeatures` 可以共享；每條 curve 的 output proposal 與 repair status 需由單一 row writer commit。任何 native replacement 還要定義 count/capacity/overflow、parallel write ownership、deterministic seed、failed candidate rollback 與 stream_u interpolation contract。
+
+本節只表示已讀此 translation unit 的全部 function bodies；其依賴的 `nearest_exterior`、`crosses_cavity`、`source_span_supported`、`FlowAndFeatures`、`GroomDraft` 仍須與其他 translation unit 的完整 callers/representations 合併核對。No executable test was run.
 
 ### 16.5.11 Humanoit Hair refinement、adaptive lock sections 與 moving garment support 的底層拆解
 
