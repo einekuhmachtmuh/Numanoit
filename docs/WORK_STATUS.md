@@ -2,7 +2,7 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 live main HEAD：`ab0bfbcab31ac0f64a290f9154e733a95a83ac75`
+本輪開始時 live main HEAD：`8c3e2557a999f96f0448d7f2039ef3cd36965d0c`
 本輪開始時 SHA 僅為 baseline；每次啟動仍須重新查詢 GitHub live ref/tree。
 
 ## 1. 一句話狀態
@@ -20,24 +20,24 @@
 
 ## 3. Repository 與 source baselines
 
-- Numanoit：本輪開始時 main HEAD 為 `ab0bfbcab31ac0f64a290f9154e733a95a83ac75`；本輪新增規則與 inventory commits 為 `65df621c1e6ad0ee6882c0e83f903bbc9ccc93ad`、`3935b6f09c84904cd64df6781ad7b2b1160864c9`、`865b01ce95441ce1afd315df511aed3af60276af`；Companion／NeDO boundary 分析 commits 為 `be22d794b86648dca72ad9c8eb48732ae69d8f0b`、`e5f009e50d63bc800f3b235cf24c0de45b28554c`。另已更新 SD-0 counts、log 與 handoff；仍須以 live ref 為準。Humanoit Hair audit 的既有 source-document commit 為 `d81329934c8d88f8b5c0356de22f416925937dd8`。本狀態頁與本輪 log/report 亦會更新；請勿以本文件代替 live ref 查詢。
+- Numanoit：本輪開始時 main HEAD 為 `8c3e2557a999f96f0448d7f2039ef3cd36965d0c`；本輪新增規則與 inventory commits 為 `65df621c1e6ad0ee6882c0e83f903bbc9ccc93ad`、`3935b6f09c84904cd64df6781ad7b2b1160864c9`、`865b01ce95441ce1afd315df511aed3af60276af`；Companion／NeDO boundary 分析 commits 為 `be22d794b86648dca72ad9c8eb48732ae69d8f0b`、`e5f009e50d63bc800f3b235cf24c0de45b28554c`。另已更新 SD-0 counts、log 與 handoff；仍須以 live ref 為準。Humanoit Hair audit 的既有 source-document commit 為 `d81329934c8d88f8b5c0356de22f416925937dd8`。本狀態頁與本輪 log/report 亦會更新；請勿以本文件代替 live ref 查詢。
 - Humanoit：1.4.0，commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`；本輪重新查詢 live main，仍指向同一 commit，未發生 source-pin drift。
 - Original NeDO：`zhojyu/nedo@ef77a7c9738d705e24c7d5644e4ef968ea6f485a`；NeDO-Blender：`Ni-zav/nedo-blender@50feb2ca5fa6e9c20010ca0a78c32f7b3c757720`；NeDO-Metal：`eDeveloperOZ/NeDO-Metal@6322482fb651c9f0c5016c982587b8d3acc442a2`（Humanoit setup pins）。
 - Meta MHR：v1.2.2，commit `137525d1f27011afe65e475b9b3071518d43f954`。
 - Meta Momentum/PyMomentum：v0.1.114，commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
 - Eigen source analysis：5.0.1 tag commit `bc3b39870ecb690a623a3f49149a358b95c5781d`；Momentum CMake accepts 5.0.x, while pinned pixi environment resolves 5.0.1.
-- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。此前已完整讀取 31 個 Body/Pose/Rig/Motion 檔；本輪再完整讀取 26 個 Motion/retarget、external importer、toe/contact、soft-body XPBD、body-fit consumer 與測試檔。詳細演算法、caller index、state/lifetime 與未閉合邊界記於 `BODY_RIG_POSE_DYNAMICS.md` §17.8。
-- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 112 個已完整讀取並標 CONTENT_VERIFIED，另 2,826 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
+- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。此前的 Body/Pose/Rig/Motion 與 Motion/retarget/XPBD batches 之外，本輪再完整讀取 41 個 lower-leg/foot/dynamics source blobs 和 5 個 synthetic test blobs，並補完 `engine.js` 的分段全文讀取。詳細演算法、caller index、state/lifetime 與未閉合邊界記於 `BODY_RIG_POSE_DYNAMICS.md` §§17.8.7–17.8.10。
+- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 158 個已完整讀取並標 CONTENT_VERIFIED，另 2,780 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
 
 ## 4. Audit coverage（權威狀態見 SOURCE_DECOMPOSITION_PLAN.md §5）
 
 | Workstream | 目前狀態 | 核心缺口 |
 |---|---|---|
-| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；112/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,826 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
+| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；158/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,780 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
 | Application / Editor / Workspace | PARTIAL | 所有 UI event/command、MCP permission、switch races、settings、worker edges |
-| Body / MHR / Momentum / Epic | PARTIAL | 全部 UI/preset/worker callers、model-data provenance、shape-finish branches、lower-leg/contact/face closure、independent fixtures |
+| Body / MHR / Momentum / Epic | PARTIAL | 全部 UI/preset/worker callers、model-data provenance、shape-finish branches、face/GLB loader closure、independent fixtures |
 | Rig / Pose / Motion | PARTIAL | 完整 direct/indirect/dynamic callers、worker/export/GLB contracts、loader/face/foot-contact closure 與數值 oracle |
-| Dynamics | PARTIAL | 完整 engine state machine、lower-leg/calf/fibre/pad-contact kernels、參數 provenance、所有 callers/edge cases 與獨立 oracle |
+| Dynamics | PARTIAL | 完整 capture/toe/manual-foot callers、worker/service event closure、參數 provenance、solver edge cases/stability 與獨立 oracle |
 | Hair | INITIAL SAMPLE（已新增 §16.3 lower-layer trace） | 完整 guide→groom→render→motion→storage→export→test workflow；多數資料 lineage、cache/schema、全 callers、所有 backend 與 independent oracles 尚未閉合 |
 | Clothing | INITIAL SAMPLE（已新增 Humanoit cloth backend／NeDO source sample） | 完整 pattern/seam/garment/drape/solver/material/persistence workflow、完整數值 kernels/callers/independent fixtures |
 | Head / Face / Portrait / Skin | INITIAL SAMPLE | 完整 sculpt、landmark、material、texture、animation graph |
@@ -66,11 +66,11 @@ NeDO／cloth 已從 Humanoit caller 追到 pinned external sources：Tailored 1/
 
 ## 6. 下一步（依序）
 
-1. 繼續完成 SD-0：目前核實 112/2,938 blobs；逐檔讀取其餘 2,826 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
+1. 繼續完成 SD-0：目前核實 158/2,938 blobs；逐檔讀取其餘 2,780 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
 2. 完成 SD-1 Application/Editor/Workspace 的 commands/events/settings/session/worker/caller closure。
 3. 完成 SD-8 所需 format writer/reader/migration/GLB extension/asset provenance closure。
 4. 依 SOURCE_DECOMPOSITION_PLAN.md 的 work package order 收斂 Hair、Clothing、Head/Face、Rig/Pose/Dynamics、Renderer、Services、Tests/Rights。
-5. Motion/Body/Dynamics 已新增內建 PBIK、外部骨架路徑、toe 與 XPBD 的低階 source sample，但仍須補齊 lower-leg、pad-contact、face/GLB loader、workers 與全部 direct/indirect callers；不可據此提升至 SOURCE-TRACED。
+5. Motion/Body/Dynamics 已新增內建 PBIK、外部骨架路徑、toe 與 XPBD 的低階 source sample，但 lower-leg、兩條 calf tissue paths、plantar 8-patch/11-chamber contact、kneel contact 與 dynamics engine leg ordering 已讀至 source-level kernels；仍須補齊 capture/toe/manual-foot callers、face/GLB loader、workers 與全部 direct/indirect callers，不可據此提升至 SOURCE-TRACED。
 6. 僅在 SOURCE_DECOMPOSITION_PLAN.md §8 全部要求通過後，才開始 production implementation。
 
 ## 7. 文件入口
