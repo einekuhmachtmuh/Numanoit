@@ -599,3 +599,168 @@ Source links（全部固定到 Humanoit 1.4.0 pin）：
 - [detail texture and GLSL](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-detail.js)
 - [playback lookahead](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-lookahead.js)
 - [density voxel grid](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/optics.js)
+
+
+### 16.5.7 AnyHair mesh-to-groom consumer、WASM ABI 與 native solver boundary（selected-range audit）
+
+本節把 Humanoit 的實際 mesh conversion consumer 與 AnyHair v1.3.0 upstream native implementation 分開。Humanoit pin：b802c2a8429c640fa871c23e3491e76a5778f9f4；AnyHair pin：77e1a58f20c695d42f1124364e97740c1180e09f。此節完整讀取了 Humanoit 的 import/worker/type/export/test/asset-manifest/native notice，以及 AnyHair build scripts；AnyHair 的 c_api.cpp、wasm_api.cpp 雖取得完整檔案與 function index，但只讀取指定 ranges，故仍是 **selected-range audit**，不是完整 translation-unit audit。
+
+#### 16.5.7.1 Humanoit 呼叫鏈與輸入前處理
+
+目前確認的 direct call chain：
+
+\`\`\`text
+Hair Studio UI / import caller
+  -> src/hair-studio/import.js::readWig(file)
+       OBJLoader / readLocalGLB
+       traverse meshes, evaluate getVertexPosition()
+       flatten positions + triangle indices
+       optional source texture UV/flow map extraction
+  -> src/hair-studio/import.js::solve(geo,fit,...)
+       optional local surfaceFibers() shortcut
+       else construct AnyHair mesh input + coordinate transform
+  -> src/hair-studio/mesh-solve.js::meshSolve(...)
+       one dedicated cancellable Worker per solve
+  -> public/hair-solver/solver-worker.js
+       load wasm32/wasm64 module
+       copy typed-array inputs into WASM heap
+       _mtg_wasm_solve(...)
+       _mtg_wasm_pack_gpu(...)
+       copy selected native outputs to independent JS typed arrays
+       _mtg_wasm_destroy(session)
+       postMessage(..., transferList)
+  -> import.js
+       fit.follow ? flow.js::followMesh() : curves.js::compressSolve()
+  -> Humanoit editable guide/follower arrays
+\`\`\`
+
+\`readWig()\` 支援 OBJ 與 GLB；對 skinned mesh 使用 \`getVertexPosition()\` 後再乘 mesh world matrix，取得目前 pose 的 vertex positions，而不是單純使用未變形的 position attribute。它把 mesh 合併成 flat positions/indices；只有所有 mesh 共用適當 base texture 且 triangle 數量符合限制時才抽取 texture UV/flow map。幾何尺寸、triangle count、texture dimensions 受明確上限約束；原 Three.js geometry/material/texture 在抽取後會 dispose。
+
+\`solve()\` 先檢查 local surface-flow fast path：\`radius && flowMap.coverage && fit.follow && !fit.parting && !fit.longLocks\` 時嘗試 \`surfaceFibers()\`，成功便不啟動 AnyHair。否則建立 solver input，將 Humanoit local coordinates 轉成 AnyHair solver frame（每 vertex 以 \(y'=-z\)、\(z'=y-1.61\) 轉換），將 positions/indices 複製成 Float32Array/Int32Array，選擇性加入 unpacked flow map。設定值目前固定為 frontAxis 4、seed 317、strandCount 20,000、pointsPerCurve 24、flowPrecision 2、root radius 0.108 mm、tip radius 0.028 mm、volumeLoft 1、head clearance 1.5 mm，parting 取 fit 設定。
+
+\`meshSolve()\` 為每次 solve 建立獨立 Worker；訊號已取消時不啟動。它監聽 AbortSignal 與 pagehide，設定 180 秒 timeout，接收 progress/done/error，並在 finally 中 remove listeners、clear timer、terminate Worker。positions/indices 與選用的 UV/base texture buffer 透過 transferable list 傳送，因此 caller 端 buffer ownership 轉移；取消時以 terminate Worker 結束該次工作。這個 lifecycle 不應與 renderer 的 preview/lookahead Worker 混為一談。
+
+Worker 的 module loader 依 cross-origin isolation 與 shared memory 能力選擇 threaded/single-thread 路徑，嘗試 wasm64 後可 fallback 到 wasm32；Humanoit NOTICE 記錄它修改了 solver-worker.js 的 non-isolated single-worker、cache versioning、memory-error handling，以及 32-bit loader 的 pthread-pool skip。WASM build 同時產出 32-bit 和 64-bit 模組，但這不代表所有環境都走同一 thread configuration。
+
+#### 16.5.7.2 Solver output 的實際消費範圍與未使用 GPU payload
+
+\`solver-worker.js\` 在 WASM solve 後會建立兩種 output：
+
+1. **Lossless curve result**：guide/render curve offsets、positions、radii、source colors、root UV、lock IDs、scalp mesh、frame metadata 與 stats。
+2. **GPU prepacked payload**：parentPts、shadePts、links、curvesMeta、stripIndices、densityIndexCounts、guideLines、XPBD guides 與 skin-bind data。
+
+\`types.ts\` 的 \`GroomBuffers\` 將第二類資料放在 \`gpu: GpuPrepacked\`，並註明 parent/shade buffers 對應 \`finish.wgsl\` / \`hair.wgsl\`。但目前已讀取的 consumer dataflow 顯示：
+
+- \`import.js::solve()\` 在 Worker resolve 後只把整個 groom 傳給 \`followMesh()\` 或 \`compressSolve()\`。
+- \`curves.js::sampleFibers()\` 只讀 \`renderCount\`、\`renderOffsets\`、\`renderPositions\` 和必要的 \`renderLockId\`。
+- \`flow.js::followMesh()\` 以 render fibers 做 flow alignment，再呼叫 \`groupFibers()\` 建立新的 src/links/fibers result。
+- \`curves.js::compressSolve()\` 使用 render fibers、guide positions/offsets 和 lock IDs，重新 resample/smooth/comb/link，再建立新的 result object。
+- 這兩個結果都沒有保留 \`groom.gpu\`；scalp buffers 也沒有進入這兩個 return objects。
+- \`meshSolve()\` 的已確認 production caller 是 \`import.js\`；搜尋到的 test caller 是 \`tests/hair-studio/mesh-solve.test.mjs\`。本節在 pinned tree 的 source search 沒找到 \`GpuPrepacked\` 或 \`groom.gpu\` 的 downstream runtime consumer。
+
+因此，對目前已確認的 mesh conversion flow，\`mtg_wasm_pack_gpu()\` 建立並傳送的 GPU payload 在 importer normalization 後被捨棄。這是 source dataflow finding，不是對 Humanoit 所有歷史分支或外部 consumer 的絕對否定；仍應在全 tree inventory/search closure 完成前保留 caveat。但 Numanoit 的移植規劃應先把它標為 **REVIEW / possible EXCLUDE**，不能因為 upstream worker 每次都執行它，就認定它是 Hair authoring 的必要演算法。
+
+同理，\`GpuPrepacked\` 裡的 16-float/12-float records、4-word links、f32 curve offsets、primitive-restart strip indices、density lookup table、2x/3x Catmull-Rom subdivision codes，以及 XPBD GPU guide/skin-bind records，都是 renderer/physics adapter payload。它們不是 HAI/Hair project 的 persistent schema，也不能替代 native domain model。
+
+#### 16.5.7.3 WASM ABI ownership 與 native solver pipeline
+
+\`mesh_to_groom_c_api.h\` 定義 MTG ABI v1，使用 size/version-tagged structs。已讀取 header 的 descriptor 與相關 \`c_api.cpp\` validation ranges，可確認主要 contract：
+
+- Input pointer buffers 由 caller 借給 API，只在呼叫期間讀取；alignment、struct_size、abi_version、buffer alignment、size overflow、finite float、mesh indices/material indices、texture stride/dimensions、normal channel range、flow-prior dimensions/confidence/probability、scalp mask/indices 與 solve options 都會先驗證。
+- Output \`MtgOutputGroom\` 透過 opaque \`owner\` 持有所有 native arrays 與 diagnostics；view pointers 只在 owner 存活期間有效。caller 不可自行 free individual arrays，也不可複製指標後 free owner；消費完成需呼叫 \`mtg_free_groom\`。originating DLL 必須在 API output 使用期間保持載入。
+- Error status 與 thread-local last-error 由 API wrapper 回報；C++ exceptions 不得越過 C ABI。WASM wrapper 將 status/OOM/error 轉換為 worker message。
+- Native output arrays 依 contiguous offsets 分 guide prefix 與 render suffix；worker 以 offsets 建立獨立的 typed-array slices 後才 destroy native session，故 postMessage 後的 ownership 不依賴 WASM heap/session。
+
+\`c_api.cpp\` 已取得全檔與 1,864-line function index，完整檢視 selected ranges（threading/helpers、validation、solve orchestration）：
+
+\`\`\`text
+solve()
+  -> validate output header / empty destination
+  -> validate scalp/prior/config/input mesh
+  -> solve_draft<false>()
+       validate_options()
+       validate_mesh()
+       validate_flow_prior()
+       check render/point budget
+       analyze_structure()
+         analyze_source()
+         canonical frame / scale checks
+         face classification and active-triangle requirement
+       [source hair-strip special case]
+       prepare_groom()
+         build_flow_and_features()
+         solve_geodesic()
+         rectify_directed_flow()
+         trace_geodesic_paths()
+         build_structural_locks()
+       refine_draft()
+         synthesize_clumps()
+         open_ahoge_tips()
+         snap_bang_rim()
+         bridge_crown_gaps()
+         root_groom()
+         shaft radius ceiling
+         refine_rooted_curves()
+       finish callback
+         bake_and_pack()
+         stats + JSON
+         publish MtgOutputGroom views/owner
+\`\`\`
+
+這個 pipeline 提示 native solver 並不是單一「mesh to hair」演算法，而是 source topology/classification、canonicalization、surface/flow/feature analysis、geodesic field、path tracing、structural lock/clump synthesis、rooting/postpass、geometry bake/packing 等不同階段。後續須從每個 stage function 追入底層 data structure 與 numerical primitive；不要把 \`solve_draft()\` 當成要一比一重寫的 monolithic function。
+
+#### 16.5.7.4 Thread pool、WASM adaptation 與 GPU packer
+
+\`c_api.cpp\` 的 \`parallel_ranges()\` 在不同 build mode 有不同 worker backend：Windows 使用 Windows Threadpool API；Emscripten pthread build 使用 lazy \`SolveRangePool\`/thread-local range worker；non-Windows native path 使用 \`std::jthread\`；有 worker 可用時採 grain-based range distribution，nested range work 會避免重複建立 pool。Emscripten pthread team 與 source analysis 所使用的 pthread phases 有明確先後／回收界線。這是平台 adapter，不是演算法本身；Numanoit 若要移植 pure kernels，應由 caller 注入 parallel range scheduler 或先定義 single-thread reference，禁止把 WebAssembly worker bootstrap 搬進 native domain layer。
+
+\`wasm_api.cpp\` 同樣已取得全檔與 1,733-line function index，但本節只完整檢視 selected ranges：
+- Session wrapper 持有 \`MtgOutputGroom\` 與 \`MtgGpuPack\`；\`with_source_mesh()\` 將 worker 傳入的 RGBA8 texture 轉成 C API 所需 Float32 representation，再呼叫 \`mtg_solve_groom()\`。
+- \`make_head_config()\` 補上 worker-facing defaults，\`mtg_wasm_solve()\` 是此流程的 WASM entry。
+- \`mtg_wasm_pack_gpu_budgeted()\` 讀取 native groom arrays、估算 point/byte budgets、為 braid 建 cluster/centerline、選 XPBD simulation guides、建立 per-point skin binds、依 density 排序 render curves、在 cap 不足時做 curve decimation/thinning，並產生 2x/3x centripetal Catmull-Rom strip indices。
+- Physics guide 使用 16 stations；source 會按 guide budget 選擇代表 guides、以 32-guide batch 配對 station、為每 station 寫入 8-float transient record。這些是 shader/physics adapter formats，不是 persistent groom records。
+- \`mtg_wasm_destroy()\` 釋放 session；buffer accessors 在 destroy 前讀取。WASM wrapper 將所需 arrays 複製出來後才 destroy。
+
+\`mtg_wasm_pack_gpu_budgeted()\` 的 adaptive thinning、braid clustering、GPU strip-index generation 和 XPBD bindings 目前只被確認為 worker output preparation。因 16.5.7.2 的 consumer finding，它們對 Humanoit mesh import 主流程可能是額外成本；須以 complete consumer and runtime call closure 決定是否 EXCLUDE，而非當作 solver core。
+
+#### 16.5.7.5 Build graph、桌面 DLL 與 WASM build 的差異
+
+已完整讀取 AnyHair pinned \`build_wasm.py\`、\`native/CMakeLists.txt\` 與 Humanoit \`solver-worker.js\`。WASM build 使用 C++20、Emscripten、O3/LTO、no RTTI、SIMD、pthread/threaded variants，產生 wasm32/wasm64 loader/runtime。Build script 收入 22 個 translation units，包含：
+
+- Solver side：spatial_and_manifold、flow_and_features、geodesic_and_clumps、strand_root_fitting、strand_rooting、precision_edits、precision_curve_refiner、precision_postpass、facial_hair、structural_evidence、c_api、wasm_api。
+- Card side：card_geometry、card_v2_common、card_ribbon_locks、card_anime_v2、card_vroid_v3、card_realistic_v2、card_groom_v2、card_wlr_field、card_wlr_fit、card_wlr_bed。
+
+**Build inclusion 不等於 Humanoit consumer。** 已確認的 mesh-solve worker 呼叫 \`mtg_wasm_solve\`、\`mtg_wasm_pack_gpu\`、groom/gpu accessors；本輪沒有找到此 worker 呼叫 cards v1/v2 exports 的證據。Cards translation units 是 build artifact 的內容，但是否存在其他 Humanoit caller 尚須全 tree closure，暫列 **NO DIRECT CALLER FOUND / NOT YET EXCLUDED**。
+
+Desktop \`native/CMakeLists.txt\` 是另一套 MSVC/Win32 C++20 DLL build，收錄 \`gpu_surface_accel_d3d11.cpp\`，可選 Windows x64 oneTBB，並非 Humanoit browser worker 的 WASM runtime path；不能把 desktop D3D11 helper 假定為 browser solver 的 GPU backend，也不能由此排除 Numanoit 可能選擇 D3D11 reimplementation。WASM build 的 Emscripten compiler version 沒有 pin，Humanoit Native-Web.txt 也明確說明實際 linked library inventory 尚未完全確定。
+
+Humanoit \`src/platform/web/worker.js\` 對同源 hair-solver worker response 加上 COEP: require-corp，以支援 isolated host 的 nested worker asset；這是 service-worker deployment/isolation adapter，不是 solver ABI。 \`services/web-assets.txt\` 明確列出 worker、wasm32/wasm64 loaders/binaries 與 legal notices。
+
+#### 16.5.7.6 Test、license 與 remaining closure
+
+新增讀取（均固定到 Humanoit pin，無 production implementation）：
+- \`src/hair-studio/import.js\` — blob \`b60c60f726d1aaaaafe04bf4acacdfc5def7b71a\`
+- \`src/hair-studio/mesh-solve.js\` — blob \`3475679a912ebe81b61cf78495490212fb280b16\`
+- \`src/hair-studio/flow.js\` — blob \`085e1787a17c0f276fb09a2da4c749f84237be71\`
+- \`src/hair-studio/curves.js\` — blob \`5f5adfc96cf87867bcce7d15e0e96e38d83bb59a\`
+- \`src/hair-studio/types.ts\` — blob \`73f7618759a1c56b2a7f853c712dd5413433619f\`
+- \`src/hair-studio/alembicExport.ts\` — blob \`42ac03fd07d5e990f056417857afe57ed59831e4\`
+- \`public/hair-solver/solver-worker.js\` — blob \`d0980ea43f7bdfe92f623b40deffd8916f643ac2\`
+- \`public/hair-solver/NOTICE.txt\` — blob \`a4cd0ff9c2f3c29b93c810ed198f8001df20d1be\`
+- \`public/licenses/Native-Web.txt\` — blob \`792bf49f52123284e88aaa9c1e63cf8f130a1c96\`；完整 1,920 lines read，包含 AnyHair/MediaPipe、Eigen、Abseil、TensorFlow Lite、ruy、FlatBuffers、TCMalloc、OpenCV、gemmlowp、Protocol Buffers、XNNPACK、pthreadpool、Emscripten/musl、LLVM libc++/libc++abi/compiler-rt/clang notices。Notice 明確指出不確定實際 binary linkage 與 compiler revision。
+- \`services/web-assets.txt\` — blob \`0f18fa3f9ff7aba9cd55531c64c1817cc9dc2f44\`
+- \`src/platform/web/worker.js\` — blob \`453910b1f4b391963a5e4d1b35aa06b07a365f99\`
+- \`tests/hair-studio/mesh-solve.test.mjs\` — blob \`24f7250673f85299b04da8a3e16fca06f16478b6\`；read-only 測試 cancellation/retry、isolated/non-isolated mode、single-page worker behavior、progress markers、guide/render counts 與 HAI encode/decode roundtrip。本輪未執行。
+
+AnyHair native tree 有 34 個 native source/header entries；\`c_api.cpp\`（1,864 lines）和 \`wasm_api.cpp\`（1,733 lines）取得完整內容與 function index，但只讀 selected code ranges。其餘 solver translation units（spatial_and_manifold、flow_and_features、geodesic_and_clumps、strand_root_fitting、strand_rooting、precision_edits、precision_curve_refiner、precision_postpass、facial_hair、structural_evidence）仍須完整讀取；相關 helper headers、SIMD/scalar branches、allocation/exception/thread paths 與 independent tests 亦未完成。Humanoit \`Native-Web.txt\` 已完整讀取並在 inventory 標記 CONTENT_VERIFIED；這只完成 notice 文件，不等於第三方 linked binary provenance 已閉合。
+
+**Hair remains PARTIAL.** §16.5.7 is consumer/ABI/build boundary audit, not solver algorithm completion. 本輪未執行 WASM build、native build、browser integration test、solver test、benchmark、GPU validation 或 numeric oracle；未創建 Numanoit production C/C++/HLSL/Win32/D3D source。Global \`SOURCE_DECOMPOSITION_PLAN.md §8\` implementation-readiness gate remains **CLOSED**。
+
+Pinned source links:
+- [Humanoit import pipeline](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/import.js)
+- [Humanoit mesh worker adapter](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/mesh-solve.js)
+- [Humanoit WASM worker](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/public/hair-solver/solver-worker.js)
+- [Humanoit GroomBuffers types](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/types.ts)
+- [AnyHair native C API](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/c_api.cpp)
+- [AnyHair WASM adapter](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/wasm_api.cpp)
+- [AnyHair WASM build](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/build_wasm.py)
+- [AnyHair native CMake build](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/CMakeLists.txt)
