@@ -45,11 +45,11 @@ Three.js source references (r181):
 | Three.js 0.181.2 | renderer, mesh containers, camera/math, materials | Do not link/port Three.js. Rebuild a narrow D3D11 draw pipeline and C array math. Upstream source is ES modules/classes, not a C runtime library. |
 | fflate@0.8.4 | zipSync/unzipSync for .humanoit; package source src/index.ts | Do not port. Numanoit has no archive/compression runtime. If legacy conversion is approved, an independent offline script may call user-installed 7-Zip for standard ZIP extraction, followed by separate semantic schema conversion. |
 | zlib 1.3.1 | not used by Humanoit as npm package; historically inspected as a possible replacement | **Rejected by the no-compression decision.** Do not vendor, compile, link, or expose zlib in Numanoit. Its prior source/license inspection is historical evidence only. |
-| yyjson | native replacement candidate for FMR/project JSON manifests | C89 parser/writer with one header and one C source. Use read-only immutable DOM or token walk; explicitly reject duplicate schema keys, unexpected fields, extreme nesting and non-finite numbers at application layer. |
+| yyjson | previously considered generic JSON parser for native manifests | **Rejected by the native JSON prohibition.** Do not vendor, link, or expose a generic JSON parser in the native core; GLB JSON is handled only by its interoperability boundary. |
 | cgltf 1.15 | native replacement candidate, not a Humanoit package dependency | C99 single-header glTF 2.0/GLB parser and validator; use for import/accessor decoding only after validating extensions/buffers. It does not provide a complete exporter; writer remains a separate module. |
 | three-mesh-bvh@0.9.5 | picking, nearest surface/contact/overlap consumers | Not required for the first static draw. Later implement C BVH or compare a C library; keep brute-force reference for correctness. Do not port the JS class tree. |
 | meshoptimizer@0.25.0 | simplify game meshes, scan reduction, garment preview patches | Postpone with those workflows; any later native choice must have actual C API/source, license, and quality tests. |
-| acorn@8.19.2 | safe parser for generated JS literal tables | Native format should be JSON/binary; do not embed a JavaScript parser/evaluator. |
+| acorn@8.19.2 | safe parser for generated JS literal tables | Do not embed a JavaScript parser/evaluator; replace retained generated tables with a fixed, versioned binary table, or remove them if derivable. |
 | @mediapipe/tasks-vision | browser WASM face/pose inference | Not part of core geometry or renderer; omit from first milestone and retain manual edits. |
 | React / scheduler / lucide | Wizard and selected UI components | Rebuild required UI controls natively; not runtime dependencies. |
 
@@ -57,12 +57,12 @@ Three.js source references (r181):
 
 - [fflate package.json](https://github.com/101arrowz/fflate/blob/cdd3dcc97a2441145b8195fdf11119e9275e95c4/package.json) states version 0.8.4 and MIT; [src/index.ts](https://github.com/101arrowz/fflate/blob/cdd3dcc97a2441145b8195fdf11119e9275e95c4/src/index.ts) is TypeScript. Upstream commit: cdd3dcc97a2441145b8195fdf11119e9275e95c4 (2026-12-07).
 - [zlib 1.3.1 source/header/license](https://github.com/madler/zlib/tree/v1.3.1) was inspected in an earlier research round to assess a then-considered codec replacement. That proposal is withdrawn: source/license evidence is retained for history only; zlib is not an approved Numanoit dependency.
-- [yyjson README](https://github.com/ibireme/yyjson/blob/40bb8a76e6bcd9f0635bb05b467e5eb783efc3cc/README.md), [yyjson.h](https://github.com/ibireme/yyjson/blob/40bb8a76e6bcd9f0635bb05b467e5eb783efc3cc/src/yyjson.h), [yyjson.c](https://github.com/ibireme/yyjson/blob/40bb8a76e6bcd9f0635bb05b467e5eb783efc3cc/src/yyjson.c), [LICENSE](https://github.com/ibireme/yyjson/blob/40bb8a76e6bcd9f0635bb05b467e5eb783efc3cc/LICENSE). README describes ANSI C / C89; source commit 40bb8a76e6bcd9f0635bb05b467e5eb783efc3cc (2026-12-24), MIT.
+
 - [cgltf.h](https://github.com/jkuhlmann/cgltf/blob/85cd62382dfea638278962690cf515023f33ed00/cgltf.h) declares version 1.15 and C99 single-file implementation; [LICENSE](https://github.com/jkuhlmann/cgltf/blob/85cd62382dfea638278962690cf515023f33ed00/LICENSE). Commit 85cd62382dfea638278962690cf515023f33ed00 (2026-02-02), MIT.
 - [miniz.h](https://github.com/richgel999/miniz/blob/347653fb1b4dec254f71cebe3b6ca40fdaeab458/miniz.h) was inspected in the earlier codec-research stage. Its ZIP/DEFLATE API details are retained only as historical source evidence; no miniz/DEFLATE implementation is permitted in Numanoit under the current no-compression decision.
 - [Three.js r181 source](https://github.com/mrdoob/three.js/tree/r181), release commit f265b19cceb299184bcc26653ad53452c4349e70; Humanoit lockfile resolves Three 0.181.2.
 
-yyjson/cgltf remain unapproved candidates pending exact consumer, license, language/API and validation review. zlib is rejected and must not be reconsidered as a Numanoit runtime dependency under the current no-compression decision. Any future external converter is a separate tool and does not alter the Numanoit runtime dependency policy.
+cgltf remains an unapproved candidate for the external GLB import boundary, pending exact consumer, license, API and validation review; it is not a general native JSON subsystem. yyjson is rejected because Numanoit native schemas are binary-only. zlib is rejected and must not be reconsidered as a Numanoit runtime dependency under the current no-compression decision. Any future external converter is a separate tool and does not alter the Numanoit runtime dependency policy.
 
 ## 7. C module breakdown for the first implementation
 
@@ -74,7 +74,6 @@ yyjson/cgltf remain unapproved candidates pending exact consumer, license, langu
 | nm_renderer_draw.c/.h | explicit draw packet binding, input layout, constant buffers, indexed draw | no solver ownership |
 | nm_math.c/.h | vector/quaternion/matrix, finite-safe normalize, transforms | no heap object per vector |
 | nm_mesh.c/.h | mesh arrays, topology, UV seam mapping, normals, bounds, validation | no D3D resource ownership |
-| nm_json.c/.h | yyjson boundary and schema validation helpers | no arbitrary JS parsing/eval |
 | nm_project_raw.c/.h | raw native project block validation, bounded offsets/counts, schema checks, SHA-256 identity and atomic file replacement | no archive parsing or compression/decompression |
 | nm_model_profile.c/.h | validate/read Numanoit-owned versioned profile arrays; no MHR NPZ/FMR1 parsing | no project ZIP handling |
 | nm_body_eval.c/.h | parameter mapping, morph, FK, generic corrective, variable-influence LBS and body finish kernels | no renderer API calls |
