@@ -2,11 +2,11 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪 source-analysis 更新前 live main HEAD：68d60f9c793a2ebf9347684961ba2a9b5d6a4315
-本輪 source-analysis 更新前 main tree：08be775d14997d25c730c976947edea994c0ee50
+本輪 source-analysis 更新前 live main HEAD：0846f387dd8ed758ef46d2030ed3136b5be4d1f7
+本輪 source-analysis 更新前 main tree：bc018491a5e84e545bf87845bfdce4467d68b308
 以上 SHA 是本輪文件修改前的 baseline；每次工作仍須重新查 GitHub live branch/ref，不以此文件代替即時狀態。
 
-目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 路線維持；Humanoit pinned tree 已完整枚舉，但全 repository source/call graph audit 仍 PARTIAL；Hair / Clothing 目前只有第一輪代表性 source samples；Body/Rig/Pose/Dynamics 已補充第二輪數值 source samples但仍 PARTIAL；Numanoit production C11/HLSL/runtime/build/test implementation NOT STARTED。使用者已決定 Numanoit 不提供壓縮或解壓縮；native project/GLB 以 raw uncompressed data 為方向，舊檔案如獲准轉換才使用獨立 offline converter + 使用者自行安裝的 7-Zip。**
+目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 路線維持；Humanoit pinned tree 已完整枚舉，但 3,097 entries 的 content-verified role classification 與全 repository source/call graph audit 仍 PARTIAL；Application/Editor/Workspace 與 Platform/Storage/Formats 已有第一輪跨檔案 source trace 但仍 PARTIAL；Hair / Clothing 仍只有代表性 source samples；Body/Rig/Pose/Dynamics 已補充第二輪數值 source samples但仍 PARTIAL；Numanoit production C11/HLSL/runtime/build/test implementation NOT STARTED。使用者已決定 Numanoit 不提供壓縮或解壓縮；native project/GLB 以 raw uncompressed data 為方向，舊檔案如獲准轉換才使用獨立 offline converter + 使用者自行安裝的 7-Zip。**
 
 ## 1. Repository baseline
 
@@ -43,6 +43,10 @@
 - Hair：curves.js、locks/build.js、locks/frames.js、locks/codec.js、dynamics.js、mesh-solve.js、import.js。
 - Clothing：pattern.js、pattern-mesh.js、pattern-weld.js、cloth-contact.js、cloth-bending.js、drape.js、nedo.js、cloth-host.js。
 
+- Application / Workspace：start.js、editor.js、runtime.js、models.js、projects.js、snapshots.js、reset.js、project-autosave.js、project-recovery.js、assistant-recovery.js、shell.js。
+- Storage / Platform：storage.js、project-library.js、project-catalog.js、legacy-project.js、project-file.js、web project-store/projects/handles/Companion adapter、services/projects.mjs、project-zip-worker.js。
+- Automation / State formats：automation/session.js、automation/files.js、files-protocol.js、state/binary.js、state/source.js。
+
 已確認的初步觀察：
 - stage.js / figure.js 包含 Three.js scene/camera/renderer/controls/material/geometry assembly，需拆成 camera/input state、mesh/material descriptors、draw packets、resource ownership 和 render pass responsibilities。
 - Hair curves 有 Vector3/CatmullRomCurve3 wrappers，但已有大量 typed-array guide/strand processing；lock frame transport 使用中心/切線/法線/副法線陣列；hair dynamics 以固定 timestep、Float32 arrays 和迭代 constraints/collision/inertia 運作；meshSolve 是 AnyHair Worker/WASM adapter。
@@ -72,7 +76,8 @@
 
 | Workstream | Current evidence | Status |
 |---|---|---|
-| Tree census | Recursive tree 3,097 entries, not truncated | INVENTORY COMPLETE |
+| Tree census | Recursive tree 3,097 entries, not truncated; CSV role candidates remain path-based | INVENTORY COMPLETE |
+| Application/Editor/Workspace | Separate editor/body/lab/face entry routes; ctx/gesture/history/workspace/autosave/recovery/project backends sampled | PARTIAL |
 | Body/MHR/Momentum | App engine split; Momentum 127-joint rig/8-weight affine palette; Epic pose/deform; FMR1 asset gate; support audit linkage | PARTIAL |
 | Head/Face/Portrait/Skin | Directory census and selected app/portrait integration samples | INITIAL SAMPLE |
 | Hair | Curves, lock frame/build, dynamics, import and AnyHair adapter samples | INITIAL SAMPLE |
@@ -145,3 +150,16 @@ A directory census, search result or sample file does not qualify as SOURCE-TRAC
 - 3,097 rows total: 159 tree objects and 2,938 blobs. Fields: path, object type, mode, object SHA, size bytes, role candidate, classification basis, content review status.
 - Candidate roles: 1,449 source candidates; 743 test/fixture candidates; 389 script/tool candidates; 96 documentation/legal candidates; 136 asset/data candidates; 75 UI entry/style candidates; 21 build/manifest candidates; 25 structured-data/manifest-pending; 4 empty-directory markers; 159 directories.
 - All file rows are explicitly marked NOT_READ_IN_CENSUS. These categories are path/extension hints, not verified semantics. SD-0 remains in progress.
+
+
+## 12. 2026-12-29 Application / Workspace / Persistence source trace
+
+- Humanoit pin：b802c2a8429c640fa871c23e3491e76a5778f9f4。Numanoit baseline before this round: HEAD 0846f387dd8ed758ef46d2030ed3136b5be4d1f7; tree bc018491a5e84e545bf87845bfdce4467d68b308.
+- start.js has four separate dynamic entry routes: editor/body/lab/face. They must not be merged into one assumed Editor lifecycle.
+- editor.js owns a large mutable ctx aggregate; controller factories use explicit ctx + closure state. Gesture edits use pending checkpoint, drag preview, commit/abort; undo limit 90; new committed edit clears redo.
+- snapshots.js implements structural sharing / typed-array-aware equality; reset.js defines tab-specific state restore projections.
+- projects.js parks workspace state/history/origin/selection; do not assume every parked project has its own renderer.
+- projectAutosave is a deadline/cancellation ticket state machine and is coupled to Assistant pairing/permissions: 3 s earliest delay, 10 s cooldown, 20 s maximum delay, 500 ms busy retry.
+- .humanoit ZIP container, JSON documents, SHA-256 attachment IDs and thumbnail are distinct from Creator body/face binary format, gzip source records, skin table, HAI/FRMA/FMR formats.
+- Browser File System Access, Companion and local projects service share an interface but differ in permissions, locking, version/conflict and atomic-write semantics.
+- Details and pinned source links: SOURCE_LOWER_LAYER_AUDIT.md §18. Tests were inspected, not executed; source trace remains PARTIAL.
