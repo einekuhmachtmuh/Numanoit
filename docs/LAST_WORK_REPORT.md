@@ -54,7 +54,7 @@ Three.js r181 lowest operations:
 
 - Quaternion components are `xyzw`。
 - `Quaternion.normalize()` 以四分量 Euclidean norm 正規化；zero quaternion 變 identity。
-- `Vector3.applyQuaternion()` 假設 unit quaternion，計算 (t=2(q_{xyz}\\times v))、(v'=v+q_wt+q_{xyz}\\times t)。
+- `Vector3.applyQuaternion()` 假設 unit quaternion，計算 \(t=2(q_{xyz}\times v)\)、\(v'=v+q_wt+q_{xyz}\times t\)。
 
 重要 source boundary：
 
