@@ -43,10 +43,10 @@
 | `docs/SOURCE_DECOMPOSITION_PLAN.md` | 全 Humanoit tree classification、跨 feature call graph coverage、SD-0…SD-11 work packages、global implementation-readiness gate |
 | `docs/SOURCE_FILE_INVENTORY.csv` | Pinned tree path/object/SHA/size 與 provisional role candidates；所有 NOT_READ_IN_CENSUS 仍需內容驗證 |
 | `docs/SOURCE_LOWER_LAYER_AUDIT.md` | Humanoit 下游 source audit 的穩定索引；不承載長篇 source analysis |
-| `docs/source-audit/BODY_RIG_POSE_DYNAMICS.md` | 下游 Body/Momentum/Epic、Rig/Pose、manual translate、geometry、motion retarget/PBIK、toe/contact 與 tissue dynamics source evidence（原 §1–4、§12–14、§17） |
+| `docs/source-audit/BODY_RIG_POSE_DYNAMICS.md` | 下游 Body/Momentum/Epic、Rig/Pose、manual translate、geometry、motion retarget/PBIK、toe/contact、tissue dynamics、motion facade/editor callers、face/depth/prompt/voice source evidence（原 §1–4、§12–14、§17） |
 | `docs/source-audit/RENDERER_NATIVE_BOUNDARIES.md` | Three.js renderer、dependency consumers、native module candidates、diagnostics/test boundaries（原 §5–11） |
 | `docs/source-audit/FORMAT_STORAGE_CONSUMERS.md` | Humanoit project/model/cache format writer-reader consumer samples（原 §15）；格式方案仍以 FILE_FORMAT_DESIGN 為準 |
-| `docs/source-audit/HAIR_CLOTHING_AUDIT.md` | Hair / Clothing source samples（原 §16）；目前 INITIAL SAMPLE |
+| `docs/source-audit/HAIR_CLOTHING_AUDIT.md` | Hair lock/live/solver/contact/friction/game LOD/portrait lower-layer evidence 與 Clothing pattern/mesh/contact samples（原 §16）；Hair 僅抽查子分支 PARTIAL，Clothing INITIAL SAMPLE |
 | `docs/source-audit/APP_WORKSPACE_PERSISTENCE.md` | Application entry、Editor gesture/workspace/history、autosave/recovery、project backend（原 §18）；目前 PARTIAL |
 | `docs/MHR_SOURCE_TRACE_PLAN.md` | Meta MHR pure-Torch、PyMomentum-backed path、Momentum C++ primitives 與 upstream implementation differences |
 
@@ -58,7 +58,7 @@
 | 全 Humanoit audit、3,097-entry inventory、source coverage、global gate | SOURCE_DECOMPOSITION_PLAN、SOURCE_FILE_INVENTORY | TRANSLATE 與相關 source-audit specialists |
 | Body / MHR / Momentum / Epic / Rig / Pose / Dynamics | SOURCE_LOWER_LAYER_AUDIT（index）、BODY_RIG_POSE_DYNAMICS、MHR_SOURCE_TRACE_PLAN | pinned upstream/downstream source、callers、tests、N1 fixtures |
 | Three.js renderer、materials、external package consumers | RENDERER_NATIVE_BOUNDARIES、TRANSLATE | 完整 imports/callers、GLSL source、upstream license |
-| Hair grooming / lock / dynamics / mesh-to-groom | HAIR_CLOTHING_AUDIT、FEATURE_SCOPE_OPTIONS | 所有 exported functions、worker/backend、writer/reader、tests |
+| Hair grooming / lock / dynamics / mesh-to-groom | HAIR_CLOTHING_AUDIT、SOURCE_DECOMPOSITION_PLAN §5 | 已有 lock/game/portrait lower-layer sample；仍需 guide/authoring/brush/trim/import、session/cache/worker、shaders、writer/reader、完整 tests/rights |
 | Clothing pattern / panel / seam / sewing / cloth | HAIR_CLOTHING_AUDIT、FEATURE_SCOPE_OPTIONS | triangulation/weld/contact callers、solver/backend、persistence |
 | Application / workspace / gesture / autosave / project storage | APP_WORKSPACE_PERSISTENCE、SOURCE_DECOMPOSITION_PLAN | commands/events、all writer/readers/migrations、platform tests |
 | Format / native project / GLB / OBJ / migration | FILE_FORMAT_DESIGN、FORMAT_STORAGE_CONSUMERS | actual parser/writer, malformed-input tests, Blender importer, license |
