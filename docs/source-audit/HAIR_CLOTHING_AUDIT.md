@@ -1116,14 +1116,14 @@ Humanoit pinned tree 搜尋 AnyHair 的 \`mtg_wasm_solve_facial\`、\`mtg_solve_
 | Source | Pinned blob SHA | Size | 本輪 semantic coverage |
 |---|---|---:|---|
 | \`native/src/precision_edits.cpp\` | \`bfe110d5a7f5dba8bbecbe9c7bc46ec0b22222a9\` | 108,769 bytes / 2,139 lines | Full fetch/index；ahoge, bang rim, crown continuation ranges inspected |
-| \`native/src/precision_curve_refiner.cpp\` | \`1bd9db806de8b6e6a3d147c1721fed7b1902b999\` | 139,804 bytes / 2,640 lines | Full fetch/index；run()、state setup、selected relaxation/station/repair helpers inspected |
+| \`native/src/precision_curve_refiner.cpp\` | \`1bd9db806de8b6e6a3d147c1721fed7b1902b999\` | 139,804 bytes / 2,640 lines | Full fetch/index；run/recover/resume_bending、fit_bends、relax_elastic、choose_stations、relax_controls、residual chord/bend repairs、corner/part-launch repair 與 supporting predicates 已作 method-level semantic review；完整 TU closure 仍未完成 |
 | \`native/src/precision_internal.hpp\` | \`ed528ebad99929e85f5fbe2d2dd9b53de20c8cb0\` | 21,336 bytes / 439 lines | Full fetch；CurveRefiner scratch fields and method boundaries inspected |
 | \`native/src/facial_hair.cpp\` | \`d2f63b7a6051e41de6f6dca2c25de11f68852fb6\` | 107,596 bytes / 2,109 lines | Full fetch/index；entry, field/skin setup, guides/followers, batch output ranges inspected |
 | \`native/src/facial_hair.hpp\` | \`c61605795e371d3d3c521eb3e3a5a0d01b738b41\` | 450 bytes / 15 lines | Full header read |
 | \`native/src/wasm_api.cpp\` | \`9bfdc56e8571ff91afeb8a8f9fd50e63204cc590\` | 86,096 bytes / 1,733 lines | Full fetch/index；mtg_wasm_solve_facial wrapper selected range inspected |
 | Humanoit \`src/portrait/facial-fibers.js\` | \`f00dae6433fe03aee21ff634958d228dde3f6c0d\` | 17,477 bytes / 427 lines | Full source read；local path/build/pose/paint/lifecycle function map inspected |
 
-本輪未讀取／未執行 facial-specific native test suite，也沒有執行任何 C++/WASM build 或 runtime comparison。後續需要補齊 CurveRefiner 每個 helper 的完整數學推導、precision edits 全部 candidate/fallback logic、facial solver 的所有 field/skin/collider/grow helpers、facial output consumers、各 solver branches 的 exception/thread/allocation behavior 和 independent oracles。
+本輪已補 CurveRefiner 核心 helper 與 support/query primitive 的 method-level semantics（詳見 §16.5.10.6），但未將整個 precision_edits.cpp、precision_postpass.cpp 或 facial_hair.cpp 標記為完整 semantic closure。仍需補齊 precision edits 全部 candidate/fallback logic、facial solver 所有 field/skin/collider/grow helpers、facial output consumers、各 solver branches 的 exception/thread/allocation behavior、scalar/SIMD parity 與 independent oracles；facial-specific native tests 仍未執行，也沒有執行任何 C++/WASM build 或 runtime comparison。
 
 Hair remains **PARTIAL**；本節沒有把 AnyHair facial API 擴張成 Humanoit mesh-import requirement，也沒有從目前未找到 consumer 的事實推論可直接刪除 upstream source。Global \`SOURCE_DECOMPOSITION_PLAN.md §8\` implementation-readiness gate remains **CLOSED**；沒有建立 Numanoit production C/C++/HLSL/Win32/D3D source。
 
