@@ -6,7 +6,7 @@
 
 1. 每次工作啟動時，依序讀本文件、`docs/WORK_PROMPT.txt`、`docs/DOCUMENT_MAP.md` 和 `docs/WORK_STATUS.md`。先確認 repository 當前 branch、HEAD 與 tree，再依 `DOCUMENT_MAP.md` 的任務路由選讀文件；不得預設每次都必須讀完所有 docs。
 2. 涉及產品範圍、功能刪減／延後或 parity 時，讀 `docs/FEATURE_SCOPE_OPTIONS.md`；涉及 Humanoit repo 結構、依賴、browser I/O、平台替換或授權總覽時，讀 `docs/TRANSLATE.md`。
-3. 涉及 Humanoit 下游 caller、實際 feature consumer、legacy FMR1 layout 或 Three.js 去物件化時，讀 docs/SOURCE_LOWER_LAYER_AUDIT.md；涉及 Meta MHR/PyMomentum evaluator layers、Momentum C++ primitive 與跨實作差異時，讀 docs/MHR_SOURCE_TRACE_PLAN.md；涉及 Numanoit C11 資料模型、kernel contract、拆解順序與驗收時，讀 docs/NATIVE_REIMPLEMENTATION_PLAN.md。三份文件各自負責 downstream evidence、upstream source semantics、native reconstruction，不應互相複製整段內容。MHR trace 僅作 source investigation，不代表下載或引入 MHR assets。
+3. 涉及 Humanoit 下游 caller 或 feature consumer 時，先讀 docs/SOURCE_LOWER_LAYER_AUDIT.md，再依主題讀 docs/source-audit/ 下的 specialist file：Body/Rig/Pose/Dynamics、Renderer/Dependencies、Format/Storage、Hair/Clothing、Application/Workspace/Persistence。涉及 Meta MHR/PyMomentum evaluator layers、Momentum C++ primitive 與跨實作差異時，讀 docs/MHR_SOURCE_TRACE_PLAN.md；涉及 Numanoit C11 資料模型、kernel contract、拆解順序與驗收時，讀 docs/NATIVE_REIMPLEMENTATION_PLAN.md。各文件只維護其權威範圍，不複製整段 source facts。MHR trace 僅作 source investigation，不代表下載或引入 MHR assets。
 4. 涉及 phase/gate/架構順序時讀 `docs/IMPLEMENT_PLAN.md`；涉及 C API、資料 layout、ownership、lifetime、error、synchronization 或 shader ABI 時讀 `docs/IMPLEMENT_DETAIL.md`；新增／修改 C/HLSL symbol 時讀 `docs/NAMING_CONVENTIONS.md`。
 5. 需要近期工作連續性或追查決策歷史時，按需讀 `docs/LAST_WORK_REPORT.md` 和相關 `docs/WORK_LOG.md` 區段。歷史文件不能覆蓋當前 HEAD、source、tests 或 runtime evidence。
 6. 以 repository 當前 branch HEAD 為唯一 current source of truth。舊報告、舊 log、其他 branch 或外部對話中的描述不能代表目前 source 狀態；外部 repo 則必須固定並記錄實際查核的 tag/commit。
@@ -83,12 +83,13 @@
 - `WORK_PROMPT.txt` 定義每次工作的執行步驟；本文件定義不可違反的工程限制與證據規則。
 - `FEATURE_SCOPE_OPTIONS.md` 負責產品範圍決策；`TRANSLATE.md` 負責 Humanoit 全 repo 的來源、依賴、browser/platform 替換與授權總覽。
 - `SOURCE_DECOMPOSITION_PLAN.md` 負責 Humanoit 全 repository 分類、跨模組 source/call graph audit、OOP/framework wrapper 下沉工作包與 implementation-readiness gate；它不取代各 specialist source evidence 文件。
-- `SOURCE_LOWER_LAYER_AUDIT.md` 負責 Humanoit 下游實際呼叫鏈、feature consumers、legacy FMR1 evidence 與 Three.js 責任拆解；不擁有 Meta/PyMomentum primitive 的完整語意說明。
+- `SOURCE_LOWER_LAYER_AUDIT.md` 是 Humanoit 下游 source audit 的穩定索引；詳細 evidence 分置於 `docs/source-audit/` 的 Body/Rig/Pose/Dynamics、Renderer/Native Boundaries、Format/Storage、Hair/Clothing、Application/Workspace/Persistence 五份 specialist files。
 - `MHR_SOURCE_TRACE_PLAN.md` 是上游 source facts 的唯一詳細權威：負責 MHR pure-Torch、PyMomentum-backed path、Momentum C++ primitives、Humanoit evaluator cross-check 與 source differences。
 - `NATIVE_REIMPLEMENTATION_PLAN.md` 負責把已查證的上游行為轉成 Numanoit 自有 C11 data contract、function kernels、workspace 與 N0–N8 work gates；不得重述上游 source audit 作為第二份權威。
 - `IMPLEMENT_PLAN.md` 負責 phase、架構順序和 acceptance gates；`IMPLEMENT_DETAIL.md` 負責 proposed C API、資料契約、ownership、lifetime、error、synchronization 和 shader ABI；`NAMING_CONVENTIONS.md` 負責 C/HLSL 命名。
 - `WORK_STATUS.md` 負責最新 current state；`WORK_LOG.md` 是日期化歷史；`LAST_WORK_REPORT.md` 是最近一輪完整交接。三者不可互相代替。
-- 任務路由與各文件不可越權的範圍統一見 `docs/DOCUMENT_MAP.md`。修改應更新真正的權威文件，不複製整段內容到多份文件。
+- 閱讀 Humanoit、MHR、Momentum 或任何依賴的原始碼前，必須先查 DOCUMENT_MAP 並搜尋對應 specialist file 是否已有相同 source path、symbol、consumer、格式或演算法的分析；若已存在且 source pin 相符，先重用並核對其 coverage，不得為了記錄本次閱讀而另開新文件或重複段落。發現新 revision、新 consumer、缺漏、矛盾或新測試證據時，優先更新既有權威章節並清楚標示差異與來源基準。
+- 其他文件或段落的新增也必須遵守相同原則：先搜尋現有內容與 owner，優先補入原章節；只有主題沒有合適 owner、且具獨立長期維護價值時才新增檔案／章節。新增須同步更新 DOCUMENT_MAP、相關索引及交叉引用；不得按工作日期不斷 append 重複主題。任務路由與各文件不可越權的範圍統一見 `docs/DOCUMENT_MAP.md`。
 - 文件中的完成狀態必須能由 commit、source、build log、test log 或 runtime evidence 支持。
 - 發現既有文件互相矛盾時，先記錄矛盾並查證，不得靜默選一份改寫成好像從未存在差異。
 
