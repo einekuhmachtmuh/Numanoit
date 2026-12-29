@@ -1,0 +1,270 @@
+NUMANOIT WORKING RULES
+Project-wide mandatory engineering, research, evidence and documentation rules
+Format: Plain text
+
+======================================================================
+QUICK CHECK — READ THIS FIRST
+======================================================================
+
+1. Start every task by reading these four files in this exact order:
+   WORKING_RULES.txt
+   docs/WORK_PROMPT.txt
+   docs/DOCUMENT_MAP.md
+   docs/WORK_STATUS.md
+
+2. Check the live branch, HEAD and repository tree. Current source and
+   reproducible evidence outrank old reports or conversation history.
+
+3. Before reading Humanoit, MHR, Momentum or dependency source, search
+   the existing specialist documents for the same path, symbol, caller,
+   data field, format and source revision. Reuse verified analysis.
+   Extend its existing section when there is new evidence. Do not create
+   duplicate sections or documents just to record that you read the code.
+
+4. Before adding any other document or section, find its existing owner
+   and search for equivalent content. Prefer updating that owner.
+   Create a new document only for a genuinely independent, lasting topic;
+   then update DOCUMENT_MAP, the relevant index and cross-references.
+
+5. Never turn an assumption into a fact. Never claim implementation,
+   build, test, runtime, parity or performance success without evidence.
+
+6. The global source-audit gate is mandatory. Until
+   SOURCE_DECOMPOSITION_PLAN.md section 8 passes, do not create production
+   C11, HLSL, Win32, D3D, runtime, build or test implementation.
+
+7. Numanoit does not download MHR model assets and does not implement
+   compression or decompression.
+
+======================================================================
+1. PROJECT BOUNDARIES — NON-NEGOTIABLE
+======================================================================
+
+LANGUAGE AND RUNTIME
+- Runtime code is C11 only.
+- No C++, C++ wrappers, C++ runtime dependencies, or C++ compiler used
+  indirectly to implement runtime features.
+- Core functionality must not depend on Node.js, Python, a JavaScript
+  engine, browser/WASM host, or another non-C interpreter/process.
+- Win32 APIs are the native platform interface. Do not port DOM, WebGL,
+  JavaScript engines or Node.js as the core runtime.
+- CreateProcessW may launch an external program only as explicitly
+  optional interoperability; this is not a pure-C implementation.
+- Remote services may be called through OS APIs such as WinHTTP, but
+  local core logic remains in Numanoit.
+
+GRAPHICS
+- Graphics API: Direct3D 11.1; minimum feature level: 11_1.
+- Shader target: Shader Model 5.0.
+- Do not silently fall back to D3D11.0, SM5.1, SM6, D3D12 or Vulkan.
+- Only the renderer owner thread may use the D3D11 immediate context.
+  CPU workers must not call immediate-context APIs.
+
+NO COMPRESSION
+- Numanoit provides no compression or decompression.
+- Do not implement or depend on ZIP, GZIP, DEFLATE, zlib, LZ, meshopt,
+  Draco, custom archive codecs, cache codecs or compression bit-packing.
+- Do not add fflate, pako, zlib, miniz or equivalent codec dependencies.
+- Do not quantize or bit-pack data merely to reduce file size.
+- Typed arrays, CSR, indices and other semantic data layouts are data
+  representation, not compression. SHA-256 is identity/integrity, not
+  compression.
+- Native project data and the initial GLB profile use explicit,
+  uncompressed representations.
+- A legacy archive conversion, if separately approved, must be an
+  offline tool. It may call a user-installed 7-Zip to extract standard
+  archive/compression layers, then perform a separate semantic schema
+  conversion. Do not bundle 7-Zip, make it a runtime dependency, launch
+  it automatically from the editor, or claim extraction is migration.
+- 7-Zip does not automatically decode custom L1, quantized cache or
+  proprietary bitstreams. Trace their decoder separately or exclude them.
+
+BUILD AND DISTRIBUTION
+- MSYS2 UCRT64 is a build host only.
+- Delivered PE files must not import MSYS2, Cygwin or MinGW runtime DLLs.
+- Inspect the complete import table of the final EXE and every delivered
+  DLL for each release.
+- A -static linker flag alone does not prove runtime independence.
+  Verify actual imports and run in a clean Windows environment.
+
+======================================================================
+2. EVIDENCE AND RESEARCH
+======================================================================
+
+- Important conclusions must be checked against actual Humanoit source,
+  official Microsoft documentation, upstream library source or verified
+  license text.
+- For external sources, record the URL, exact title, author or publisher,
+  and date checked. If no individual author is named, say so; identify
+  the publisher (for example, Microsoft).
+- Use academic research only for claims supported by that research.
+  Do not infer general hardware or performance conclusions from a title
+  or abstract alone.
+- Do not assume performance, thread safety, format compatibility,
+  numerical parity or license permission.
+- Mark unresolved items TODO, UNKNOWN, PENDING or BLOCKED.
+- Never invent a source, quotation, author, version, benchmark or test.
+
+SOURCE READING AND REUSE
+- Pin external repositories to the actual tag/commit inspected. Record
+  source paths and symbols, not just class or package names.
+- Identify whether a source represents algorithm logic, model/data
+  content, UI/authoring consumer, build-time tool, optional service or
+  separate engine path.
+- Check direct and indirect callers. Do not infer behavior or equivalence
+  from names alone.
+- Before adding source analysis, find the document owner in
+  DOCUMENT_MAP.md and search its specialist file. Compare source pins.
+- If the same revision and consumer are already adequately analyzed,
+  reuse that analysis. Add only new callers, lower-level behavior,
+  version differences, contradictions or new test evidence.
+- Keep upstream semantics, downstream use-sites and Numanoit's proposed
+  implementation contracts in their respective owner documents.
+- Synthetic fixtures do not prove MHR real-model parity.
+
+======================================================================
+3. IMPACT REVIEW BEFORE CHANGES
+======================================================================
+
+Before changing existing source, interfaces, assets or technical
+documents, identify the affected boundary and inspect as applicable:
+
+- All direct/indirect callers, imports/includes, function pointers,
+  callbacks, event dispatch and worker entry points.
+- Data layout, serialization, file formats, ABI, alignment, ownership,
+  lifetimes and cleanup order.
+- CPU/GPU data flow, resource bindings, hazards, synchronization,
+  device-loss and resize paths.
+- Build graph, compiler flags, link libraries, runtime imports,
+  packaging and test fixtures.
+- Persistence, backwards compatibility, import/export, migrations,
+  asset licensing and security validation.
+- Relevant regression tests and what they do not cover.
+
+Follow dependencies recursively to the boundary. If the review cannot be
+completed, list the unchecked areas. Never claim "no impact" without
+evidence.
+
+======================================================================
+4. C, OWNERSHIP AND RESOURCE LIFETIMES
+======================================================================
+
+- Every heap allocation, COM interface, Win32/D3D handle, file, thread,
+  query, mapping and external process must have an explicit owner,
+  success/failure path and single release responsibility.
+- Public functions must define input constraints, output ownership,
+  return/error behavior, partial success and cleanup.
+- C has no exceptions. Use NmResult or typed status, caller-owned error
+  records and explicit cleanup paths.
+- Multi-step initialization should use a single goto-cleanup unwind.
+  Destroy functions must safely handle zero/partial initialization.
+- Validate external input identically in Debug and Release.
+- assert checks programmer invariants only after validation; it does not
+  replace validation of files, network data, projects, shaders or models.
+- NM_DEBUG controls diagnostics only: assertions, debug logs, resource
+  labels and counters. Do not put initialization, validation, release,
+  I/O or D3D side effects inside debug-only macros.
+- build.sh debug/release flags and outputs must be traceable. Until the
+  script exists, proposed behavior must remain labeled proposed.
+- Write files to a temporary file first. Check flush and close, then
+  atomically replace the old file on the same volume. A failed write
+  must not destroy the last valid project.
+- Validate external files, network data, shader bytecode, asset packages
+  and IPC messages: size, version, bounds, hash, format and paths.
+- Do not block for long operations inside WindowProc, render critical
+  sections or immediate-context submission.
+
+======================================================================
+5. TESTING AND PERFORMANCE CLAIMS
+======================================================================
+
+- Create independently checkable reference/golden fixtures before
+  changing an algorithm.
+- Separate tests for data formats, numerical algorithms, platform APIs,
+  rendering, interaction, packaging/PE audit and real-device acceptance.
+- Build both Debug and Release. Debug PASS does not substitute for
+  Release verification.
+- Record GPU, driver, Windows version, build type, scene, resolution,
+  shader revision, warm-up, sample count, percentiles and measurement
+  scope for every performance result.
+- Handle GPU timestamp query disjoint/frequency/not-ready/dropped/error
+  states correctly. GPU pass time is not end-to-end frame time.
+- Without post-change evidence, mark the item PENDING. Old logs are not
+  acceptance evidence for a new change.
+
+======================================================================
+6. ASSETS AND LICENSES
+======================================================================
+
+- The MHR route is source-algorithm reimplementation, not model download.
+  Do not download or add MHR NPZ, FBX, release bundles, FMR1, Humanoit
+  private model packages, or their parser/packer as Numanoit dependencies.
+- Model data such as meshes, topology, shape vectors, skin weights,
+  inverse-bind transforms and trained corrective weights cannot be
+  reconstructed from algorithm source alone.
+- Without explicitly usable model data, use Numanoit-owned procedural
+  or synthetic profiles. Do not claim MHR visual or numerical parity.
+- A repository's MIT code license does not mean all of its models,
+  textures, data, artwork, weights, WASM, fonts or third-party packages
+  may be redistributed.
+- Before copying, converting, baking or packaging any asset, trace its
+  origin, version, license/terms, notices, restrictions and derivative
+  obligations.
+- Assets without explicit redistribution permission must not enter
+  Numanoit source, test fixtures, build outputs or release packages.
+- Treat private, noncommercial, publisher-gated or distribution-pending
+  assets as non-redistributable until permission is evidenced.
+
+======================================================================
+7. DOCUMENT OWNERSHIP AND MAINTENANCE
+======================================================================
+
+- README.md: project introduction and shortest navigation entry.
+- WORK_PROMPT.txt: task startup, execution, validation and handoff steps.
+- DOCUMENT_MAP.md: document ownership, authority boundaries and task
+  routing. Use it before opening long specialist documents.
+- WORK_STATUS.md: current verifiable state only.
+- WORK_LOG.md: append-only dated history; do not rewrite past entries.
+- LAST_WORK_REPORT.md: latest handoff summary; replace it each work round.
+- SOURCE_DECOMPOSITION_PLAN.md: whole Humanoit repository inventory,
+  source/call-graph coverage, work packages and global implementation
+  readiness gate.
+- SOURCE_LOWER_LAYER_AUDIT.md: index to downstream specialist analyses
+  in docs/source-audit/.
+- MHR_SOURCE_TRACE_PLAN.md: upstream MHR/PyMomentum/Momentum source
+  semantics and implementation differences.
+- NATIVE_REIMPLEMENTATION_PLAN.md: Numanoit's proposed C11 data,
+  kernels, workspaces and body-specific technical gates.
+- FILE_FORMAT_DESIGN.md: native project/GLB schema and format gates.
+- TRANSLATE.md: repository features, dependencies, platform/browser
+  replacement, licensing and distribution overview.
+- FEATURE_SCOPE_OPTIONS.md: approved product scope and deferred/excluded
+  workflows.
+- IMPLEMENT_PLAN.md: product phases, dependencies and acceptance order.
+- IMPLEMENT_DETAIL.md: proposed C API, data contracts, ownership,
+  lifetime, errors, synchronization and shader ABI.
+- NAMING_CONVENTIONS.md: C/HLSL naming.
+
+DOCUMENTATION CHANGE RULE
+Before adding or splitting a document/section:
+1. Find its subject owner in DOCUMENT_MAP.md.
+2. Search the owner document for equivalent source paths, symbols,
+   callers, fields, formats, decisions and existing conclusions.
+3. Prefer extending the existing section. Use cross-references instead
+   of copying the same evidence into multiple documents.
+4. Add a new file only when no existing owner fits and the topic has
+   independent long-term maintenance value.
+5. When adding a file, update DOCUMENT_MAP.md, the relevant index,
+   task routes and cross-references.
+6. Organize sections by feature, data or layer responsibility, not by
+   the date on which someone read the source.
+
+DOCUMENT STATUS RULE
+A plan, proposed interface, source inspection, code edit, successful
+compile, test pass, runtime acceptance and performance result are
+different evidence levels. Label each accurately. Never describe an
+unimplemented proposal as existing source.
+
+======================================================================
+END OF WORKING RULES
+======================================================================
