@@ -2,11 +2,11 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪文件更新前 live main HEAD：712fa7859f1061d2ca5c33e14f5178b5ed878c2b
-本輪文件更新前 main tree：cf8523656048ee81e2b354200e509e7b429b5470
+本輪 source-analysis 更新前 live main HEAD：68d60f9c793a2ebf9347684961ba2a9b5d6a4315
+本輪 source-analysis 更新前 main tree：08be775d14997d25c730c976947edea994c0ee50
 以上 SHA 是本輪文件修改前的 baseline；每次工作仍須重新查 GitHub live branch/ref，不以此文件代替即時狀態。
 
-目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 路線維持；Humanoit pinned tree 已完整枚舉，但全 repository source/call graph audit 仍 PARTIAL；Hair / Clothing 目前只有第一輪代表性 source samples；Numanoit production C11/HLSL/runtime/build/test implementation NOT STARTED。使用者已決定 Numanoit 不提供壓縮或解壓縮；native project/GLB 以 raw uncompressed data 為方向，舊檔案如獲准轉換才使用獨立 offline converter + 使用者自行安裝的 7-Zip。**
+目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 路線維持；Humanoit pinned tree 已完整枚舉，但全 repository source/call graph audit 仍 PARTIAL；Hair / Clothing 目前只有第一輪代表性 source samples；Body/Rig/Pose/Dynamics 已補充第二輪數值 source samples但仍 PARTIAL；Numanoit production C11/HLSL/runtime/build/test implementation NOT STARTED。使用者已決定 Numanoit 不提供壓縮或解壓縮；native project/GLB 以 raw uncompressed data 為方向，舊檔案如獲准轉換才使用獨立 offline converter + 使用者自行安裝的 7-Zip。**
 
 ## 1. Repository baseline
 
@@ -72,12 +72,12 @@
 | Workstream | Current evidence | Status |
 |---|---|---|
 | Tree census | Recursive tree 3,097 entries, not truncated | INVENTORY COMPLETE |
-| Body/MHR/Momentum | Upstream primitives and selected Humanoit Body/Epic consumers; translatePose and rig/export samples | PARTIAL |
+| Body/MHR/Momentum | App engine split; Momentum 127-joint rig/8-weight affine palette; Epic pose/deform; FMR1 asset gate; support audit linkage | PARTIAL |
 | Head/Face/Portrait/Skin | Directory census and selected app/portrait integration samples | INITIAL SAMPLE |
 | Hair | Curves, lock frame/build, dynamics, import and AnyHair adapter samples | INITIAL SAMPLE |
 | Clothing | Pattern, triangulation, weld, contact BVH, bending, drape and NeDO adapter samples | INITIAL SAMPLE |
-| Rig/Pose/Motion | translatePose, body tracks and GLTF rig export examples | PARTIAL |
-| Dynamics | selected bodyMomentum/hair dynamics/cloth contact paths | INITIAL SAMPLE |
+| Rig/Pose/Motion | Epic createPoser/forward/deform/translatePose, body-track export, synthetic rig test | PARTIAL |
+| Dynamics | bodyMomentum/centredMomentum, normalSupport, groundSupport, support-audit composition, selected ankle mechanics | PARTIAL |
 | Conform/Scan/Auto-align | selected projection/control consumers | INITIAL SAMPLE |
 | Studio/Renderer/Shaders | stage.js, figure.js and fabric/Three scene assembly samples | INITIAL SAMPLE |
 | Platform/Storage/Formats | ZIP project writer/reader, IndexedDB/file APIs, FRMA/state/HAI format samples | PARTIAL |
@@ -119,9 +119,20 @@ A directory census, search result or sample file does not qualify as SOURCE-TRAC
 - Humanoit pinned tree enumeration: COMPLETE.
 - Humanoit full source/call-graph audit: PARTIAL.
 - Hair/Clothing complete trace: NOT COMPLETE; INITIAL SAMPLE only.
-- MHR/body consumer inventory: PARTIAL; existing N1.1 machine-readable fixtures are specifications, not executable tests.
+- MHR/body consumer inventory: PARTIAL; Momentum and Epic paths remain distinct; body/momentum.fmr-based test data is excluded; existing N1.1 machine-readable fixtures are specifications, not executable tests.
+- Rig/Pose and Dynamics lower-layer source samples: PARTIAL; existing Humanoit tests were inspected, not executed.
 - Native raw project / GLB schema: PROPOSED, not frozen.
 - External 7-Zip converter: PROPOSED only; no script, no 7-Zip invocation.
 - Numanoit C/HLSL/build/test implementation: NOT STARTED.
 - No UCRT64 build, unit test, Windows/D3D runtime, PE audit, Blender app test or benchmark was run in this round.
 - No MHR/private model assets or other Humanoit assets were downloaded or modified.
+
+
+## 10. 本輪新增的 Body/Rig/Pose/Dynamics evidence
+
+- Humanoit app 入口確認有 Epic 與 Momentum 兩個分離 engine branch；不能把兩種 rig/data model 混合設計。
+- Momentum rig source 已追到 127 joints、127×7 local channels、sparse parameter accumulation、750 corrective features → 3,000 ReLU hidden values、3×4 affine palette、每 vertex 最多 8 influences。
+- Epic pose source 已追到 createPoser workspace、hierarchical forward transforms、affine palette、sparse weighted deform、corrective / foot-lock / arm-clearance / surface-relief / ground stages；shape-dependent skin table為 54,412 vertices / 342 bones / 243,038 entries / 16 Float32 coefficients per entry，來源 provenance仍需查核。
+- Support audit path 已追到 bindBody → bodyMomentum → centredMomentum → normalSupport → groundSupport → ankleWork/solveAnkle；normal pressure/CoP/traction and residual remain explicit.
+- tests/body/engine.test.mjs requires body/momentum.fmr, excluded under no-MHR/private-model-asset rule. Synthetic independent tests must replace it for native verification.
+- Detailed source evidence is in SOURCE_LOWER_LAYER_AUDIT.md §17; this remains PARTIAL and no tests were run.

@@ -85,12 +85,12 @@ Status vocabulary: NOT STARTED / INITIAL SAMPLE / PARTIAL / SOURCE-TRACED / TEST
 | Workstream | Current evidence | Status | Main remaining closure |
 |---|---|---|---|
 | Tree census | recursive tree enumerated, 3,097 entries, not truncated | INVENTORY COMPLETE | classify every file by role and connect runtime files to feature/workflow |
-| Body/MHR/Momentum | MHR upstream primitives and selected Humanoit Body/Epic consumers in MHR_SOURCE_TRACE_PLAN / SOURCE_LOWER_LAYER_AUDIT | PARTIAL | all callers, profile branches, shape-finish, tests and data lineage; numeric fixtures still pending |
+| Body/MHR/Momentum | MHR upstream primitives; Humanoit app engine split; Momentum 127-joint rig / sparse shape-pose deltas / 8-weight skinning; selected Body loader/evaluator; Epic pose/deform and shape-dependent skin table; support-audit consumers | PARTIAL | all UI/preset callers, FMR1/model-data provenance, shape-finish branches, independent synthetic fixtures and complete test/data lineage |
 | Head/Face/Portrait/Skin | directory census and selected app/portrait integrations | INITIAL SAMPLE | all sculpt/landmark/material/texture/eye/lip/facial animation graph |
 | Hair | sampled curves.js, lock build/frames/runtime/codec, dynamics, import and meshSolve | INITIAL SAMPLE | complete authoring→guide/strand→render/motion→storage/export→test graph and AnyHair boundary |
 | Clothing | sampled pattern, pattern-mesh, weld, cloth-contact, cloth-bending, drape, nedo and backend adapter | INITIAL SAMPLE | full pattern/seam/garment construction, cloth pipeline, all material/shader/wardrobe callers and backend internals |
-| Rig/Pose/Motion | selected Body/Epic translatePose and rig export/animation adapters | PARTIAL | all IK, tracks, retarget, sequence, face/hair/garment motion and export contracts |
-| Dynamics | bodyMomentum and selected hair/cloth/contact paths | INITIAL SAMPLE | all numerical kernels, integration order, solver stability and bake callers |
+| Rig/Pose/Motion | Momentum rig and Epic createPoser / forward / affine deform / translatePose; body-track export adapter and synthetic rig test | PARTIAL | prepareLegs/foot lock/clearance internals, all IK/retarget/track/clip callers, face/hair/garment motion and exact GLB export contracts |
+| Dynamics | bodyMomentum / centredMomentum, support-audit composition, normalSupport, groundSupport pressure/CoP/traction and selected ankle mechanics; selected dynamics-engine sections | PARTIAL | full dynamics engine state machine, calf/fibre parameter provenance, every caller, solver edge cases and independent oracle matrix |
 | Conform/Scan/Auto-align | selected projection/control consumers | INITIAL SAMPLE | full scans, landmark workers, fitting solvers, external model/provider and UI paths |
 | Studio/Renderer/Shaders | selected stage/figure/fabric and Three.js scene objects | INITIAL SAMPLE | all GLSL programs, passes, materials, texture maps and frame scheduling |
 | Platform/Storage/Formats | project ZIP reader/writer, IndexedDB/file APIs, FRMA/state/HAI representative files | PARTIAL | every schema migration, asset producer/consumer, GLB extension and project recovery route |
@@ -162,7 +162,8 @@ The gate does not require reproducing every optional marketing, telemetry, comme
 ## 10. Current state
 
 - Humanoit pinned tree census: COMPLETE; source content/call graph audit: PARTIAL.
-- Body/MHR: PARTIAL; detailed upstream source trace does not imply complete downstream body feature coverage.
+- Body/MHR: PARTIAL; Momentum and Epic engine paths now have additional lower-layer samples, but model-data provenance, all callers and independent fixtures remain open.
+- Rig/Pose/Motion and Dynamics: PARTIAL; scalar/array and numeric solver samples exist, but full workflows are not closed.
 - Hair and Clothing: INITIAL SAMPLE; detailed source tracing remains to be done.
 - All other workstreams: INITIAL SAMPLE / PARTIAL as in the coverage register.
 - Numanoit production C/HLSL/build/test/runtime implementation: NOT STARTED.

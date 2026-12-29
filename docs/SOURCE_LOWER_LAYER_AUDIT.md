@@ -517,3 +517,122 @@ Source links (Humanoit pin b802c2a8429c640fa871c23e3491e76a5778f9f4):
 - [Cloth contact BVH](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/cloth-contact.js)
 - [NeDO backend adapter](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/nedo.js)
 
+
+## 17. Body engine / pose / rig / inverse dynamics：第二輪 source 下沉
+
+查核來源固定為 Humanoit 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4。本節是目前已讀 source 範圍內的下沉紀錄；不等於所有 Body / Pose / Motion / Dynamics callers、assets、tests 都已追完。
+
+### 17.1 Application engine split 與真實入口
+
+src/app/models.js 的 getEngine(key) 明確選擇兩條不同路徑：
+
+| engine | Entry / load | Runtime path | 不可混淆之處 |
+|---|---|---|---|
+| epic | loadEpic({native:false}) | Epic package / procedural evaluation，browser 下另外 enable reference/head | 與 Momentum rig 不是同一套 source/data model |
+| momentum | dynamic import src/body/index.js::loadBody | MHR v1.2.2 source-derived 127-joint body solver | 依賴自己的 FMR1/body model data；不得假設只靠 source code 就可載入 |
+
+project(key, engine) 把 engine、preset、targets、pose、angles、translations、detail、foot contact 等放進 project state。共同的 calculate/evaluate 先處理 foot contact，再按 engine 分支呼叫相應 evaluator；Momentum 分支將 angle keys 映射成 130 個 pose delta slots，再呼叫該 body engine 的 evaluate。因此 migration 應分開追 app-level project state contract、Epic evaluator、Momentum evaluator；不能把 app 共用欄位視為 solver 內部同一份 schema。
+
+下一層尚待追查：preset registry、UI edit commands、undo/redo、dirty state、保存遷移、各 preset 對 engine 的實際映射、所有 evaluate callers 及 runtime package loaders。
+
+### 17.2 Momentum body rig：已讀到 scalar / sparse-array 層
+
+src/body/rig.js 的 source header 註明它是 Meta MHR v1.2.2 的 JavaScript evaluation port；source code 使用 sparse rows、方向向量資料和 affine skinning palette。已讀到的底層資料結構：
+
+- rig state：joints[127*3]、rotations[127*4]、scales[127]。
+- local joint channels：127*7 Float64 values；parameters 以 paramRow/paramCol/paramData sparse accumulation。
+- joint hierarchy：按 parents 順序遍歷；每個 joint 把 Euler channels 組成 quaternion，乘上 pre-rotation；子 joint 的 local offset 經 parent quaternion / parent scale 轉到 world position。
+- pose corrective features：750 個 feature scalars；透過 nnRow/nnCol/nnData 累積到 3,000 個 hidden scalars，再逐項 ReLU。
+- shape / pose deltas：packed(data,key) 預先把 sparse ranges 展開成 per-row starting offsets，apply 時按 coefficient、scale、range span 累積至 output；這是專用 sparse data representation，尚需追 producers/writers 和授權，不是允許在 Numanoit 加入通用 compression codec 的依據。
+- skin palette：127 組 3×4 affine transforms；每個 vertex 讀取最多 8 個 original influences，對 XYZ 做 weighted affine accumulation。source 明確保留八個 influences；不能直接假設只用 GLTF 常見四個 weights 就保留相同結果。
+
+src/body/index.js::loadBody 是這個資料模型的主要 loader/evaluator owner；本輪僅抽查其 load/evaluate 路徑，尚未把所有 inputs、archive records、presets、controls、shape/pose delta producers 和 tests 閉合。
+
+**Asset boundary：** tests/body/engine.test.mjs 的 Momentum engine test 需要 body/momentum.fmr。FMR1 archive/package 及其 MHR-derived model data 已在既有規則中排除；本輪沒有下載或讀取這個 model asset。故該測試不能被直接當成可供 Numanoit source-only migration 使用的 acceptance fixture。若要驗證 generic native kernels，須另建 Numanoit 自有 synthetic/procedural data 與獨立 oracle，不得抽取或重包 Humanoit/MHR private model data。
+
+### 17.3 Epic pose pipeline：Three.js wrapper 與資料核心分層
+
+src/posing/index.js::createPoser 是 Epic pose/deform pipeline 的一個主要入口，並非上節的 127-joint Momentum createRig：
+
+1. 建立 per-pose instance workspace：joint quaternion/world quaternion、bind quaternion、origin vector、Matrix4、affine palette、channel delta buffer、translation/rotation/scale scratch。
+2. configure(data) 產生 preset pose channels；createCorrectives 計算 joint/channel correctives；segmentMotion 處理具有 segment drivers 的特殊 local frame。
+3. forward(rest) 對每個 joint 做 local TRS composition，依 parent 結合 world matrices/quaternions，再計算相對 bind transform 的 3×4 skin palette。
+4. bindDeform 對每個 vertex 依 sparse offsets/jointIds/weights 讀取 source XYZ，以 3×4 affine matrices 加權累積；inner loop 沒有 per-vertex heap object，但 matrix wrapper 與 array ownership 尚待拆開。
+5. active pose path 會依條件執行 correctives、forward、deform、foot lock、arm clearance，必要時重新 solve；最後做 surface relief 和 ground correction。這些階段順序是行為契約，不能只保留最後的 vertex output。
+6. translatePose 將 hand-authored offsets 先變換到 parent rotating frame，沿 ancestor 累積 joint translations，更新 joint / affine matrix translation，再以 sparse skin weights 將 delta 累積到每個 vertex。
+
+去物件化不是重寫 inner arithmetic 的理由：這一段主要工作是把 Three.js Quaternion/Vector3/Matrix4 的 layout、multiplication order、normalization、decomposition、aliasing 和 shear preservation 逐個轉成可測試的 scalar/array contract；把每個 pose instance 的 closure scratch 改為明確 workspace；保留每一階段的 data ownership、in-place aliasing 和 execution order。
+
+### 17.4 Epic shape-dependent skin weights：單獨的 model-data contract
+
+src/posing/skin.js 的 loadPoseSkin 讀取 posing/skin-v1.bin（或 direct component），檢查資料 header 後建立 typed-array views。source 中驗證的 model table 尺寸為：
+
+- 54,412 vertices；
+- 342 bones；
+- 243,038 sparse influence entries；
+- 每個 entry 16 個 Float32 coefficients（bias + 15 global body coordinates）。
+
+skinForShape 會以 15 個 global coordinates 為 key cache weights；可走 predictor 或每列 affine dot product；低於 0.005 的 weights 被略過，每列保留最多 12 個 strongest influences、依 descending weight 排序後 normalize，若全列沒有有效 influence 則用 fallback。可選 balanceSkinRow 會再調整 row。
+
+這是 Epic pose skinning table，不可與 Momentum 的 127-joint / 8-influence rig 混成同一個 skin schema。其 runtime loader 使用 gzip/fflate 解開 binary，故 Numanoit 不得複製這個 loader/decompressor；模型表本身亦不能因 source 可讀就推定可再散布。應另查其生成器、package provenance、license 與所有 callers；未獲准的模型資料排除在 native source port 之外。
+
+### 17.5 Whole-body inverse dynamics / support / ankle：數值核心已讀樣本
+
+src/dynamics/support-audit.js::bindSupportAudit 將以下模組串成一條輸入 pose 的 inverse-dynamics workflow：
+
+bindBody → bodyMomentum → centredMomentum → normalSupport → groundSupport → ankleWork/solveAnkle
+
+具體責任：
+
+- bindBody 先以 joint names 綁定人體 landmark indices；由 hip/shoulder/upperarm 等點建立 body axes；將 trunk/head/arm/leg links 的 COM、mass fraction、radius 和 pivot 建成 plain records。若 skeleton 缺少必要 marker，直接拒絕，不虛構 torso。
+- bodyMomentum 以 world-space XYZ scalar arrays、有限差分速度／加速度、segment angular change、mass/inertia 和 gravity 推出 links 的 force/spin，再以 COM 求總 wrench；cargo 使用獨立 mass 和 torso frame offset。
+- 它只在 frame gap 0 < dt <= 0.12s 且同一 input key 時延續 history；centre-difference 要兩個連續 intervals，所以 support audit 前幾個 frame 不應假設已有穩定 load estimate。
+- normalSupport 根據 raw vertical acceleration、contact share、前一段 stance/flight history、half-sine impulse 與 deficit memory 算 causal normal-support estimate；它限制 transient slew，並保留 unresolved impulse，不允許負接觸或把空中需求硬塞成腳底 support。
+- groundSupport 依 sole patches 解 normal pressure：每個 pressure solve 最多 38 iterations；再以最多 20 次 tilt distribution iteration / line search 找 CoP；traction 受 Coulomb friction cone 與 yaw torque constraints 限制。不可行的 force/moment 留在 residual，不回填到 feet。
+- ankleWork 呼叫 solveAnkle，將 moment demand 分解成 active/passive/defect/assist residual，並以相鄰時間 samples 的 trapezoidal integration 累積 work。Residual 不是額外 muscle force。
+- proximalLoads 以 distal subtree wrench 減去 ground-contact wrench，向 hip/trunk 遞迴；rootDriver 另計 pelvis reference 的 translation/rotation work。
+
+src/dynamics/ankle-mechanics.js、series-fibre.js、calf-load.js 還包括 segment inertia、肌肉 geometry / series-fibre equilibrium 與 activation/rate state；本輪只抽查其核心入口和部分方程，完整肌肉單位／參數來源、所有 branches、parameter fitting、test oracles 仍未完成。
+
+另外，src/dynamics/engine.js 是另一條更廣泛的 pose-contact simulation path：已抽查部分 sections，包含 foot/sole contact、support load、root spring-damper history、兩段腿部 IK、toe-pad deformation、skin re-deform、calf spread 等；整個 file 的完整 caller graph 和每個 state transition 尚未 audit。不得把 support-audit 這條 inverse-dynamics diagnostic path 誤當成 dynamics engine 的全部功能。
+
+### 17.6 Tests / callers / remaining closure
+
+本輪已查得部分 direct consumers：
+
+| Symbol | 已確認 caller/test | 未閉合範圍 |
+|---|---|---|
+| bodyMomentum | src/dynamics/support-audit.js、tests/dynamics/whole-load.test.mjs | 其他 indirect users、data key edge cases、independent numeric oracle |
+| groundSupport | support-audit.js、tests/dynamics/whole-load.test.mjs | complete pad generation, degenerate soles, all residual branches |
+| normalSupport | support-audit.js、dynamics tests | cadence/seek/phase reset matrix and independent pulse integral oracle |
+| legBalance | src/dynamics/calf-mechanics.js、ankle tests | full parameter provenance and all callers |
+| solveAnkle | support-audit.js、calf-mechanics.js、calf-study.js、calf-load.js and tests | muscle geometry, all activation states and impossible-demand edge cases |
+| prepareFootLock | src/posing/index.js、src/posing/legs.js | all skeleton variants, toe/sole configurations and callers |
+| prepareLegs | src/posing/poses.js、src/motion/footsie-solver.js、src/motion/foot-tests.js and motion tests | full motion clip integration and history semantics |
+| createClearance | src/posing/index.js | arm clearance geometry details, surface-relief consumers |
+| createRig (Momentum) | src/body/index.js | complete loader/data producer/preset graph and all external consumers |
+
+Tests inspected as source only (not executed):
+- tests/rig/body-tracks.test.mjs uses a synthetic 3-bone rig to test non-uniform stretch, helper transforms, track conversion and parent-space rebasing; it can inform a data-independent test design.
+- tests/dynamics/whole-load.test.mjs includes synthetic input-body cases for momentum, support phase, contact and residual behavior.
+- tests/dynamics/ankle-mechanics.test.mjs and tests/dynamics/series-fibre.test.mjs cover portions of ankle and fibre behavior.
+- tests/body/engine.test.mjs requires body/momentum.fmr; this conflicts with the no-MHR/private-model-asset rule and is not a portable native acceptance fixture.
+
+Status after this round: Body/MHR, Rig/Pose and Dynamics are **PARTIAL**, not SOURCE-TRACED. Source code sampling and caller search do not close model-data provenance, full test oracles, presets, UI command graph, all workers, or all motion feature paths.
+
+Humanoit source links (all pinned at b802c2a8429c640fa871c23e3491e76a5778f9f4):
+- [Application engine selection / evaluate](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/app/models.js)
+- [Momentum body rig](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/rig.js)
+- [Momentum body data loader/evaluator](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/index.js)
+- [Epic poser](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/index.js)
+- [Affine skin deformation](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/deform.js)
+- [Shape-dependent skinning table](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/skin.js)
+- [Manual joint translation](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/translate.js)
+- [Body momentum / segment inverse dynamics](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/body-momentum.js)
+- [Ground support / contact wrench](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/support-wrench.js)
+- [Causal support impulse](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/support-impulse.js)
+- [Support audit composition](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/support-audit.js)
+- [Ankle mechanics](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/ankle-mechanics.js)
+- [Body-track conversion tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/rig/body-tracks.test.mjs)
+- [Whole-load dynamics tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/dynamics/whole-load.test.mjs)
+

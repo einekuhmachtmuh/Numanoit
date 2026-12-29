@@ -539,3 +539,26 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - 沒有 Numanoit C/HLSL/build/test source 修改，沒有 Humanoit source/asset 修改。
 - 沒有 UCRT64 build、Numanoit tests、Windows/D3D runtime、PE audit、Blender executable test、7-Zip invocation 或 benchmark。
 - Humanoit 3,097 entries 只完成 tree census；所有 source/call graph coverage 仍 PARTIAL；Hair/Clothing 僅 INITIAL SAMPLE。
+
+
+## 2026-12-29 — Body / Rig / Pose / Dynamics second source-decomposition pass
+
+### Source trace added
+- Confirmed src/app/models.js::getEngine branches into two distinct engines: epic via loadEpic and momentum via src/body/index.js::loadBody; project state is shared at app level but solver data model is not.
+- Read src/body/rig.js: 127-joint state, sparse parameter accumulation into 127×7 channels, quaternion hierarchy propagation, 750 corrective features to 3,000 ReLU hidden values, packed sparse shape/pose delta application, 127 affine 3×4 matrices and up to 8 influences per vertex.
+- Read src/posing/index.js, deform.js, translate.js, skin.js: Epic createPoser workspace, hierarchy forward transform, bind-relative affine palette, sparse weighted vertex deformation, corrective/foot lock/arm clearance/surface relief/ground order; manual translation is parent-frame + ancestor additive and sparse-weighted to vertices. Epic skin table source states 54,412 vertices / 342 bones / 243,038 entries / 16 Float32 coefficients per entry, with at most 12 strongest influences after threshold and normalization.
+- Read src/dynamics/body-momentum.js, support-audit.js, support-wrench.js, support-impulse.js, selected ankle-mechanics.js, series-fibre.js and selected dynamics/engine.js sections. Support audit order: bindBody → bodyMomentum → centredMomentum → normalSupport → groundSupport → ankleWork/solveAnkle. Pressure solve, CoP/tilt distribution, friction-cone traction, normal-support impulse history and unresolved residual were inspected in source.
+- Search confirmed selected callers for bodyMomentum, groundSupport, normalSupport, legBalance, solveAnkle, prepareFootLock, prepareLegs and createClearance.
+- Inspected source of body-track tests and selected synthetic dynamics tests; tests were not executed.
+
+### Asset / test boundary
+- tests/body/engine.test.mjs requires body/momentum.fmr. That FMR1/MHR-derived model asset is excluded under the existing no-MHR/private-model-asset rule. It cannot be used as a Numanoit acceptance fixture or copied as native model data.
+- The Epic posing/skin-v1.bin table is also a model data dependency. Its source, generation process and redistribution rights remain to be audited; source code readability does not authorize model-data redistribution.
+- A native algorithm test suite must use Numanoit-owned synthetic/procedural model data and independently defined expected results. No MHR or Humanoit model asset was downloaded in this round.
+
+### Status
+- Added SOURCE_LOWER_LAYER_AUDIT.md §17.
+- Updated SOURCE_DECOMPOSITION_PLAN coverage rows: Body/MHR PARTIAL, Rig/Pose PARTIAL, Dynamics PARTIAL.
+- Updated WORK_STATUS and LAST_WORK_REPORT.
+- Full app command/preset/undo/persistence graph, model asset provenance, all IK/animation/motion callers, full dynamics-engine state machine and independent numerical oracles remain open.
+- No Numanoit C/HLSL/runtime/build/test code, no UCRT64 build, no runtime tests, and no 7-Zip invocation occurred.
