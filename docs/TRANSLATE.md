@@ -80,7 +80,7 @@ References: [README](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa
 | @mediapipe/tasks-vision@0.10.35 | FaceLandmarker／PoseLandmarker、segmentation、WASM runtime；src/app/auto-align/detect.js、src/app/performance-detector.js | D3D11 不會取代 inference。先把 Auto Align 與 video face performance tracking 標為 optional；手動 reference/face editing 可獨立存在。只有選定需要影像推論後才研究 native inference runtime／model format／license | **高風險／獨立工作流** |
 | fflate@0.8.4 | .humanoit ZIP project、archive；另有 body/archive.js 直接使用 browser DecompressionStream('gzip') | 不在 Numanoit runtime 重建 ZIP/gzip。若核准 legacy conversion，獨立 offline script 呼叫使用者已安裝的 7-Zip 處理標準 ZIP；其後由 semantic converter 驗證／轉換 schema | **只供外部轉換** |
 | pako@2.1.0 | Companion archive packing；services/character-tools/archive.mjs | 不 port pako，不加入任何 C compression dependency；若該 Companion workflow 日後保留，需獨立確認其 archive contract 並改由核准的外部 tool/converter 處理，否則列為 optional/excluded | **不納入核心** |
-| acorn@8.19.2 | src/platform/table.js 解析 generated JS literal tables；明確避免 import/eval 未信任 JS | 長期改為 JSON／明確二進位 schema；若短期須讀舊表格，建立受限一次性 migration tool，不在 runtime 執行 JS | **應消除格式依賴** |
+| acorn@8.19.2 | src/platform/table.js 解析 generated JS literal tables；明確避免 import/eval 未信任 JS | 將必要且不可推導的 table 轉為 fixed/versioned binary records；可推導 table 直接生成／重建；不在 runtime 解析 JSON 或 JS | **應消除 parser 與舊表格格式依賴** |
 | zod@4.6.7 | src/automation/*-protocol.js、MCP tool schemas；另有 src/content/accessories.js 用於 accessory package validation | C validators + bounds/type/enum validators；即使移除 MCP，若保留 accessory package import 仍需 native schema validation；若兩者皆刪除才可移除相應 validator layer | **C validation layer** |
 | react@19.2.7、react-dom@19.2.7 | Wizard React UI 與 NixieFX picker；例如 src/wizard/Wizard.jsx、src/app/nixie/picker.jsx | 原生 dialog／panel／widget state machine；不要移植 React runtime | **UI 重寫** |
 | scheduler@0.27.0（transitive） | React runtime 的排程相依；不是 package.json direct dependency | 不單獨移植；新 C UI/event loop 不應依賴 React scheduler | **隨 React 移除** |
@@ -193,13 +193,13 @@ Native 替換應分清楚：
 | Browser open/save picker | IFileOpenDialog／IFileSaveDialog | extension filter、Unicode path、overwrite prompt、cancel semantics |
 | FileSystemFileHandle.getFile() | CreateFileW + GetFileSizeEx + ReadFile | size limit、short read、sharing violation、reparse point/path traversal policy |
 | createWritable({mode:'exclusive'}) | CREATE_NEW temp file + WriteFile + FlushFileBuffers + MoveFileExW replace/move | 不允許未驗證資料覆蓋唯一有效 project；保留 collision/concurrency checks |
-| browser local preference | JSON config under %LOCALAPPDATA%\\Numanoit | atomic replace；schema version；可重建 defaults |
+| native local preference | versioned binary settings record under %LOCALAPPDATA%\\Numanoit | atomic replace；schema version；可重建 defaults；不建立 JSON settings file |
 | crypto.subtle.digest('SHA-256') | Windows CNG BCryptOpenAlgorithmProvider／BCryptHashData／BCryptFinishHash | test known-answer vectors，統一 hex lower-case encoding |
 
 建議目錄初稿（尚待使用者確認 data root policy）：
 
-- %LOCALAPPDATA%\\Numanoit\\settings.json
-- %LOCALAPPDATA%\\Numanoit\\library\\index.json
+- %LOCALAPPDATA%\\Numanoit\\settings.bin
+- %LOCALAPPDATA%\\Numanoit\\library\\index.bin
 - %LOCALAPPDATA%\\Numanoit\\library\\projects\\
 - %LOCALAPPDATA%\\Numanoit\\library\\assets\\<sha256>
 - %LOCALAPPDATA%\\Numanoit\\cache\\、logs\\、temp\\
@@ -560,4 +560,4 @@ stage.js 使用 WebGLRenderer、OrbitControls 和 requestAnimationFrame；figure
 
 ### 15.3 Native migration consequence
 
-Numanoit 不做 compression。資料布局只處理 schema redundancy：避免 JSON number arrays/Base64 包裝 large numeric data、以 hash references 去重 immutable assets、採明確 typed arrays/SoA/CSR、選擇可證明足夠的 index widths、分開 authoritative state 與 derived cache；不採 codec、quantization-for-size 或自訂 bit packing。使用者可在 project 關閉後以外部 7-Zip 做備份；舊 .humanoit 如經核准，另以 offline script + 7-Zip 解封裝，再由 semantic converter 轉 schema。完整政策見 [FILE_FORMAT_DESIGN.md](FILE_FORMAT_DESIGN.md)。
+Numanoit 不做 compression，也不以 JSON 保存 native project、settings、indexes、cache 或 internal messages。保留的不可推導資料使用 versioned binary records/raw typed blocks；以 hash references 去重 immutable assets、採明確 typed arrays/SoA/CSR、選擇可證明足夠的 index widths、分開 authoritative state 與 derived cache；不採 codec、quantization-for-size 或自訂 bit packing。GLB 2.0 JSON 只留在標準互通邊界；legacy JSON 只可在另行核准的 offline converter 輸入端讀取。使用者可在 project 關閉後以外部 7-Zip 做備份；舊 .humanoit 如經核准，另以 offline script + 7-Zip 解封裝，再由 semantic converter 轉 schema。完整政策見 [FILE_FORMAT_DESIGN.md](FILE_FORMAT_DESIGN.md)。
