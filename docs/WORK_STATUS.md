@@ -26,14 +26,14 @@
 - Meta MHR：v1.2.2，commit `137525d1f27011afe65e475b9b3071518d43f954`。
 - Meta Momentum/PyMomentum：v0.1.114，commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
 - Eigen source analysis：5.0.1 tag commit `bc3b39870ecb690a623a3f49149a358b95c5781d`；Momentum CMake accepts 5.0.x, while pinned pixi environment resolves 5.0.1.
-- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。
-- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 54 個已完整讀取並標 CONTENT_VERIFIED，另 2,883 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
+- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。本輪另完整讀取 31 個 Body/Pose/Rig/Motion 原始碼與測試檔，詳細 source-to-caller 與 scalar-kernel evidence 記於 `BODY_RIG_POSE_DYNAMICS.md` §17.3–17.7。
+- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 86 個已完整讀取並標 CONTENT_VERIFIED，另 2,852 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
 
 ## 4. Audit coverage（權威狀態見 SOURCE_DECOMPOSITION_PLAN.md §5）
 
 | Workstream | 目前狀態 | 核心缺口 |
 |---|---|---|
-| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；55/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,883 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
+| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；86/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,852 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
 | Application / Editor / Workspace | PARTIAL | 所有 UI event/command、MCP permission、switch races、settings、worker edges |
 | Body / MHR / Momentum / Epic | PARTIAL | 完整 callers、model-data provenance、shape-finish branches、independent fixtures |
 | Rig / Pose / Motion | PARTIAL | 全 IK/retarget/clip/export callers 與數值 oracle |
@@ -62,11 +62,11 @@ NeDO／cloth 已從 Humanoit caller 追到 pinned external sources：Tailored 1/
 - build script / UCRT64 build：NOT STARTED。
 - Executable tests：NOT STARTED；`N1_CORE_FIXTURES.json` 是 specification，`implementation_execution=NOT_RUN`，tolerances 尚未 calibration。
 - Windows/D3D11 runtime、PE import audit、Blender executable round-trip、7-Zip converter、benchmark：NOT RUN。
-- No MHR/private model assets or Humanoit assets downloaded for this project.
+- No MHR/private model assets or Humanoit assets downloaded for this project. Three.js dependency semantics were checked against upstream r181 source commit `f265b19cceb299184bcc26653ad53452c4349e70`; no upstream code copied.
 
 ## 6. 下一步（依序）
 
-1. 繼續完成 SD-0：目前核實 55/2,938 blobs；逐檔讀取其餘 2,883 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
+1. 繼續完成 SD-0：目前核實 86/2,938 blobs；逐檔讀取其餘 2,852 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
 2. 完成 SD-1 Application/Editor/Workspace 的 commands/events/settings/session/worker/caller closure。
 3. 完成 SD-8 所需 format writer/reader/migration/GLB extension/asset provenance closure。
 4. 依 SOURCE_DECOMPOSITION_PLAN.md 的 work package order 收斂 Hair、Clothing、Head/Face、Rig/Pose/Dynamics、Renderer、Services、Tests/Rights。
