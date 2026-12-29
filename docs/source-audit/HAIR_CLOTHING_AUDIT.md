@@ -223,6 +223,182 @@ Source links (all Humanoit links use pin b802c2a8429c640fa871c23e3491e76a5778f9f
 - [loose tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/clothing/loose.test.mjs) · [preview garment tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/motion/preview-garments.test.mjs)
 - [Humanoit garment solver](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/scripts/cloth-bake/garment.py) · [portable solver](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/scripts/cloth-bake/garment_portable.py) · [process service](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/services/cloth-bake.mjs) · [native runtime selector](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/companion/native.mjs)
 - [NeDO-Blender pinned source](https://github.com/Ni-zav/nedo-blender/tree/50feb2ca5fa6e9c20010ca0a78c32f7b3c757720) · [NeDO-Metal pinned source](https://github.com/eDeveloperOZ/NeDO-Metal/tree/6322482fb651c9f0c5016c982587b8d3acc442a2)
+
+### 16.2.3 Tailored fitting / drape：從 workspace closure 下沉至 NeDO、C++ BVH 與 native C primitives
+
+查核基準：Humanoit 1.4.0，commit b802c2a8429c640fa871c23e3491e76a5778f9f4。本節補足 §16.2.2 尚未讀完的 /api/clothing/bake tailored solve path。它與 /api/clothing/nedo/garment sewn-pattern solver 是不同 route、不同 process command、不同 Python entry point；不得將兩條路徑的 backend、時間步長、cache 或 kernel 混為一談。
+
+#### 16.2.3.1 Route 與 caller graph
+
+已核對的主要路徑：
+
+- clothing editor / project action → clothingWorkspace → createLayer / createTailored
+- restQueue 或 bakeProjectDrape → instance.bakeInput() 輸入快照 → solveStill()
+- 非 pattern garment → solveDrape() → /api/clothing/bake
+- pattern garment → settlePattern() → /api/clothing/nedo/garment（另一條路徑）
+- services/cloth-bake.mjs → Companion native command builder → Python venv → scripts/cloth-bake/solve.py
+- solve.py → TailoredSolver(NedoSolver) → Body BVH（body.py → body.cpp）與 nedo_sim solver/native extension
+- solver displacement → transfer 回高解析 render mesh → collision/fold validation → drape snapshot / project writeback
+
+workspace 負責 layer identity、gesture、publication/busy 狀態、queue、project write 與 render lifecycle；它不是物理核心。createTailored 是 closure factory，不是 class。它保存 cut/geometry、rest/reference pose、skin binding、drape offsets、pins、drag、strain、contact samples、preview buffers、worker identity、支持層與 dirty/disposed state。公開 group/update/pick/pull/pin/reset/dispose 介面遮蔽了多個不同生命週期，native 設計不應把它們合併為單一 garment object。
+
+restQueue 是有狀態的 async scheduler：只允許一個 active solve，約每 350 ms 排程一次；busy 時以約 40 ms 間隔等待 editor idle，執行中約每 100 ms 檢查 snapshot 是否仍有效。切換 layer、pose、drape、pins、drag 或相關設定會使舊結果失效；worker / solve promise 回來後再以 instance identity 與 snapshot validity fence 阻止 stale result 寫回。顯式 bakeProjectDrape 還會檢查 project state、pose、pending/motion 狀態、layer visibility/membership 和 snapshot，成功後才更新 project、重設 layer 並 flush recovery。這些 race/cancel/error/late-result 行為是產品語義，不是可省略的 UI 包裝。
+
+process boundary 也必須分開：services/cloth-bake.mjs 有獨立 garment/cloth serial lanes；companion/native.mjs 的 command builder 以 backend 參數是否存在選擇 garment.py 或 solve.py。/api/clothing/bake 走 solve.py；/api/clothing/nedo/garment 走 garment.py。服務端執行 local-host/origin、request-size、timeout/abort/child termination、stdout/progress parsing 等控制，不執行 solver equations。
+
+#### 16.2.3.2 createTailored 的 closure 與 data ownership
+
+createTailored 的 façade 背後應拆成下列彼此獨立的 plain-data responsibilities：
+
+| 現有狀態／行為 | 去物件化後的資料與函式責任 | 邊界 |
+|---|---|---|
+| garment item / cut / geometry / regions | cut descriptor、panel topology、material region table、render mesh handles | geometry generation 與 renderer resource ownership 分開 |
+| rest/ref/body pose | rest positions、reference pose、pose key、body surface view | immutable source pose 與 per-frame posed arrays 分開 |
+| bind/follow closures | bind lattice、triangle IDs、barycentric weights、joint IDs/quaternions、lookup scratch | 不把 Three Vector3/Quaternion 當 canonical data |
+| drape/base/original/delta | authoritative displacement snapshot、base pose identity、rotation signature | display preview 不得成為 persisted solver truth |
+| pin/drag/pull/strain | pin bitset/index array、drag command、pull kernel parameters、strain buffer | user interaction state 不與 cloth state 混合 |
+| contact/support/collider | contact sample table、support layer references、BVH handles/cache keys | cache owner、invalidator、query scratch/result 明確分離 |
+| restQueue / Worker | job ID、generation、cancel flag、input snapshot、output buffers、completion/error state | 不以 closure identity 作為唯一 native contract |
+| group/material/mesh/dispose | renderer-owned handles、owner thread、explicit release order | worker 不得操作 D3D immediate context |
+
+這個結構並非要求把每個 object mechanically 改成 C struct；要先辨明哪些欄位是持久資料、哪些是可重算派生量、哪些是短命 scratch、哪些是 resource handle。舊 closure 的 mutable state 不能在未標明 owner/lifetime 前跨 worker 或跨 frame 共享。
+
+#### 16.2.3.3 Front-end fitting 與 display geometry
+
+tailored-bind.js 的 bind 不是一般 linear blend skinning。它以約 0.022 的 body-space lattice stride 對 garment vertex 建索引，查詢 lattice cell 的八個 corners；每個 corner 以 body BVH nearest-triangle query 記錄 triangle IDs、barycentric weights、dominant joint/reference quaternion 和 surface offset。follow.interpolate 對八個 lattice samples 做 trilinear interpolation；follow.bind / follow.surface / follow.drape 分別處理 posed-surface 跟隨、skin surface 對應和以 joint-relative quaternion 旋轉 baked displacement。這是一種稀疏近似 bind lattice，並非每個 garment vertex 直接存四個 skin weights 的通用骨架綁定。Three quaternion arithmetic 仍是 framework dependency，需要以鎖定版本的實際實作核對運算順序與 degenerate cases。
+
+stretch-fit.js 的 cutPanels 將 garment design 轉成 body/region geometry 與 per-region occlusion arrays。project() 對每個 garment vertex 做 closest surface query；一般 nearest query 有約 0.032 的捕獲半徑，clearance 預設 0.002，命中後依 nearest triangle normal 做 separation，深度過大時另走 foldClearance。foldClearance 會以局部鄰域權重平滑 contact normal/depth，最多再做三輪 closest-push。這些是 fitted/display geometry 的 body-clearance kernel，不等於 NeDO cloth self-contact 或 DAT。
+
+stretch-worker.js 是單訊息 Worker adapter：接收輸入、呼叫 refitStretch、transfer typed-array outputs；owner 以 Worker identity 判定結果是否仍屬當前 job，並 terminate 舊 worker。worker 本身沒有完整 job protocol、version/cancel state 或獨立錯誤 schema；onerror/messageerror 時回退同步路徑。這項行為應在 native job contract 另行表示。
+
+leg-bind.js 對裙／褲／上衣依幾何座標量化和 DSU 邊連通分割左右腿，再建立兩套獨立 bind，於 split 附近用約 0.04 的 vertical blend width 平滑交接。它不是單純的一次全身 bind。night.js 是 design registry/adapter；pullover-contact.js 從 region groups 抽取 lower-garment support triangles；二者不構成新的 physics solver。
+
+#### 16.2.3.4 Python tailored solve：低解析 pattern proxy 到 render mesh transfer
+
+solve.py 使用 metres、Y-up 座標。輸入由 JSON/stdin 讀取，solver 在低解析 garment proxy 上求解，再把 displacement transfer 回原始較高解析 garment mesh。主要 stages：
+
+1. 檢查 garment regions、面索引、positions、pins、fabric 與 fold/tack parameters；按 garment type 建 panel proxy。
+2. panel/station sampling 依約 0.022 的 arc-length 間距抽樣；bodice/sleeve 透過 resampling、region table 和 seam correspondence 形成低解析 cloth mesh。
+3. 對近鄰 seam samples 建 weld graph；用 connected components 得到 weld groups，移除退化 triangles，建立 neckline constraints。
+4. 建 Body collider 與 NedoSolver；material settings 轉成 density/stretch/shear/bend/friction/damping 等 solver parameters。
+5. TailoredSolver.compute_gradient 先呼叫 NedoSolver.compute_gradient，再加上回復至 source cut 的 anchor/restoring term，以及 neckline stitch/tack constraints；它不是獨立重寫整個基礎力學。
+6. 以 dt=1/120、每個 substep 最多六次 learned-optimizer iteration 推進；jacket settle 約 36 steps，sweater/knit 約 90 steps。每步先查 body closest/gap，再送入 SimControl 與 solver；之後對低於 margin 的未固定點做 clearance correction，並校正 velocity。
+7. transfer_weights 用 scipy cKDTree 為高解析 vertices 找最多 24 個 proxy neighbours，以 compact radial kernel 權重正規化；transfer 再用這些 weights 把 proxy displacement gather 回 render mesh。
+8. finish 階段恢復 pins、修正 body penetration，必要時分離 folded geometry，並對輸出做 finite / crossing / clearance validation。
+
+這些 stages 不能與 Humanoit sewn-pattern route 的 1/300 s、Warp/MLX 路徑合併。時間步長、mesh representation、optimizer、contact 與資料入口都不同。
+
+#### 16.2.3.5 Body collision：Python object 下沉到 C++17 BVH primitive
+
+body.py 的 Body object 是 Python ownership wrapper：它驗證 mesh buffer、建立 native handle、refit、closest、crossings，最後 release。底層 body.cpp 是獨立 C++17 implementation，不是 Blender/Three.js BVH adapter：
+
+- V/Box/Shape 是固定 3D scalar records；primitive operations 是 dot/cross/normalize、AABB overlap/distance、triangle closest point（Voronoi-region cases）和 segment-triangle intersection。
+- BVH 以最長 bounds axis median split，leaf 最多六個 primitives；refit 自底向上更新 bounds。
+- closest query 以 AABB lower bound 做 branch-and-bound，triangle query 回傳 closest point/face/normal/gap；inside/outside 另以 parity rays 作修正。
+- crossings 以 segment/triangle hits 判斷 garment-body intersection；normal smoothing 以 weld groups 聚合。
+- 大型 query 使用 Apple GCD 分塊；這是上游平台分支，不等於 Numanoit Win32 thread-pool design。
+
+C++ source 以 C ABI 暴露 create/release/refit/smooth/closest/hits；Python 透過 ctypes 取得 pointer。此層已讀取 body.cpp 全檔，但尚未完成所有 Python ctypes failure/lifetime/Windows compiler branches 的獨立驗證。C++17 也不是可直接併入 Numanoit C11 的 source；需保留演算法契約並重新驗證整數範圍、浮點精度、stack bounds、allocation failure 與 thread ownership。
+
+#### 16.2.3.6 NeDO：從 solver class 到 flat model、NumPy reference 與 C99 kernels
+
+Humanoit setup 固定 NeDO-Blender commit 50feb2ca5fa6e9c20010ca0a78c32f7b3c757720；其 Python package 提供 NedoSolver / LearnedOptimizer，並透過 optional _nedo_blender_native extension 呼叫 C99 implementation。對這個 tailored caller，已讀到的底層資料不是 opaque Cloth object，而是 ClothModel flat arrays：
+
+| Buffer | Shape / representation | 用途 |
+|---|---|---|
+| rest | N×3 float32 | rest positions |
+| faces | F×3 int32 | triangle indices |
+| edges | E×2 int32 | unique undirected edges |
+| bending_indices | H×4 int32 | opposite vertices + shared hinge edge |
+| hinge_length | H float32 | rest hinge edge length |
+| dm_inverse | F×2×2 float32 | per-triangle inverse rest material matrix |
+| face_area / vertex_area | F / N float32 | area-based material/mass terms |
+| rest_edge_length | E float32 | stretch reference |
+| pinned | N bool | fixed vertices |
+| vt_filter / ee_filter | sorted int64 keys | topological self-contact exclusions |
+| stitch_indices / stitch_ratios | S×3 int32 / S float32 | compliant sewing constraints |
+
+build_cloth_model 先正規化 contiguous dtypes，再可選擇 10-bit-per-axis Morton vertex/face ordering；之後從每個 triangle 建局部 2D orthonormal basis、Dm inverse、area，累積每 vertex area；由 topology 建 unique edges、相鄰 faces、hinges、hinge length；最後建 vertex/face 與 edge/edge exclusion keys，並附加 stitch-aware DSU filters。compute_dihedral_angles 以 double intermediate、cross products 和 atan2 取得 signed hinge angle。這些是可獨立表示的數值前處理，不需要長期持有 ClothModel instance 才能理解。
+
+NedoSolver.step 的一般 cloth path（本 tailored caller 未啟用 joint-body DAT）可展成：
+- predict：由當前 positions/velocity、inertia、gravity/control 形成 candidate；
+- detect/reuse contact snapshot：建立 VT/EE self-contact pairs；
+- initial DAT projection：在初始 candidate 上最多 refresh 八輪；
+- learned iterations：compute_gradient → graph network forward → apply update → pins/body-contact projection → DAT projection；需要時 refresh contact snapshot；
+- history update：保存實際「投影後」的 update，而不是未投影 network proposal；
+- velocity update：velocity=(candidate-old_position)/dt，提交 positions/frame。
+
+compute_gradient 包含 inertia/gravity/wind/body contact、stretch/bend、stitch/attachment 與 self-contact；TailoredSolver 只在其上加 tailored anchor/restoring 與 neckline stitch terms。
+
+Collision reference functions 將 broad phase 和 narrow phase 分開。NumPy detect_self_contacts_numpy 用 spatial hash 尋找 vertex-triangle（VT）及 edge-edge（EE）candidate，對 oversized AABB 使用 fallback，再以 sorted topology filters 排除鄰近拓樸對。cloth_contact_gradient_numpy 對 VT 使用 triangle closest point/barycentric weights；對 EE 使用 segment-segment closest parameters；penalty load 與 penetration² 成正比，normal force 分配至參與頂點，friction 取相對位移的 tangential component 並作小速度平滑。DAT 則對 VT/EE candidate 建 separating axis，選可認證的正 gap，按雙方接近速度分配 separating plane，求每 vertex 沿 proposed motion 可走的 fraction，最後加上相對 contact snapshot reference 的保守 sphere budget；若接近 budget 邊界則要求 refresh。
+
+C99 native translation unit nedo_core.c 提供相應的 nedo_vertex_grad、nedo_cloth_elasticity_grad_ex、nedo_detect_self_contacts、nedo_cloth_contact_grad、nedo_dat_project、nedo_network_forward_dn 等 interfaces。已讀 selected function ranges：native broad phase 以 Morton code + BVH 查詢 VT/EE；DAT 以 expanded AABB、scalar separating-plane tests、per-vertex fraction 與 conservative budget 截斷位移；network forward 將九個 features、CSR neighbour means、normalization、MLP/residual graph blocks、direction/scale heads 展開為 tensor loops / SGEMM。Python native_bridge 將 contiguous arrays 傳入 extension；CPython module wrapper 建立 buffer views，部分 calls 會 release GIL。C kernel 內有 scratch locks 與 platform worker-pool branches。
+
+這還不是 NeDO 全套 C source audit：本節只記錄 tailored consumer 實際所依賴的 selected interfaces/ranges；nedo_core.c 其他 functions、build/link flags、all failure paths、scalar/SIMD parity、NumPy-vs-C oracle 和 concurrency proof 尚未完整閉合。不得把「存在 C99 backend」理解成其所有行為已被本專案驗證。
+
+#### 16.2.3.7 Optional Metal optimizer、pullover motion 與 drape serialization
+
+Apple Silicon optional AppleOptimizer 將 learned update 移交 MLX/Metal，但仍以 NeDO native adapter 保留 CPU-side contact / physics queries。它把 graph/pinned arrays 傳至 MLX、載入 safetensors weights、compile predict update；因此它是 hybrid optimizer backend，不是完整 Metal cloth solver，也不能推論 GPU contact / DAT 已覆蓋。
+
+knit_motion.py 將 50 個 10 Hz body/cut samples 解碼、以 120 Hz solver substeps 推進；先作 90-step settle，再每個 sample interval 推進 12 substeps，並以 5 samples overlap 處理 loop seam。pullover.py 用 sample index 對應 sewn edges，不用單純 spatial weld，以免袖子與身片在空間接近時誤縫。Pullover pattern 把 panel grids、material zones、grip、faces 和 seam-connected components 攤為 arrays。swept_folds 以 moving triangle normal 的 Bernstein control signs 預選可能翻面的 cells；preserve_faces / preserve_motion 對 seam-connected vertices 做 bounded correction，單次修正尺度約 0.0007 m。Supports 將 wearer 和至多八個下層 garment layers 作 one-way collision；為了跨越 pleat ridge 的窄縫，使用約 6 mm rolling contact patch，再在各 frame 驗證 crossings / gap。這是 pullover motion 的專用附加層，不代表所有 fitted garments 都走同一演算法。
+
+drape.js 的 project-facing cache 使用 Int16 displacement packing：位置差以 100,000 倍取整，精度約 0.01 mm，另有 Base64 transport。這是 Humanoit legacy persistence/cache 方案，受 Numanoit binary-only / no-compression / no-quantization-for-size 規則限制；不得複製為 Numanoit project/cache representation。Numanoit 應另定無損且可版本化的 authoritative state schema，或證明該 cache 可從其他 state 重算而完全移除。
+
+#### 16.2.3.8 Tests、dependency rights 與未閉合事項
+
+已完整讀取 tests/clothing/tailored.test.mjs；它檢查 legacy sweater schema migration、jacket/sweater follow/bend、pin/pull/reset/dispose、finite positions/indices/material regions、pose change/revert 和 project round-trip fields。它是 Humanoit 自己的 regression source，不是獨立物理 oracle。本輪沒有執行此 test，也沒有執行 build、Python probe、solver、GPU readback 或 numerical parity。
+
+| External source | Pinned identity / evidence | Rights and technical status |
+|---|---|---|
+| Ni-zav/nedo-blender | 50feb2ca5fa6e9c20010ca0a78c32f7b3c757720；LICENSE / notices 已讀 | GPL-3.0-or-later integration；不可直接假定能把其 wrapper/native code 併入 Numanoit；需正式 rights review |
+| eDeveloperOZ/NeDO-Metal | 6322482fb651c9f0c5016c982587b8d3acc442a2；LICENSE / NOTICE / network source 已讀 | Apache-2.0 package；NOTICE 指向 NeDO、Newton、Warp、MLX 與 Apple code；每個實際重用 component/weights 仍須核對 provenance、license、attribution |
+| zhojyu/nedo | ef77a7c9738d705e24c7d5644e4ef968ea6f485a（NeDO-Metal NOTICE 所列） | research implementation / pretrained weights provenance；weights 不因 package 有轉換副本就自動成為 Numanoit 可用資產 |
+
+仍未閉合：
+- createLayer 的所有 direct/indirect editor, project, wardrobe, preview, automation callers 與每一條 publish/export path；
+- all cancellation, worker replacement, service restart, timeout, process crash, partial stdout, project recovery and late-result branches；
+- all garment types / templates / fitted variants / pattern vs non-pattern migration and schema readers/writers；
+- full NeDO C99 translation-unit semantic coverage、module.c ABI / buffer / GIL / allocation failures、native thread pool ownership 和 all Windows-specific build/runtime branches；
+- independent fixture/oracle：BVH closest/crossings、degenerate triangles、non-manifold topology、DAT VT/EE edge cases、friction limit、seam weld invariants、fold-over, body/garment multilayer clearance、solver convergence and deterministic replay；
+- NumPy/C/optional MLX numerical comparisons, thread-count determinism, allocation failure, overflow and race testing；
+- materials/shaders/render stages, GLB/project/library persistence, assets/weights provenance, full licensing decision；
+- Numanoit target is C11 + Win32; C++17 Body BVH and NeDO third-party native extension are research evidence only, not accepted implementation dependencies.
+
+**結論：** /api/clothing/bake 已從 Humanoit tailored UI/workspace 路徑下沉到 Python solve orchestration、C++17 body BVH、NeDO flat cloth buffers、NumPy reference algorithms 及 selected C99 kernel interfaces。這是 bounded source trace，不是 Clothing complete，也不是 NeDO source audit complete。Clothing 維持 INITIAL SAMPLE；global implementation gate 繼續 CLOSED。
+
+Pinned Humanoit blob index (all source links use b802c2a8429c640fa871c23e3491e76a5778f9f4)：
+
+| Path | Blob SHA | Bytes |
+|---|---|---:|
+| src/clothing/tailored.js | 2e4da8999e2a8d7214847d7aa0340d34c6e54d66 | 16851 |
+| src/clothing/tailored-bind.js | 406d7a0a5b38a22d0129ad0ea0d601e42e68308d | 3366 |
+| src/clothing/stretch-fit.js | d8772fe9154fabda75bd4014ae68026da65fc4e4 | 2732 |
+| src/clothing/stretch-worker.js | 27a2248db202e259862bd506b39ea19e19df8e18 | 201 |
+| src/clothing/rest-fit.js | 1e78cdd33e7ba8cff296bbf3ff97f54327c8d3b7 | 4398 |
+| src/clothing/leg-bind.js | 29de81a9180c88b3f9a8ccfa2f17bafa8bda1fc9 | 3588 |
+| src/clothing/drape.js | 902c2a065a1ed865b738369a237f8af874615a24 | 4303 |
+| src/clothing/pullover-contact.js | 3d6764fad30b755f42a7a7c50efdefdf292de127 | 1143 |
+| src/clothing/night.js | 5b35ea6d16ed0b41f7b3c58c30a98366d229e1a4 | 1506 |
+| src/clothing/project-bake.js | 903bcd7361a98194800e42d67133f396d1a19565 | 1063 |
+| src/clothing/fold-clearance.js | 71045ae0acf10670ea184fcdf689b973917b68bd | 2762 |
+| tests/clothing/tailored.test.mjs | 9cb41ccc7b2cd7891fd6dbbfabe6f733ce2519a5 | 3337 |
+| scripts/cloth-bake/solve.py | a4908f8acd8c8a444656770bd6396562b18780c2 | 19906 |
+| scripts/cloth-bake/body.py | c508a8a2bade2ef384c3d638c7817992678cc10d | 5002 |
+| scripts/cloth-bake/body.cpp | 401df9e0fe0482193a338a407fba58f0c4421cef | 10004 |
+| scripts/cloth-bake/fold.py | 60bff4c0aa015d2f4d462ca2d5dbbba6b2514a1f | 3712 |
+| scripts/cloth-bake/paths.sh | 4764cf3045f0808ca071af086b8f94b17733d3f9 | 1147 |
+| scripts/cloth-bake/knit_motion.py | fdb889365e9cf52a4904f531de1df64fed145a33 | 6335 |
+| scripts/cloth-bake/pullover.py | 34e90cad585a756ca742c97c0a89e32919ca5d7c | 20583 |
+
+External source links:
+- [NeDO solver.py](https://github.com/Ni-zav/nedo-blender/blob/50feb2ca5fa6e9c20010ca0a78c32f7b3c757720/nedo_sim/core/solver.py)
+- [NeDO geometry.py](https://github.com/Ni-zav/nedo-blender/blob/50feb2ca5fa6e9c20010ca0a78c32f7b3c757720/nedo_sim/core/geometry.py)
+- [NeDO collision.py](https://github.com/Ni-zav/nedo-blender/blob/50feb2ca5fa6e9c20010ca0a78c32f7b3c757720/nedo_sim/core/collision.py)
+- [NeDO native bridge](https://github.com/Ni-zav/nedo-blender/blob/50feb2ca5fa6e9c20010ca0a78c32f7b3c757720/nedo_sim/core/native_bridge.py)
+- [NeDO C99 kernels](https://github.com/Ni-zav/nedo-blender/blob/50feb2ca5fa6e9c20010ca0a78c32f7b3c757720/nedo_sim/core/native/nedo_core.c)
+- [NeDO-Metal optimizer network](https://github.com/eDeveloperOZ/NeDO-Metal/blob/6322482fb651c9f0c5016c982587b8d3acc442a2/src/nedo_metal/network.py)
+
+
 ### 16.3 Lower-layer trace: frame transport, two motion solvers and contact primitives
 
 查核 pin：Humanoit 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4。本節只表示指定 source paths / symbols 已向下追查，不代表全 Hair workflow 完成。
