@@ -31,4 +31,4 @@ Numanoit 工作啟動與執行指引
 
 不得把 proposed interface 寫成已存在 source；不得把 source inspection 寫成 build/test/runtime pass。Synthetic fixtures 不代表 MHR real-asset parity。MHR source algorithm reimplementation 不包含下載 MHR model assets 或建立 FMR1/NPZ/FBX parser/packer。
 
-回答以繁體中文撰寫。引用需附可核實 URL；重要外部結論需核對 source title/publisher/date。無法確認的內容清楚標記 UNKNOWN、PENDING 或 BLOCKED，不得補造結果。
+繁體中文為預設語言，但不是硬性限制。大型 source audit、call-graph tracing、algorithm/API decomposition 等工作可優先使用英文撰寫 working notes、分析、技術文件或回覆；保留原始 identifiers、source terms、symbols、API/type names 和 quotations，不必為語言一致而強行翻譯。每份文件選擇最容易檢索、對照原始碼與維護的語言，不重複製作雙語版本。引用需附可核實 URL；重要外部結論需核對 source title/publisher/date。無法確認的內容清楚標記 UNKNOWN、PENDING 或 BLOCKED，不得補造結果。
