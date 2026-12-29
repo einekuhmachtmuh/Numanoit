@@ -718,3 +718,31 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - Hair's Hybrid lock and dense guide solvers remain distinct algorithms; shared frame/vector scalar primitives are candidates for separately verified common kernels, not a reason to merge solver state/integrators/contact pipelines.
 - No Humanoit/Numanoit tests or builds were run; no model/private assets downloaded; no production C11/HLSL/Win32/D3D/runtime/build/test implementation started. SOURCE_DECOMPOSITION_PLAN.md §8 remains closed.
 - Next work remains SD-0 content census, then SD-1 caller/event/command closure and SD-8 format/storage producer-consumer closure. Further lower-layer tracing must follow those dependencies and update existing owner documents only.
+
+## 2026-12-29 — Humanoit cloth/NeDO caller and backend decomposition
+
+### Exact source pins
+- Humanoit: `azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4`.
+- Original NeDO: `zhojyu/nedo@ef77a7c9738d705e24c7d5644e4ef968ea6f485a` (Apache-2.0).
+- NeDO-Blender: `Ni-zav/nedo-blender@50feb2ca5fa6e9c20010ca0a78c32f7b3c757720` (GPL-3.0-or-later project, with Apache-2.0 upstream notices).
+- NeDO-Metal: `eDeveloperOZ/NeDO-Metal@6322482fb651c9f0c5016c982587b8d3acc442a2` (Apache-2.0 repository, with third-party NOTICE).
+
+### Humanoit call chain and backend selection
+- `services/cloth-bake.mjs` validates localhost requests, bounds payloads, serializes jobs per lane, cancels child processes, caches small RAM results and calls `companion/native.mjs::bakeCommand`.
+- Tailored cloth path: `scripts/cloth-bake/solve.py` builds `TailoredSolver(NedoSolver)`; adds rest-target restoring force and optional neckline stitch gradient to the general solver; uses 1/120 s and six learned updates. `apple_optimizer.py` swaps only the optimizer call to MLX and delegates native methods, preserving CPU contact/other methods.
+- Pattern path: `scripts/cloth-bake/garment.py` uses 1/300 s and five learned updates. Its Metal route calls NeDO-Metal `MetalSolver` / MLX `GarmentOptimizer`. Its portable route imports NeDO-Metal Warp `broadphase`, `forces`, `truncate`, `scene`, while importing NeDO-Blender `LearnedOptimizer`, `MeshGraph`, checkpoint and C99 `native_bridge`. This is a deliberate hybrid integration, not a single upstream backend.
+- Optional CUDA path `garment_cuda.py::DeviceNetwork` contains another PyTorch implementation of the learned-network forward path over Warp CSR adjacency/CUDA graph. Humanoit therefore has multiple network backend implementations and separate solver policies.
+
+### Functional overlap decisions
+- Learned optimizer: original PyTorch, NumPy, C99, MLX/Metal and optional PyTorch CUDA copies implement the same learned optimizer family (9 input features, graph-mean block, 96-wide hidden representation, direction and global scale heads). The source test files specify C99-vs-NumPy parity thresholds and MLX fused-kernel/reference exact-array comparisons for selected shapes. Numanoit should define one numerical contract/reference and one C11 baseline; additional backend code must be tested against the same contract. Architecture similarity does not establish bit-identical floating-point behavior for all shapes/dtypes/orders.
+- NeDO-Blender C99 vs NumPy is genuine selected-kernel backend duplication: parity tests cover cloth gradients (<1e-4), tet gradients (<1e-3), network displacement/log-scale (<1e-5), and separate tests cover contact gradients / DAT projections. Tests were read, not executed.
+- Collision / broadphase / DAT: NeDO-Blender's hash/C99-Morton-BVH and NeDO-Metal's Warp BVH/MetalPairs/body-query/resident-DAT have overlapping VT/EE and truncation responsibilities, but different candidate search, ordering, memory/buffer growth, refresh and numeric paths. Keep independent backends/contracts until exact pair and projection equivalence is proven.
+- Solver orchestration: general NeDO cloth/tet solver, tailored 1/120 workflow, and pattern 1/300 two-layer workflow have different material maps, constraints, state and post-processing. Do not flatten them into one generic solver merely because they share a learned optimizer.
+- Lowest visible primitives include scalar vector/determinant/normal derivative functions, per-vertex/per-face/per-tet loops, dihedral bending, closest-point VT/EE queries, Morton/BVH construction/traversal, DAT plane/truncation, CSR neighbor reduction, activations/LayerNorm and tiled SGEMM/AVX2-FMA. OS scheduling uses Win32 Thread Pool, Apple GCD and Linux pthread in the GPL project; do not copy those project-specific wrappers as an assumed Numanoit design.
+
+### Evidence and remaining restrictions
+- Source files inspected include Humanoit cloth service, garment.py, garment_portable.py (full line ranges), garment_cuda.py, apple_optimizer.py, setup scripts, NeDO upstream network/solver/DAT/graph, NeDO-Blender network/energies/collision/native C99 bridge/core and selected parity/regression tests, NeDO-Metal MLX network/GarmentOptimizer/Warp solver/forces/DAT/body query and selected tests/NOTICE/LICENSE.
+- NeDO-Blender's GPL project implementation is not treated as directly portable into Numanoit absent an explicit license compatibility decision. Prefer an independent C11 implementation from the Apache-2.0 upstream mathematical/source contract where appropriate; retain required notices for any Apache-derived material.
+- Source tests only; none executed. No external model weights, sample garments, bodies, motion assets or binaries downloaded. No Numanoit implementation started.
+- `SOURCE_FILE_INVENTORY.csv` adds seven content-verified Humanoit paths: `services/cloth-bake.mjs`, `scripts/cloth-bake/garment.py`, `garment_portable.py`, `garment_cuda.py`, `apple_optimizer.py`, `setup.sh`, `setup-windows.ps1`. Inventory now 54/2,938 CONTENT_VERIFIED; 2,884 remain NOT_READ_IN_CENSUS.
+- Findings recorded in `TRANSLATE.md` §13.4.1; coverage remains INITIAL SAMPLE and global gate §8 remains CLOSED.
