@@ -40,7 +40,7 @@
 | Body/MHR/Momentum、Epic、Rig/Pose/Dynamics | PARTIAL | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
 | Renderer / material / shader | INITIAL SAMPLE | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
 | Format / storage / migration | PARTIAL | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md)、[FILE_FORMAT_DESIGN.md](FILE_FORMAT_DESIGN.md) |
-| Hair | PARTIAL（lock/game/portrait、authoring/import、main renderer、AnyHair ABI/native stage、geometry/Flow/geodesic lower layers；完整 workflow 未閉合） | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
+| Hair | PARTIAL（lock/game/portrait、authoring/import、main renderer、AnyHair ABI/native stage、geometry/Flow/geodesic、structural lock/clump/root fitting/RootedRefinement、CurveRefiner、pre-root precision edits 與獨立 facial API boundary；完整 workflow 未閉合） | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
 | Clothing | INITIAL SAMPLE | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
 | Application / Workspace / Persistence | PARTIAL | [SOURCE_DECOMPOSITION_PLAN.md §5](SOURCE_DECOMPOSITION_PLAN.md) |
 
