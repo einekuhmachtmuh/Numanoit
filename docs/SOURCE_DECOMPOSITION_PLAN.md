@@ -2,7 +2,7 @@
 
 狀態：**AUDIT IN PROGRESS；尚未授權開始 Numanoit production implementation。**
 
-本文件是全 repository 的總體 audit plan 與 coverage register。它要求先追查 Humanoit 的實際功能、資料流、依賴與底層運算，再決定 Numanoit 的 native replacement。各模組詳細 source facts 仍由 SOURCE_LOWER_LAYER_AUDIT.md、MHR_SOURCE_TRACE_PLAN.md、TRANSLATE.md、FILE_FORMAT_DESIGN.md 等 specialist documents 擁有；本文件只追蹤整體覆蓋度、相依順序與實作前 gate。
+本文件是全 repository 的總體 audit plan 與 coverage register。它要求先追查 Humanoit 的實際功能、資料流、依賴與底層運算，再決定 Numanoit 的 native replacement。各模組詳細 downstream source facts 由 SOURCE_LOWER_LAYER_AUDIT.md 索引至 docs/source-audit/ specialist files；MHR_SOURCE_TRACE_PLAN.md 擁有 upstream primitive semantics；TRANSLATE.md 與 FILE_FORMAT_DESIGN.md 分別擁有 dependency/platform 與 native format design。本文件只追蹤整體覆蓋度、相依順序與實作前 gate。
 
 ## 1. 固定 source baseline 與 inventory 範圍
 
@@ -32,7 +32,7 @@ application entry → UI / command → feature controller → domain orchestrati
 9. 哪些 tests 真正覆蓋這條行為？test fixture 是獨立 oracle 還是從被測函式生成？哪些 correctness、error、boundary、regression、visual/performance 情況缺失？
 10. Native replacement 是 REIMPLEMENT / NATIVE REPLACEMENT / OPTIONAL / EXCLUDE / OPEN DECISION 哪一類？理由與不支援時失去的功能是什麼？
 
-只讀入口函式或只看類別名稱不算完成；只看一個 wrapper 的 API 也不算追到底層。
+只讀入口函式或只看類別名稱不算完成；只看一個 wrapper 的 API 也不算追到底層。開始新一輪 source reading 前，先查 DOCUMENT_MAP 與既有 specialist evidence；已有相同 source pin、path/symbol 和 consumer 分析時先重用，再只補缺漏或版本差異。新證據原則上回填既有 feature section，不按日期建立重複章節。
 
 ## 3. 去物件化與底層化規則
 
@@ -154,7 +154,7 @@ The gate does not require reproducing every optional marketing, telemetry, comme
 ## 9. Relationship to specialist plans
 
 - Body/MHR source facts and numeric differences: MHR_SOURCE_TRACE_PLAN.md.
-- Humanoit downstream callers, body consumers, Three.js adapters and legacy format readers: SOURCE_LOWER_LAYER_AUDIT.md.
+- Humanoit downstream callers and feature evidence: SOURCE_LOWER_LAYER_AUDIT.md index → source-audit/BODY_RIG_POSE_DYNAMICS.md, RENDERER_NATIVE_BOUNDARIES.md, FORMAT_STORAGE_CONSUMERS.md, HAIR_CLOTHING_AUDIT.md, APP_WORKSPACE_PERSISTENCE.md.
 - Whole-repository dependencies, browser/platform and license overview: TRANSLATE.md.
 - Native body flat-data/kernel extraction: NATIVE_REIMPLEMENTATION_PLAN.md.
 - File format and external converter boundary: FILE_FORMAT_DESIGN.md.
