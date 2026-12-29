@@ -746,3 +746,25 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - Source tests only; none executed. No external model weights, sample garments, bodies, motion assets or binaries downloaded. No Numanoit implementation started.
 - `SOURCE_FILE_INVENTORY.csv` adds seven content-verified Humanoit paths: `services/cloth-bake.mjs`, `scripts/cloth-bake/garment.py`, `garment_portable.py`, `garment_cuda.py`, `apple_optimizer.py`, `setup.sh`, `setup-windows.ps1`. Inventory now 54/2,938 CONTENT_VERIFIED; 2,884 remain NOT_READ_IN_CENSUS.
 - Findings recorded in `TRANSLATE.md` §13.4.1; coverage remains INITIAL SAMPLE and global gate §8 remains CLOSED.
+
+
+## 2026-12-29 — Language policy and SD-0 startup-dispatcher verification
+
+### Baselines and startup checks
+- Read `WORKING_RULES.txt`, `docs/WORK_PROMPT.txt`, `docs/DOCUMENT_MAP.md` and `docs/WORK_STATUS.md` in the required order.
+- Re-queried live refs: Numanoit `main` started at `eaadae1d7c60b5b23f7f1e4147e4357b4145be6f`; Humanoit `main` still equals the pinned 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`. The Humanoit recursive tree remains 3,097 entries (159 directories, 2,938 blobs), with tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`.
+- Reused the existing Application owner analysis in `source-audit/APP_WORKSPACE_PERSISTENCE.md` §18.1 rather than duplicating its four-entry workflow analysis.
+- Fully read Humanoit `src/start.js` at the pinned commit (blob `7a3579257cc9d43bc250c8929949372761031d31`, 5,239 bytes). The file is a shared entry dispatcher: it selects editor/body/lab/face, performs entry-specific locale and project setup, branches between web workspace and local character readiness, then dispatches to the selected module. It is routing/orchestration, not a body or geometry kernel.
+- Re-read `package.json` and `vite.config.js`; their inventory entries were already CONTENT_VERIFIED and remain unchanged.
+
+### Changes
+- Added a language policy to `WORKING_RULES.txt`: Traditional Chinese remains the default, but English is explicitly allowed/preferred for large source audits and technical decomposition when it improves precision, speed and source fidelity.
+- Updated `docs/WORK_PROMPT.txt` to remove the conflicting mandatory Traditional-Chinese-only instruction and make the same language policy actionable.
+- Added a bounded-batch SD-0 execution policy to `SOURCE_DECOMPOSITION_PLAN.md`; directory listings, extensions and search excerpts cannot count as full content verification.
+- Expanded the per-module evidence record so each required path records the explicit peel-down chain to scalar/array/memory operations or a clearly identified opaque boundary. It also requires state/lifecycle, numerical, CPU/GPU and asynchronous ownership details.
+- Updated `SOURCE_FILE_INVENTORY.csv`: `src/start.js` is now CONTENT_VERIFIED with its exact pinned blob SHA and routing-layer role. SD-0 now stands at 55/2,938 verified blobs; 2,883 remain NOT_READ_IN_CENSUS.
+
+### Validation and limits
+- Changed documents will be fetched again after writing to verify their content and Git blob SHAs.
+- This was a documentation/source-audit round only. No Humanoit tests were executed; no Numanoit build, runtime, C11, HLSL, Win32, D3D or test implementation was created.
+- SOURCE_DECOMPOSITION_PLAN.md §8 remains CLOSED. Source audit is far from complete; no implementation readiness is claimed.
