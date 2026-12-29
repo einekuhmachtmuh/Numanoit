@@ -1432,3 +1432,66 @@ The source-derived independent fixture backlog now includes: exhaustive triangle
 2. Complete selected-range semantic gaps across geodesic_and_clumps.cpp, strand_rooting.cpp, strand_root_fitting.cpp and precision_postpass.cpp; then inspect precision_edits.cpp/precision_curve_refiner.cpp/facial_hair.cpp end-to-end including scalar/SIMD, errors, allocations and threads.
 3. Close Humanoit caller graph and AnyHair Cards/facial API callers; distinguish AnyHair upstream feature scope from Humanoit product consumers.
 4. Derive independent numerical fixtures from fully specified kernels before any production implementation.
+
+## 2026-12-29 further source peel-down — CurveRefiner method semantics and source-support primitives
+
+### Baseline and scope
+- Numanoit branch: main. Task-start live HEAD: 6aa344939fdba555bb50f5de1a76b3c5b80286df. Humanoit live main was rechecked and still points to pinned 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4.
+- AnyHair upstream pin remains baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f. The pinned recursive tree is 250 entries / 26 directories / 224 blobs, not truncated.
+- Work follows WORKING_RULES.txt: source research and planning/documentation only. No production C11/HLSL/Win32/D3D/runtime/build/test implementation.
+
+### Additional complete source reads and blob identity
+- native/src/precision_curve_refiner.cpp — 1bd9db806de8b6e6a3d147c1721fed7b1902b999; 2,640 lines.
+- native/src/precision_internal.hpp — ed528ebad99929e85f5fbe2d2dd9b53de20c8cb0; 439 lines.
+- native/src/precision_edits.cpp — bfe110d5a7f5dba8bbecbe9c7bc46ec0b22222a9; 2,139 lines.
+- native/src/precision_postpass.cpp — 0f6b05f07cce4d7465036daa2fe679e4215b9850; 2,996 lines.
+- native/src/spatial_and_manifold.cpp — ce80be7f81920715fb5f17ff5c8da1e978a82ed1; 3,691 lines.
+- native/src/groom_internal.hpp — 6b012029c6385b79d412d2486526bc8b8daf1d18; 995 lines.
+- native/CMakeLists.txt — d680f8004b330faea78671bc5d6e32d85b55e9ae; 62 lines.
+- .github/workflows/ci.yml — cd357821b40a7af6d49a167a2fe5c7c23f811b98.
+- tests/test_front_auto_bvh4.py — 9d50baa4a83c255dbdd3132b93e7e66812c1d182; 326 lines.
+- tests/test_groom_contracts.py — 676012c3476dd82958fa12a751c3cd39f94f2da7; 870 lines.
+- tests/test_v010_unified_cpp.py — f8e787a9ddf261f419cc287cf4235f52ddf10e26; 1,177 lines.
+
+### Caller and state ownership
+- precision_postpass.cpp confirms RootedRefinement::fit creates a CurveRefiner per batch and reuses it across the curves in that batch; recover_siblings creates worker-local refiner/proposal state; fit_and_comb calls resume_bending; recover_siblings calls recover; resolve_sampling runs sampling_fault/finish_sampling; a later fallback can refit from path_of and invoke finish_sampling again.
+- CurveRefiner is an ephemeral workspace owner over immutable SourceAnalysis/GeodesicField references and scalar mm. authored is the fixed input lane; work/proposal/comb/comb_target/measure/bending/diagonal/lower/second/return_reach are mutable path/metric/system scratch arrays; controls/sites/incoming represent emitted controls, DP site IDs and 12-way predecessor chord records.
+- Native de-objectification direction: shared immutable source context + explicit CurveInput/Output spans + reusable caller-owned CurveWorkspace arrays. Do not reproduce one C++ object per strand or hide scratch lifetime in a global cache. Exact capacities/alignment/overflow/allocation-failure contracts still need derivation before a native API can be approved.
+
+### Method-level semantics added
+- run: arclength-based source resampling with a preserved scalp prefix and path endpoints; return/repeated-stroke filtering; optional crown-flow correction; six Jacobi passes; elastic and local bend fits; physical length/turn metric; DP station selection; control relaxation; residual repair; special part-launch/corner passes; monotone stream_u output.
+- fit_bends: local finite-span fit inside authored lane, with displacement/normal/source-component/part/cavity/barrier/bend checks; disabled for ribbon.
+- relax_elastic: shared pentadiagonal factorization for xyz, fixed root/tip, alternating constrained updates.
+- choose_stations: ordered dynamic-programming lattice, at most 12 source-station chord span, chord/arc/deviation/curvature/support costs, max 56 controls and max 8 gather controls; tight-budget branch is a distinct scoring mode.
+- relax_controls: local alternating control corrections, line search and segment/source/barrier envelope projection.
+- residual repair: local chord redistribution and suffix long-strand redistribution are distinct; supported-corner rounding uses finite-radius CircularSpan; part launch uses seam-specific arch construction; recover uses bounded multi-pass repair, then filter_residual and expand_bending_span; relax_emitted_bends uses a local banded least-squares system and projected fallback.
+- curve_residual is a maximum of chord, angle, short-window cumulative-turn and physical turn-per-mm violation ratios. score <= 1 only certifies those discrete geometric limits, not appearance or end-to-end parity.
+- The stream_u endpoints are forced to 0 and 1, with reverse nextafter correction for strict monotonicity; stream_u remains an authored/master path parameter, not a point index.
+
+### Primitive support/query trace
+- Vec3f is a three-float POD. Scalar helpers implement component add/subtract/multiply, dot, cross, sqrt length, epsilon-protected unit, linear mix, and atan2(cross magnitude,dot) turning.
+- has_exterior_within -> has_within: AABB squared-distance pruning, binary BVH/BVH4 traversal, closest-point barycentric triangle query, squared-distance/reach test; BVH4 has SSE2/NEON code and scalar fallback.
+- nearest_exterior uses the same traversal and FaceInfo filter for component/feature/normal compatibility. source_span_supported requires midpoint support on the same component and adds quarter/three-quarter witnesses when span length exceeds 2*reach. exterior_edit_supported checks endpoint/midpoint and, for spans above 9 mm, quarter witnesses, with stricter crown/distal point support.
+- crosses_cavity normalizes the segment and performs ray-any-hit in the cavity barrier BVH; crosses_part checks parting signed-distance sign change and verifies the segment intersection lies on the part curve. barrier_clear and fit_span compose these guards with open-head and exterior support; return_supported is a separate shell proximity constraint, not generic collision.
+- SourceAnalysis in groom_internal.hpp owns the canonical mesh, FaceInfo, topology, exterior/cavity BVHs, surface cloud, optional explicit head, cranial/cavity/parting profiles and scalp data; those are immutable per-solve inputs, not hidden CurveRefiner members.
+
+### Test surface and limits
+- Read tests include BVH4/open-head/crown regression tests, architecture/ABI/field ownership contracts and host/integration contracts. The inspected tests do not directly call CurveRefiner or provide a dedicated numerical oracle; indirect integration coverage remains possible and unproven either way.
+- native/CMakeLists.txt includes the precision TUs in a C++20 desktop shared library. The inspected CI workflow defines web and Python/MCP/Groom contract jobs; this read does not establish that native compilation or a CurveRefiner test ran.
+- Tests, build, runtime and benchmark were not executed. No Numanoit production source was created.
+- The audit remains selected/method-level: not every precision_edits branch, precision_postpass stage, SIMD branch, thread schedule, error/exception path or buffer allocation path has been semantically closed. Facial and Cards export consumers and full Humanoit UI/editor/scene/export/persistence callers remain open.
+- Numanoit Humanoit inventory is unchanged at 348/2,938 CONTENT_VERIFIED, with 2,590 NOT_READ_IN_CENSUS; AnyHair upstream reads do not promote Humanoit inventory rows. Hair remains PARTIAL; SOURCE_DECOMPOSITION_PLAN.md §8 remains CLOSED.
+
+### Documentation changed
+- Extended HAIR_CLOTHING_AUDIT.md §16.5.10.6 with method-level CurveRefiner/data ownership/support primitive trace; refreshed §16.5.10.5 coverage wording.
+- Updated SOURCE_DECOMPOSITION_PLAN.md Hair coverage and current-state notes.
+- Updated SOURCE_LOWER_LAYER_AUDIT.md §16 route and Hair status.
+- Updated WORK_STATUS.md baseline, Hair status, next source order and implementation/test state.
+- SOURCE_FILE_INVENTORY.csv was not changed because this round did not add any newly content-verified Humanoit blob.
+
+### Next source order
+1. Close precision_edits.cpp candidate/fallback/trim branches and remaining precision_postpass stage semantics.
+2. Trace geodesic_and_clumps.cpp, strand_rooting.cpp, strand_root_fitting.cpp, facial_hair.cpp/headers and all C/WASM/Cards exports/consumers, including scalar/SIMD parity, threads, allocation, error and cleanup.
+3. Define independent CurveRefiner and support-query oracles for degeneracy, duplicate/near-zero stations, sheet multiplicity, part seams, hooks, ribbon, control-cap saturation and line-search fallback; then map tests to those invariants.
+4. Continue SD-0 bounded batches to content-verify the remaining 2,590 Humanoit blobs; close Humanoit callers and writers/readers/migrations across required workstreams. Do not begin production implementation until global §8 passes.
+
