@@ -48,3 +48,96 @@ Source links (Humanoit pin b802c2a8429c640fa871c23e3491e76a5778f9f4):
 - [Pattern mesh](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/pattern-mesh.js)
 - [Cloth contact BVH](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/cloth-contact.js)
 - [NeDO backend adapter](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/nedo.js)
+
+### 16.3 Lower-layer trace: frame transport, two motion solvers and contact primitives
+
+查核 pin：Humanoit 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4。本節只表示指定 source paths / symbols 已向下追查，不代表全 Hair workflow 完成。
+
+#### 16.3.1 Lock frame data and scalar transport
+
+curves.js exports N=24 and stride=N*3; each guide/lock centerline therefore stores 24 XYZ stations (72 scalar values). locks/frames.js performs most of its work directly on typed arrays:
+
+- buildFrames(input, clusters) selects one representative guide per cluster and allocates centers, tangents, normals, binormals, radii, coreRadii, arcLengths, normalized u, curvature, twist, kinds and tie arrays. It validates that each representative belongs to its own group and that its hold value is finite.
+- trace(frame, rest, extraTwist) searches forward for the first nonzero outgoing chord, normalizes it, and forms a tangent bisector from the previous and outgoing unit chords. If their sum has length <= 1e-5 it falls back to the outgoing chord; if neither exists it uses (0,-1,0).
+- The root normal is initialized from the head-radial direction crossed with the tangent, with a fallback axis for a degenerate cross product. Subsequent stations use shortest-rotation parallel transport: d=1+dot(T_prev,T); for d>1e-6 the normal is corrected, projected onto the plane perpendicular to the new tangent, then normalized. B=T×N. Rest twist and extra motion twist rotate N/B using sin/cos. Each station checks finiteness of its position, inverse normal length and angle.
+- transportFrames(rest, centers, target, extraTwist) requires exact center-array length equality and an extra-twist count equal to station count. It rejects target arrays that alias rest tangent/normal/binormal arrays, and otherwise reuses target typed arrays. The transport itself is array arithmetic; it does not require one Vector3 allocation per station.
+- localOffset computes (point-center) dot (N,B,T); worldPoint computes center + N*x + B*y + T*z. Both are independently testable coordinate transforms.
+- measure accumulates center-to-center chord length into arcLengths, computes curvature as 2*asin(min(1, |Delta T|/2))/distance, and creates normalized arc coordinate u. envelope sorts absolute member offsets at each station, taking maximum and approximately 95th-percentile width/depth for outer/core radii, each with 0.00005 m clearance. motionAxes applies five passes of [0.25, 0.5, 0.25] smoothing only to curl/braid axes, retaining the original microgeometry.
+- orient and kind still use Three.js Vector3 scratch objects. The used primitives are array load, dot, cross, normalize, angle, length and scalar arithmetic. Three.js r181 Vector3 is a small mutable XYZ wrapper; these operations can be flattened to local scalar variables without preserving the Three.js object hierarchy. This classifies the algorithm boundary; it is not a direction to copy Three.js wholesale.
+
+orient computes each station's member width/depth covariance (xx,xy,yy), adds a radial-facing bias to a double-angle score so the principal line is sign-insensitive, applies three-sample [1,2,1] smoothing, unwraps roll modulo PI and limits station-to-station roll change to 0.32 rad. The face sign is resolved once for the whole lock. kind first respects explicit braid/tail/short/curl/wave choices; automatic classification uses smoothed tangent turn, net spin and endpoint bend. These are concrete Humanoit heuristics; replacing them with total path length or a single curvature threshold would not preserve the source behavior.
+
+#### 16.3.2 Hybrid lock solver: a separate algorithm family
+
+locks/motion.js::createLockSolver (310 lines) is not a wrapper around dynamics.js::simulate. It owns a separate state layout, timestep, integrator, contact pipeline and test suite:
+
+- lockDt=1/60 s. Each lock has 24 stations. The fixed region is determined by max(2, tie+1, floor(hold*23)+1); inverse mass ramps after that region by 0.32 per station up to 1.
+- parent[] groups leaf locks and selects a leader. A primary leader advances independently. A leaf normally borrows the leader's displacement/twist while retaining its own rest curve. A leaf may temporarily become independent when contact push, displacement error or grip crosses a threshold; it is not equivalent to copying a parent transform.
+- Kind selects complex/softness parameters. Curl/wave/braid and short locks use every station as dynamic nodes; longer simple locks may use every second station, then reconstruct intermediate stations from retained rest/axis offsets. Ringlets constrain axis length to preserve coil phase.
+- advance updates torsional spin/twist, then node positions using damped velocity, force, wind, angular acceleration, rest-position gain and parent coupling. It smooths displacement curvature in alternating directions, then runs three distance-correction passes. This is not XPBD; the dense solver's lambda formulation must not be assumed here.
+- step uses the 60 Hz clock, wakes sleeping locks when drive changes or wind is present, calls lockContacts.resolve and lockFriction.correct, and updates velocity/twist/spin/separation/sleep state. A lock may sleep after 15 qualifying quiet steps.
+- snapshot/restore includes positions, velocity, twist, spin, quiet, separate, drive and contact/friction state. restore checks every array length before rebuilding delta. This is a continuing-simulation checkpoint contract, not a positions-only snapshot.
+- smoothLockSeam modifies motion/twist/fan over four adjacent loop samples to reduce velocity discontinuity while preserving root stations and not welding first/last poses.
+
+The two contact modules are also explicit lower-level boundaries:
+
+- locks/motion-contact.js::lockContacts probes the lock envelope's center, transverse rails and between-station chords. probe distributes a projected surface correction across adjacent centerline stations according to interpolation weights. resolve records scalp/ear ellipsoid/dressed-surface displacement, edge indentation, contact normals, torque and cached surface data. This is more than one collision test at the centerline.
+- locks/friction.js::lockFriction decomposes relative motion into surface-normal/tangential components, allows easier longitudinal slip along the lock tangent, calculates traction using pressure, friction and kind-specific grip/spread, and smooths local impulse/fan to neighboring stations. followCurlAxes rotates curl helical chords to the moved axis using shortest rotation while preserving chord length; it does not modify the solver rest state.
+
+The helpers inside locks/field.js and the complete provenance of moving contact surfaces, cache invalidation and every caller of the contact/friction modules remain pending. The lock solver is not yet a complete implementation specification.
+
+#### 16.3.3 Dense strand/guide dynamics: another solver
+
+dynamics.js::simulate is a separate 120 Hz guide/strand path:
+
+- dt=1/120 s. rest and prev are separate Float32Array copies; delta reserves four floats per point but this solver writes xyz displacement. Do not assign the Hybrid solver's fourth-channel twist meaning to this output.
+- Inverse weights are built from holds. Active points are interleaved over groups of four guides and stations j=2..N-1. Three rest-distance constraint sets use spans 1, 2 and 4.
+- Each step first performs a damped-Verlet-like update with shake, gravity, wind, inertia, angular acceleration and a rest-shape penalty. It then clears constraint lambdas and performs four XPBD distance-correction passes. Span-1 compliance is 0.0002; span-2/4 compliance is (1-stiffness)*0.18+0.002. Contact projection and ellipsoid colliders are applied during the passes.
+- Scalp projection runs after the constraint passes. Contact/scalp positional corrections are also applied to prev so the next step does not interpret projection as an artificial launch. delta stores xyz offset from rest.
+- shakeForce produces a finite pulse only for t<1.65 s. bakeMotion runs four 1/120 s steps per output frame, hence 30 fps; the default 90 frames represent 3 seconds. hair-studio/bake.js writes the result as guides.f32 with layout frame, guide, point, xyz.
+
+Its contact boundary is also concrete. scalp-field.js::fromScalp samples a 160x96 polar scalp map bilinearly and applies radial/neck correction. contact.js::fromContact trilinearly samples an 81x97x89 volume with 0.006 m cells, estimates a finite-difference gradient with h=0.004 m, and projects for at most four passes. earColliders contains two ellipsoid records. Dimensions, axis order, origin, units, margins and out-of-grid behavior all belong to the native data contract.
+
+#### 16.3.4 Call graph and lifecycle boundaries
+
+Confirmed callers and paths at the pinned revision:
+
+- Lock bake: locks/build.js::buildLocks -> clusterLocks -> buildFrames -> bakeOptics -> buildCards -> bakeExposure -> bindSections. anime-locks.js also builds illustrated bundles; it may append accent locks and rebuild frames.
+- Hybrid render: locks/render.js::framePalette.applyMotion combines xyz delta and twist into centers, calls followCurlAxes and transportFrames, then updates the frame texture. anime-motion.js::illustratedMotion samples guide motion or hybrid lock deltas, applies offset correction and body/support/scalp projection before frame transport.
+- Interactive solver: hair-studio/index.js::shake selects createLockSolver for Hybrid mode and simulate otherwise. The dense worker path runs strand-worker.js; local fallback calls the same simulate function. Worker initialization sends styled.out/holds/kick/contact/scalp; later messages send until/settings/pose and transfer the pose buffer back. index.js allows one in-flight request and falls back to synchronous solving on worker errors.
+- Preview: preview.js::previewHair uses createLockSolver when a rig exists; without a rig it styles the guides and uses simulate. Preview therefore has two solver paths. The rig path derives translation/angular motion from actor transforms and quaternion changes, advances at lockDt and provides snapshot/restore.
+- Export: hair-studio/bake.js uses dense bakeMotion for its guide-motion export; Hybrid/game/portrait consumers include locks/game-clip.js and locks/portrait-pose.js. game-clip.js::gameShake runs the 60 Hz lock solver twice per 30 fps output frame.
+- locks/live.js::createLiveLocks resamples actor transforms at 60 Hz and derives translation/angular acceleration. locks/worker.js prepares lock bakes and delegates persistence to locks/cache.js. Cache schemas, worker cancellation, generation and failure cleanup are still untraced.
+
+#### 16.3.5 Existing tests and evidence gaps
+
+The following tests were located and read; they were not executed in this work round:
+
+- tests/hair-studio/lock-frames.test.mjs: orthonormal frame basis, local/world round trip, 90-degree bend, roll/twist, flat/reversed/repeated samples, ringlet phase/handedness, braid/tail ties and zero-length path.
+- tests/hair-studio/lock-motion.test.mjs: parent leader, sleep/wake, moving collar, edge/chord probes, pins/tie, snapshot/restore, scalp/ear constraints, ringlet chord length and loop seam.
+- tests/hair-studio/lock-friction.test.mjs: friction impulse, material motion across substeps, sleeping wake, kind-specific fan, edge-only contact, curl axis preservation and checkpoint restoration.
+- tests/hair-studio/strand-only.test.mjs: strand editing/trim mapping and dense solver delta finiteness/nonzero behavior.
+- tests/hair-studio/lock-shape.test.mjs: shape strokes, archive round trip, worker/local dense solver equivalence, input validation and UI transaction.
+- tests/hair-studio/scalp-field.test.mjs: scalp field projection.
+
+Remaining work includes complete exported-symbol/caller coverage for curves.js presets and groom operations; the full guide/follower/import/author/fit/brush/trim data lineage; deterministic lock-cluster contract; locks/cache.js, locks/session.js and locks/worker.js schemas and lifecycle; all material/contact input provenance, coordinate transforms, units and stale-field rules; all portrait/game/GLB/HAI readers/writers; AnyHair WASM and Companion/service backend decisions; complete Hair test/fixture coverage and independent numerical oracles. No performance or correctness parity is inferred from test names or source inspection.
+
+Source links (all Humanoit at b802c2a8429c640fa871c23e3491e76a5778f9f4):
+- [curves.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/curves.js)
+- [lock frames](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/frames.js)
+- [lock solver](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/motion.js)
+- [lock contacts](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/motion-contact.js)
+- [lock friction](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/friction.js)
+- [dense dynamics](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/dynamics.js)
+- [scalp field](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/scalp-field.js)
+- [contact field](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/contact.js)
+- [lock build pipeline](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/build.js)
+- [Hair runtime owner](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/index.js)
+- [preview branches](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/preview.js)
+- [strand worker](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-worker.js)
+- [frame tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-frames.test.mjs)
+- [motion tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-motion.test.mjs)
+- [friction tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-friction.test.mjs)
+- [Three.js r181 Vector3](https://github.com/mrdoob/three.js/blob/r181/src/math/Vector3.js)
+- [Three.js r181 CatmullRomCurve3](https://github.com/mrdoob/three.js/blob/r181/src/extras/curves/CatmullRomCurve3.js)
+
