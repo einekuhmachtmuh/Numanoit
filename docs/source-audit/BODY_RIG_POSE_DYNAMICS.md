@@ -405,6 +405,110 @@ The Footsie path is its own motion capture and support solver: `frame.js::animat
 
 Lower-level source contracts now observed include: `src/math/mesh.js` triangle-area-weighted normal accumulation and CSR topology construction (neighbor multiplicity/order are retained); `src/posing/deform.js` alias-safe scalar 3×4 affine accumulation; `src/body/rig.js` Momentum's separate 127-joint scalar FK/palette and fixed eight-influence path; `src/body/shape.js` cubic ring interpolation and scalar anatomical sculpt; `src/character/student.js` low-rank predictor/Jacobian loops; and `src/posing/correctives.js` f32-rounded pivot/kernel math. These are the current verified peel-down endpoints, not a claim that all engine callers, binary producers, or external model data have been traced.
 
+
+
+### 17.8 Motion playback, retargeting, capture branches and secondary dynamics: lower-layer continuation
+
+Pinned baseline for every Humanoit path in this section: `azakhary/humanoit`b802c2a8429c640fa871c23e3491e76a5778f9f4`. This is a source inspection at the pinned commit; no Humanoit test or build was executed.
+
+#### 17.8.1 `animateIdentity`: integration facade and frame-state lifetime
+
+`src/motion/frame.js::animateIdentity` is not a single animation kernel. It is the composition point for clip sampling, internal/external retargeting, the Epic poser, capture-specific solvers, face playback, toe relaxation, secondary tissue motion, lower-leg response, contact, normals and project-pose serialization.
+
+The state transition observed in the full source is:
+
+1. Derive body/face participation from `clip.body`, `bodyTrack`, `faceTrack`, `clip.external` and `clip.footTest`.
+2. Construct the clip sampler against the currently loaded rig. For a body track, construct the poser and choose either the clip's external `bind` function or the internal retargeter.
+3. Choose exactly one capture branch, in precedence order: seated, Footsie, then foot-test. These solvers are not interchangeable merely because each returns a posed frame.
+4. Allocate a 9-scalar-per-joint Float64 channel array and a position-sized Float32 normal scratch array. Bind optional air-toe and soft-body state to this preview instance.
+5. For each absolute-time sample, clear channels, sample keys, update face channels, convert the source track, run the selected capture or poser, apply secondary motion, then lower-leg/contact/knee corrections and normals.
+6. `pose()` requests the ordinary completed sample; `forDynamics()` requests a deferred leg-completion path so the dynamics caller can run its own stage before all leg work is finalized.
+7. `apply(project)` converts the currently sampled result back to editable project values. It removes transient support fields, preserves root-height semantics, writes nonzero joint angle/offset channels and handles captured toe/contact state and face expression separately.
+
+The returned object is a closure-backed preview session (`pose`, `forDynamics`, `apply`, `physics`, current `time`, current `model`, and reusable `channels`). Its hidden state includes the last time/frame, face-presence flags, reusable channel/normal buffers, sampler state and secondary-solver histories. A native design should make those state records and lifetimes explicit; it should not translate this facade into one monolithic C routine or assume that every preview owns an independent copy of the editable project/model.
+
+#### 17.8.2 Built-in track: absolute-time sampler → bind retarget → PBIK → poser
+
+The built-in clip source `src/motion/clip.js` currently declares one Idle body track: 30 Hz, 1,360 frames, with length `(frames - 1) / 30`; its face stream is 60 Hz with 2,720 frames. Its sampler allocates/reuses Float32 arrays for raw face controls, local XYZW rotations, local translations and scales. It evaluates trigonometric functions from the requested absolute time, clamps the time to the track interval, and therefore does not require advancing mutable animation state frame by frame. Random seek, reverse seek and chunked evaluation are intended to sample the same time function. This is a procedural source track, not a packaged motion asset.
+
+The internal path is `clip.sampler → createRetargeter → prepareRetargetPass → fk → createFBIK/plant → 9-channel poser data`. `createRetargeter` compiles against one fitted target bind pose. It checks joint-array dimensions and exact parent hierarchy; constructs source bind and target rest transforms; converts source local rotations/translations into the retarget skeleton; scales source translations by 100 at the FK input boundary; rescales motion relative to the fitted pelvis; interpolates source chain rotations with a hemisphere-corrected normalized linear quaternion blend; builds four endpoint goals; invokes PBIK and an analytical planted-stance pass; then writes ZYX Euler radians and the free pelvis translation back into the 9-value-per-joint channel array. The pelvis translation output is scaled by 0.01 at the channel boundary. These unit conversions and operation order are part of the observed implementation contract and must be checked against the target poser units before any port.
+
+The static retarget profile contains 64 addressed source joints, 28 interpolation chains, 18 active PBIK bodies, and four endpoint pins (left/right ball and hand). It configures 20 sub-iterations followed by 20 full iterations, a 20-degree maximum angular step, mass factor 1, relaxation 1.3, a -35-degree calf hinge and -45-degree lower-arm hinge. This profile is configuration data; the solver's arithmetic is in retarget.js and retarget-pbik.js.
+
+The PBIK peel-down is now visible beyond the Three.js object wrapper:
+
+- Each active rigid body stores its input/world quaternion, centre, child list, inverse-input rotation, local offset, free/stiffness factor, mass-derived weight, torque factor and lock/subtree flags.
+- Initialization sets each centre to the arithmetic mean of the body joint and its participating child joints; mass is accumulated from child distances. It derives weight and torque from the profile constants and relaxation.
+- Pin constraints compute a lever arm, cross it with the endpoint error, apply a clamped quaternion spin and translate the body centre.
+- Joint constraints compare the two world-space pivot positions, distribute positional/angular corrections using the two body weights and torque factors, and project configured hinge axes.
+- Each iteration visits endpoint pins, then joints in stored order; the final pass exactly aligns configured hinge directions. An initial subtree-only pass precedes the full pass. The un-stretch pass restores connected link lengths progressively.
+- The quaternion correction temporarily allows a non-unit value; `pinOffset` explicitly compensates the residual `1 - |q|²`, and the relevant correction paths normalize at defined points. A native port must preserve these intermediate semantics, not replace them with an assumed unit-quaternion shortcut.
+- After PBIK, `plantedStance` analytically reconstructs the two knee positions from upper/lower segment lengths and the fitted knee plane, handles a whole-pose drop if the ankle target exceeds reach, and pins ankle/toe orientations. It is a separate post-pass, not part of the PBIK iteration itself.
+
+`src/rig/body-fit.js::bodyMotionBasis` is a second real consumer of `createRetargeter`: it samples the built-in Idle clip, converts each sample to channels, runs the poser and records skin palettes for the body-fit basis. The retargeter is therefore not solely a playback implementation detail.
+
+`tests/motion/retarget.test.mjs` contains seven source-level tests: profile dimensions and endpoint configuration; zero-motion bind preservation on two target presets; unit scale for all bundled body samples; reconstruction of world transforms from output channels compared with the PBIK pass; seek-order determinism; finite output and fixed segment lengths across the track; and rejection of hierarchy/dimension/sample errors. These tests were read, not executed. Several fixtures load the QA rig and Epic preset/model path, so this file is not yet an independent, redistributable native oracle. The matrix reconstruction is a useful cross-representation check but still uses the same PBIK implementation as its expected result.
+
+#### 17.8.3 External GLB/FBX motion is a different importer and retarget algorithm
+
+`src/motion/external.js::readMotion` does not call the internal `createRetargeter` or PBIK. It loads a self-contained GLB or FBX through Three.js GLTFLoader/FBXLoader, rejects non-blob/non-data external URL dependencies, selects a clip with quaternion tracks, maps normalized MetaHuman/Mixamo/SOMA-style bone names, captures bind transforms (FBX inverse-bind matrices when available, otherwise the loaded world transforms), and uses an AnimationMixer for absolute-time evaluation. Imported render meshes/materials are disposed; the imported hierarchy is a sampling source, not a stage object.
+
+Its `bind` closure compiles source/target local and world rotations, maps the source skeleton to the fitted body's joint list, applies a height ratio and produces poser channels from the evaluated hierarchy. Foot placement is enabled only when the source is recognized as standing and has the required bind information. That optional stage calls `src/motion/foot-place.js::footPlacer`, which preserves foot paths by solving each two-link leg analytically: a softly limited near-full-extension distance, a projected knee pole, the triangle-law along-distance, a perpendicular knee height and two `setFromUnitVectors` rotations. This is not the internal full-body PBIK solver and must remain a separate input/backend path until common numerical contracts and coverage prove equivalence.
+
+The lower-level boundary is still partly external: GLTFLoader/FBXLoader, AnimationMixer and their parser/dependency behavior have not been independently decomposed in this round. The source adapter is understood; a claim that the complete GLB/FBX import pipeline or its format semantics are source-traced would be premature.
+
+The indexed direct `animateIdentity` references found in the pinned repository are:
+- Product/runtime callers: `src/dynamics/bake.js`, `src/rig/animation.js`, `src/app/calf-dialog.js`, `src/motion/preview-live.js`, `src/automation/pose.js`, `src/motion/preview-section.js`, `src/motion/sitting-section.js`, and `src/app/motion.js`.
+- QA/tool callers: `scripts/rig/simulate.mjs`, `scripts/qa/glute-motion.mjs`, `scripts/qa/breast-physics.mjs`, `scripts/rig/readback.mjs`, and `scripts/hair-studio/measure-locks.mjs`.
+- Test references: `tests/epic/tissue.test.mjs`, `tests/epic/glutes.test.mjs`, `tests/motion/playback.test.mjs`, `tests/motion/routines.test.mjs`, `tests/motion/preview-face.test.mjs`, `tests/motion/face-playback.test.mjs`, `tests/motion/heel-sit-frame.test.mjs`, `tests/dynamics/runtime.test.mjs`, `tests/rig/pose-mix-glb.test.mjs` (stub/mocking path), and `tests/head/performance-playback.test.mjs`.
+
+This list is the result of pinned-repository code-search references plus the inspected paths; it is an indexed direct-reference set, not proof that all dynamic imports, indirect callbacks, worker boundaries or runtime event callers have been closed. `readMotion` also appears in `src/motion/prompted.js`, `src/automation/pose.js`, `src/app/sequence-panel.js` and `src/app/motion.js`, with companion/platform tests. Those routes still need contextual reads and their loaders/services/permission transitions mapped.
+
+#### 17.8.4 Seated capture, toe relaxation and contact are separate stateful subsystems
+
+`src/motion/sitting.js` defines a 4,655-frame, 30 Hz seated capture. Its reader expects exactly `frames × 60` finite Float32 values (two 30-value foot records per sample), interpolates the recorded foot channels, and blends a whole-number loop of the Idle face/spine track around the capture. The seated solver maps captured foot values through `digitPose`, configures the sitting pose, blends selected upper-body Idle channels, runs the poser and fold pass, measures both soles after pose correction, applies independent foot-height corrections, adjusts the supporting lower arm against the opposite leg/seat clearance, solves again and then applies foot contact. The recorded values, pose synthesis, fold relaxation, lower-arm correction and pad contact are separate stages.
+
+The ordinary airborne-toe path is also not just a visual tweak. `airToes` binds each foot's sole samples and rest grade; at each absolute-time pose it measures the current sole gap/floor, tests explicit keyed-bend locks, and optionally calls `createToeRelax`. `restProfile` supplies character-side default curl and tip limits, while `toeSpring` supplies a distinct load-responsive model. The relaxation closure binds toe joints and CSR skin influences once, computes MTP/IP/DIP rotations in the current joint frames, blends the transformed toe vertices by skin weights, checks floor/neighbor clearance and produces normals. Its supporting `foot-shape-distance` routine builds a longest-centroid-axis AABB hierarchy and evaluates triangle-edge/triangle closest distances and crossings. These are geometric operations which can be expressed as explicit point/triangle arrays; the Three.js Vector/Matrix/Triangle/Ray objects are wrappers and scratch owners, not the definition of the geometry contract.
+
+`toe-spring.js` contains a separate scalar moment model: it derives bounded stiffness, damping, friction, yield and rest-angle parameters; evaluates lever, contact-normal, tanh friction and tendon terms; and finds a static supported curl using 14 bisection steps. Its captured Footsie path uses a periodic trajectory integrated at 240 Hz with an implicit viscous update, ten substeps per 24 Hz sample, an initial warm-up period and a WeakMap cache keyed by the private support track. The cache is an implementation/lifetime optimization; the input support channels and the numeric recurrence are the relevant contract.
+
+`createFootContact` is only the binding layer in the current trace. It validates body/sole/topology identity, creates sole-local sample arrays and delegates the actual constraint projection to `dynamics/pad-contact.js::createContactStep`, which remains unread. Likewise, seated folding reaches `extremities/folds.js` and `createToeContact`; all the latter pad/contact/rigger internals are not yet closed. Do not classify foot contact as fully decomposed from the wrapper inspection alone.
+
+#### 17.8.5 Soft-body motion reaches a tetrahedral XPBD kernel
+
+`src/epic/soft-body.js` builds breast/glute cages with 27 rest nodes and 48 tetrahedra per cage (two layers × eight circumferential segments × three tetrahedra), binds the surface patch to cage nodes with normalized Gaussian weights, and gives each driving joint its own particle state and transform history. The playback path resets to equilibrium on a seek, direction reversal, long time gap, large translation or large rotation; otherwise it subdivides motion to at most 180 Hz. Each cage supports snapshot/restore of its time, direction, transform, particle positions and velocities. `src/epic/torso.js::poseTorso` also invokes soft-body motion after skinning, and `torsoPreview` creates its own cage-motion path during an interactive sculpt preview: the solver is not exclusive to animation playback.
+
+The lower solver is `src/epic/tissue.js::tissue`, whose source comment declares metres, seconds, kilograms and pascals. It constructs linear tetrahedron rest gradients using cross products divided by the signed determinant; rejects elements with `abs(det) < 1e-11`; uses `abs(det)/6` for volume and density 980 for lumped nodal mass. At each projection it forms the deformation-gradient columns from current positions and rest gradients, derives `J = det(F)` and the Frobenius norm, then solves a coupled 2×2 system for deviatoric and volumetric XPBD multipliers. The bulk coefficient supplied by the cage solver is `32 × mu`; lambda accumulators are reset per step; the default step performs three passes with alternating forward/reverse tetrahedron order. A separate global volume projection uses accumulated nodal volume gradients. The cage solver then updates velocities from corrected positions and applies unilateral cage-wall and inter-cage separation corrections.
+
+The file comment attributes the stable Neo-Hookean formulation to a Macklin & Müller MIG 2021 reference, but its complete bibliographic identity and equation correspondence have not been independently checked in this audit. Treat the attribution as a source comment, not a verified citation or permission to copy code. The implementation itself has been read; physical calibration, timestep stability, degenerate/near-inverted element tests, material parameter provenance and an independent numerical oracle remain open.
+
+#### 17.8.6 Remaining closure and native implications
+
+The additional sources above expose several peel-down boundaries, but this is not a completed Motion/Body/Dynamics workflow:
+- Full caller/context reads remain for the indexed playback, bake, preview, sequence-panel, automation, rig-export and Companion/platform paths; worker transfer and cancellation/lifetime rules are not closed.
+- `src/extremities/lower-leg.js` was only partially inspected in this audit; its lower-leg motion, heel, contour, calf-load/fibre, knee-fold and knee-surface dependencies remain separate work.
+- `dynamics/pad-contact.js`, extremity pad/fold rig dependencies, imported Three.js GLTF/FBX parsing, AnimationMixer and the full face/head projection/attachment path remain open.
+- Footsie, seated capture, external motion and built-in Idle have distinct input data and solvers; do not flatten them to one generic motion routine.
+- Tests in this section were inspected as source only. They were not run, and fixture use of repository/private character data is not a portable acceptance fixture. No independent C11 reference outputs, adversarial malformed-buffer corpus, per-kernel boundary matrix, or visual regression oracle was produced.
+- Model packages, packed solver data, trained coefficients and motion assets need their own producer/provenance and rights review. Reading an algorithm does not authorize copying its data or redistributing its assets.
+
+Pinned source links (all Humanoit links use the baseline stated above):
+- [Motion frame orchestration](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/motion/frame.js)
+- [Built-in motion sampler](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/motion/clip.js)
+- [Internal retargeting](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/motion/retarget.js)
+- [Retarget profile](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/motion/retarget-data.js)
+- [PBIK primitive](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/motion/retarget-pbik.js)
+- [External GLB/FBX adapter](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/motion/external.js)
+- [Foot placement](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/motion/foot-place.js)
+- [Seated capture solver](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/motion/sitting.js)
+- [Toe relaxation](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/extremities/relax.js)
+- [Toe spring/contact model](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/toe-spring.js)
+- [Tetrahedral tissue solver](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/epic/tissue.js)
+- [Cage motion and state](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/epic/soft-body.js)
+- [Torso preview consumer](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/epic/torso.js)
+- [Retarget tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/motion/retarget.test.mjs)
+- [Playback tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/motion/playback.test.mjs)
+
 Tests inspected as source only (not executed):
 - `tests/posing/ik.test.mjs` runs fixtures for both Epic and Momentum engines; it checks link lengths, end positions, mirrored motion, stable ankle orientation, camera-elevation behavior and reset-to-input.
 - `tests/posing/solver.test.mjs` checks ground placement, shape-dependent weights, unit world rotations, segment lengths, named poses, corrective repeatability, two-foot support and arm/hand interactions.
