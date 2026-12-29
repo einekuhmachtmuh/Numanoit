@@ -819,3 +819,49 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - Re-read edited files and confirm their returned blob SHAs after writes.
 - No Humanoit tests were run. No Numanoit test, build, benchmark, compiler, renderer, C11, HLSL or Win32 implementation was created. No Humanoit model/package/motion assets were downloaded.
 - Remaining lower-layer work includes `src/extremities/lower-leg.js` and its submodules, `dynamics/pad-contact.js`, folds/pad rig/contact dependencies, complete face/head projection/attachment, Three.js loader internals, and caller/worker/service closure. Global implementation gate remains closed.
+
+
+## 2026-12-29 — Lower-leg, calf tissue, plantar contact and kneeling source peel-down
+
+### 查核基準與啟動順序
+
+- Numanoit `main` 在本輪開始時 live HEAD：`8c3e2557a999f96f0448d7f2039ef3cd36965d0c`；Humanoit 1.4.0 固定 pin：`b802c2a8429c640fa871c23e3491e76a5778f9f4`，recursive tree SHA：`9f87847df26956b0fce3f41dcf651f7eb47c0d71`。本輪重新檢查 Humanoit live main，與固定 pin 相同，無 source drift。
+- 按工作規則依序讀取 `WORKING_RULES.txt`、`WORK_PROMPT.txt`、`DOCUMENT_MAP.md`、`WORK_STATUS.md`，再讀取既有 `SOURCE_DECOMPOSITION_PLAN.md`、`SOURCE_LOWER_LAYER_AUDIT.md`、`SOURCE_FILE_INVENTORY.csv` 和 `BODY_RIG_POSE_DYNAMICS.md`。依 authority routing 擴充既有 §17.8，沒有另建重複 specialist file。
+- 全樹 3,097 entries、159 tree objects、2,938 blobs 不變。Inventory 起始為 112/2,938 CONTENT_VERIFIED；本輪依完整內容讀取、精確 path、Humanoit pinned blob SHA 和更新前 pending status 逐項交叉核對。
+
+### 完整讀取範圍
+
+本輪新增 41 個 source blob 全文讀取，精確 blob SHA 和分類說明均記入 `SOURCE_FILE_INVENTORY.csv`：
+
+- Lower-leg / extremities：`src/extremities/lower-leg.js`、`lower-leg-heel.js`、`foot-response.js`、`lower-leg-contours.js`、`lower-leg-motion.js`、`calf-fibres.js`、`knee-surface.js`、`knee-fold.js`、`foot-rig.js`、`pads.js`、`ankle-bridge.js`。
+- Dynamics：`src/dynamics/pad-contact.js`、`calf-load.js`、`moving-calf.js`、`calf-solid.js`、`calf-cage.js`、`calf-projection.js`、`calf-corrector.js`、`calf-material.js`、`calf-surface.js`、`tissue-basis.js`、`tissue-mesh.js`、`tissue-activity.js`、`small-system.js`、`calf-volume.js`、`plantar.js`、`calf-mechanics.js`、`calf-study.js`、`support-audit.js`、`calf-contact.js`、`body-momentum.js`、`ankle-mechanics.js`、`series-fibre.js`、`sole-samples.js`、`calf-surface-contact.js`、`kneel-contact.js`、`engine.js`。
+- Motion / application / worker：`src/motion/heel-sit.js`、`src/motion/preview-input.js`、`src/app/calf-replay.js`、`src/app/calf-replay-worker.js`。
+- 完整讀取五個 synthetic tests：`tests/extremities/lower-leg.test.mjs`、`tests/dynamics/plantar.test.mjs`、`tests/dynamics/ankle-mechanics.test.mjs`、`tests/dynamics/kneel-contact.test.mjs`、`tests/dynamics/calf-load.test.mjs`。它們只被讀取，沒有執行。
+- `src/extremities/foot-contact.js` 在先前 inventory 已是 CONTENT_VERIFIED；本輪重讀確認 wrapper 與 direct engine path 關係，不重複計數。大型 `tests/platform/foot-contact.test.mjs` 的 fetch 輸出未完整核讀，因此沒有升級該列。
+
+### Lower-layer 技術結論
+
+- `lower-leg.js` 是組合／binding layer，不是 single solver。已拆出 ankle/knee material frame、24-station radial fit、ellipse-like cross sections、static/active surface modes、triangle-area-weighted first-order volume/flux correction，以及以 `rest.positions` identity 為 WeakMap key 的兩側 binding cache。Sparse snapshots 比對局部 rest positions/joints/rotations 的原地變更；leg fit、fibre rows、volume field、stance/load solver、knee folds 和 inspector state 各有 closure lifetime。
+- `shapeCalves` 另產生 muscle core 與 padding cover，保留 underlying joints/skeleton/insertion frame；calf mass 與 calf fat 分屬不同幾何層。長度與 soleus controls 只移動指定 insertion，不是骨架 resizing。
+- `lowerLegDrive` 將相對 pitch、knee flexion、support load 及 plantar forefoot-vs-heel pressure imbalance 映射為 normalized visual muscle drivers。Source 明確聲明這些不是 force 或 EMG；不能將控制值反推為經量測校準的肌肉 activation。
+- Motion path 的 `calfStep`、`loadedCalf` 有 dt/seek/replay/undo 分支；`calfLoad` 由 foot support samples、rigid-link balance、ankle moment arms 和 muscle units 估計負載；`calfFibres` 將 regional drive/slide/extension 展開為 skin fields。這些是 Humanoit 程式中的估算模型，來源常數與生理校準未驗證。
+- 區分兩條不等價 tissue routes：editor path 的 reduced-order `calfSolid`（annular cage → tetra/tangent basis → modal projection → small dense solve → bounded nonlinear corrector → skin surface projection），與 Dynamics Lab 的 full-space `calfVolume`（`tissueMesh` full tetra/edge energy + gradient + L-BFGS/line search）。`calfMechanics`/`calfStudy` 是 optional lab wrapper，不是 editor ordinary runtime solver。
+- `calfContact` 是 cage-bound probe/obstacle constraint；`calfSurfaceContact::seatProbe` 是 triangle closest-point/barycentric clearance correction。兩者不是同一 generic collision solver。
+- `body-momentum.js` 是 Humanoit 自行實作的 whole-body rigid-link inverse dynamics，不是 Meta Momentum rig。`ankle-mechanics.js` 提供 two-link sagittal balance、ankle muscle units、moment equilibrium 和 pedal step；`series-fibre.js` 是 unilateral muscle/tendon series element。這些 model parameters 未以獨立 empirical data 驗證。
+- 足底至少有八個 manual/classic patch groups、十一個 enhanced plantar chambers，以及供 load/COP 使用的 12-zone sole samples。Enhanced plantar closure 持有 gap/centroid/depth/load/release arrays；strain 可以 recovery，但 airborne/unloaded pressure/support 必須清零。
+- `foot-rig.js` 是 manual toe/foot authoring closure；`pads.js::createToeContact` 是另一個 geometric helper。`kneel-contact.js::bindKneel` 使用 projected grid 和 lower/upper series compliance，沒有把反力回饋 rigid-body solve；seated angle-limit、Achilles bridge、standing plantar solver 亦各自獨立。
+- `engine.js` 全文以連續重疊 line ranges 讀取。可見 leg order：pre-IK removal → analytic two-link pose → joint transforms → CSR skinning → optional softness/hand contact → sole chamber/classic pad response → solved-frame `applyLowerLeg` → `finishKnees` → normals/pressure solve/output/history replacement。Capture/garment-only branches 會 bypass 部分 stages；stage ordering、branch predicates 和 history reset 是 native parity contract。
+- `calf-replay.js` / `calf-replay-worker.js` 的 worker path 只建立 cage 並計算 modal projection fit，將 mode buffers transfer 回主執行緒；並非把整個 frame dynamics 放進 worker。
+
+### Caller、test 與未完成邊界
+
+- 目前 indexed references 顯示 `applyLowerLeg` 由 frame/epic/dynamics engine、heel-sit fitting、calf mechanics 和 support audit 使用；`createFootContact` 由 seated/Footsie/capture/manual foot rig 路徑使用，而 Dynamics Engine 直接 `bindSole → createPadContact`。這是 indexed references，不是所有 indirect callback/worker/UI event callers 已完成的證明。
+- 五個已完整讀取 test files 使用 synthetic fixtures，含 lower-leg shape/flux/mirror/seek/replay/pre-IK undo、worker fallback、11-chamber plantar pressure/recovery/airborne/arch、ankle moments/COM/series fibre、kneel two-layer contact/tessellation/seat/bridge、calf load signed moment 等 regression assertions。沒有執行 tests，不能稱為 PASS，也不能視為獨立人體力學真值。
+- 尚待讀取／閉合：`src/extremities/capture.js`、`src/motion/footsie-solver.js`、`src/extremities/toe-contact.js` 與其他 toe/capture dependencies；完整 `tests/platform/foot-contact.test.mjs`；UI event → dynamic import → worker owner/cancel/error/late-result routes；biomechanics constants provenance、獨立 numerical/visual oracle。
+- 此 source batch 不代表全 Humanoit 其他 subsystem 已完成；Body/MHR、Rig/Pose/Motion、Dynamics 仍 PARTIAL。
+
+### 文件更新與驗證狀態
+
+- 擴充 `docs/source-audit/BODY_RIG_POSE_DYNAMICS.md` §§17.8.7–17.8.10；更新 `SOURCE_LOWER_LAYER_AUDIT.md` 路由、`SOURCE_DECOMPOSITION_PLAN.md`、`WORK_STATUS.md`、`SOURCE_FILE_INVENTORY.csv` 和本 log/report。
+- Inventory 嚴格升級 46 rows（41 source + 5 tests），從 112 增至 158/2,938 CONTENT_VERIFIED；2,780 blobs 保持 NOT_READ_IN_CENSUS；159/159 directories 仍 TREE_TYPE_VERIFIED。
+- `SOURCE_DECOMPOSITION_PLAN.md` §8 gate 保持 CLOSED。沒有新增 C11/HLSL/Win32/D3D/runtime/build/test implementation；沒有執行 Humanoit/Numanoit tests、compiler、build、runtime 或 benchmark；沒有下載 Humanoit/MHR model/package/assets。
