@@ -764,3 +764,132 @@ Pinned source links:
 - [AnyHair WASM adapter](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/wasm_api.cpp)
 - [AnyHair WASM build](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/build_wasm.py)
 - [AnyHair native CMake build](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/CMakeLists.txt)
+
+
+### 16.5.8 AnyHair 幾何、拓樸、空間索引、Flow 與 Geodesic 基礎層
+
+本節由 §16.5.7 的 solve-stage graph 再往下追。這批 AnyHair upstream source 固定於 \`77e1a58f20c695d42f1124364e97740c1180e09f\`。大型 translation units 已取得完整 pinned blob、完整文字與 function index；但只有本文標出的 ranges 做了逐段 semantic inspection。因此「完整 fetch」不代表「完整 semantic audit」，AnyHair native status 仍是 **PARTIAL**。
+
+#### 16.5.8.1 Data structures：先把 object surface 還原成資料與 ownership
+
+\`native/src/groom_internal.hpp\`（995 lines）是這條 pipeline 的內部 data contract。選讀的型別可分成：
+
+| Type | 實際資料／責任 | Ownership／邊界 |
+|---|---|---|
+| \`CanonicalFrame\` | origin、scale、front axis、scene/canonical unit conversion | 將 caller 的 world mesh 映射到 solver canonical frame；不是 mesh object |
+| \`MeshView\` | positions、indices、UV、normals、colors、materials 的 spans | borrowed view；不擁有 importer buffers |
+| \`CanonicalMesh\` | canonical Vec3f vertices、Triangle indices | owning vectors；是後續幾何算法的 solver-space snapshot |
+| \`FaceInfo\` | face normal、twice-area、component、classification | 每 face 的 derived data |
+| \`ManifoldTopology\` | welded vertex representative、directed half-edge twin | adjacency/cut map，與 triangle index storage 分離 |
+| \`SurfaceRef\` / \`SurfaceHit\` | face + barycentric coordinates；hit position/normal/distance | surface location，不是 duplicated world-space point ownership |
+| \`TriangleBvh\` | binary nodes、primitive order、packed leaf triangles、可選 BVH4 nodes | spatial acceleration data，依 mesh rebuild |
+| \`SurfaceCloud\` | surface samples + KD tree nodes | 用於近鄰 support queries；與 triangle BVH 的 triangle queries 不同 |
+| \`SurfaceFilter\` | normal/component/feature constraints | query policy，不是 BVH mutation |
+| \`SourceAnalysis\` | frame、mesh、faces、topology、strips、exterior/cavity BVHs、surface cloud、head/scalp/cavity/parting profiles | pipeline aggregate；不應直接移植成 opaque domain object |
+| \`FlowAndFeatures\` | per-face flow、feature IDs、links、seeds、raised regions、braid evidence | 由 source geometry/texture 建立的中間場資料 |
+| \`GeodesicField\` | per-face distance、upstream predecessor | path-routing field；不是最終 groom curve |
+| \`GroomDraft\` | lanes、roots、draft fibers、guides/render data staging | 後續 root/refinement/bake pipeline 的暫存輸入 |
+
+**去物件化結論：**需要保留的不是上述 struct 名稱，而是欄位間的 invariants：誰借用、誰擁有；哪個 index domain（vertex/face/half-edge/guide/fiber）有效；何時 mesh/frame 改動使 BVH、component、flow、geodesic 失效；哪些 derived arrays 可以重建。C API 的 caller-owned inputs、opaque output owner 與這些 internal working arrays 是三種不同 lifetime。
+
+#### 16.5.8.2 Canonical geometry 與 manifold topology
+
+\`spatial_and_manifold.cpp\`（3,691 lines）已完整 fetch，選讀了 BVH builder/query、topology、canonicalization、face measurement、front resolution、head/aperture fitting、surface cloud 與 scalp/support query ranges。
+
+1. **Canonical frame**：\`rough_frame()\` 從輸入 mesh 取 bounded deterministic sample（最多 65,536 vertices），使用 robust quantiles 估計左右/上下範圍，並以預期 head-width 比例建立 solver scale/origin；若 front axis 不明，後續 \`resolve_front()\` 才試探方向。這個 frame 是所有 mm/radius/clearance 閾值的共同單位基礎。任何移植都必須把 scene unit、canonical mm、world transform 分開，不能把裸 float 當成一致單位。
+2. **Canonical mesh**：\`canonical_mesh()\` 把 borrowed \`MeshView\` 中的 vertices 轉到 canonical frame，並建立 owning triangle array；\`measure_faces()\` 以 cross product 計算 face normal/area，將幾何退化面分開標記。
+3. **Front/head resolution**：\`resolve_front()\` 以候選 cardinal directions、角度／仰角／左右偏移 ray probes 比較可觀察的 escape/opening，再依 confidence 判定；不夠明確會回報 ambiguous-front error，而不是任意猜方向。若需修正 canonical orientation，vertices、faces 與 spatial indices 必須一致更新／重建。\`fit_head()\` 再由多方位 rays 擬合 head ellipsoid，提供 skull radius、center 等尺度參考。
+4. **Aperture/cavity**：\`classify_aperture()\` 以 frontal grid probes 結合來源顏色／明暗與眉、唇、額部幾何線索，分辨 face opening、cavity/mannequin 面與可作外部支撐的 surface。這不是單純對 input normals 做 front/backface culling。
+5. **Manifold topology**：\`topology()\` 先依完全相同的 canonical coordinates 建 exact welded-vertex representatives；near-coincident vertices 不會自動 weld。對每個 directed half-edge 排序其 undirected endpoint pair，只有恰好兩個 non-degenerate incidents、方向相反，而且兩面都分類為 exterior 時才建立 reciprocal twin。Boundary、non-manifold、多於兩個 incidents、same-wound、interior/cavity edges 都保留為 cut。這份 twin table 是 flow smoothing、triangle crossing、geodesic、strand tracing 共用的拓樸契約。
+6. **Support cloud**：\`make_cloud()\` 對 surface samples 建 KD tree，以 alternating axis median partition 建立近鄰索引；用途是點／局部 support 查詢，不取代 triangle ray/nearest-hit BVH。
+
+#### 16.5.8.3 BVH 是一組可拆分的空間 primitive，不是一個 generic Mesh class
+
+\`make_bvh()\` 先為每個 selected triangle 建 primitive AABB/center，再按當前節點 center extent 最大軸建立 12-bin SAH histogram。prefix/suffix bounds 估算切分 cost；通常 leaf target 為 6 triangles，深度上限 56。小節點若 split cost 不優於 leaf cost 會停止；partition 無效或深層嚴重偏斜時用 deterministic axis/face tie-break 的 median \`nth_element\` fallback。這是 build-time partition policy，並非 exact optimal SAH solver。
+
+建立 binary BVH 後，\`build_bvh4()\` 將其展開成最多四個 child slots 的 wide nodes，優先將 bounds surface area 最大的 internal child 展開。query side 同時保留 binary path 與 wide path。BVH4 的 box-distance/ray-entry kernels 有 SSE2、NEON 與 scalar fallback；SIMD 是 acceleration implementation，不應改變 geometric predicates。
+
+目前讀到的主要 query primitives：
+- AABB point-distance lower bound、ray slab clipping（對 zero direction 與 reciprocal overflow 避免 \`0 * infinity\`）、near-first child traversal。
+- Triangle ray intersection，回傳 \`SurfaceRef\` barycentric weights、position、unit normal、distance；可 ignore source face。
+- Closest point on triangle 的七個 Voronoi regions（vertex、edge、interior），以預先計算 edges 降低 per-triangle work。
+- \`nearest_exterior()\`、\`has_exterior_within()\` 以 \`SurfaceFilter\` 套用 component/feature/normal constraints；\`source_span_supported()\` 與 \`scalp_approach_supported()\` 把單點 query 延伸成線段 support checks。
+- Filtered tree 會移除不符合的 leaves、重算 tight bounds、壓縮空 subtree，再重建 BVH4。
+
+這些 primitives 的結果並非純粹「碰撞」：它們同時支援 source classification、scalp root projection、cavity clear、path continuity、head/garment barrier 與 root eligibility。移植時應先定義每種 query 的 semantics（distance 是 squared/linear、normal 是 geometric/outward、filter 是 inclusive/exclusive、tie-break 是否 deterministic），再選 acceleration structure；不能讓 SIMD traversal 直接成為 domain API。
+
+#### 16.5.8.4 Flow field 與 feature evidence
+
+\`flow_and_features.cpp\`（1,770 lines）已完整 fetch，選讀 texture, tensor, flow initialization/smoothing, feature classification, islands/branch evidence ranges。
+
+- **Texture sampling**：先處理 wrap addressing、UV interpolation、texture encoding/linearization、material index 與 base color/opacity。texture map 會按 material reference 去重，依 face/texture budget 選 resolution。
+- **Structure tensor**：\`make_tensor()\` 將來源 texture resample 到 bounded resolution，area-average source texels，計算 texture derivatives 與 2D structure tensor \((dx^2, dx\,dy, dy^2)\)，以 energy percentile 正規化後做 separable horizontal/vertical Gaussian smoothing。它把 painted flow direction 轉成可查詢的 local orientation evidence；不是把 texture RGB 當成直接的 tangent vector。
+- **Per-face direction evidence**：\`initialize_flow()\` 對 exterior triangles 結合 curvature-derived line、texture tensor line、geometry fallback（roof/whorl/updo）及 optional neural prior。當 curvature/texture 已有高可信線索時會降低 prior influence。它先以 twin、fold/sharp-facing、part crossing、prior cut probability 建 edge cuts，再做 3 passes tangent smoothing；跨面 smoothing 使用 hinge transport，並依 coherence/unoriented angle agreement 加權。
+- **Macro features**：\`describe_pieces()\`、\`detect_updo_bun()\`、\`find_raised_stems()\`、\`find_connected_crests()\` 與 \`classify_feature()\` 把 local per-face field 聚合為 connected geometric pieces、updo/raised structures、bang/cheek/ahoge 等 feature evidence。
+- **Branch evidence**：後段以 deterministic union-find/island aggregation 分析不同 height bands、counter-winding、normal/axis alignment 與 repeated bulges，產生 braid/plait section evidence。這些證據會供後續 lane/structural lock routing 使用；不應把 feature label 當成 input mesh 的原生 metadata。
+
+因此這一層至少要拆為 texture decode/wrap、UV/material lookup、derivative/structure tensor、curvature direction、field fusion、hinge transport、edge-cut policy、component aggregation、feature predicates。這些是不同數值 kernel 和 policy，並不是一個 \`FlowSolver\` 可以概括的黑盒。
+
+#### 16.5.8.5 Face-geodesic field、surface tracing 與 core routing
+
+\`geodesic_and_clumps.cpp\`（3,786 lines）已完整 fetch；本輪語義檢視 \`solve_geodesic()\`、部分 \`trace_arm()\`、posterior lane、cavity/core query 與 \`scalp_route()\` ranges。
+
+\`solve_geodesic()\` 的 graph node 是 active face，不是 vertex。邊主要來自允許通過的 twin/neighbor adjacency，另可加入已驗證的 flow links；raised regions 有額外限制。多個 crown seeds 以 priority queue 執行 Dijkstra。基本 neighbor cost 為 center-to-center distance，再乘以 flow coherence 與方向偏離權重；bang fringe 有額外 upward/sideways penalty。relax 時使用 \`nextafter\` 保證浮點 distance 嚴格遞增。對 cut-off 後沒有 crown seed 的 connected component，先以 BFS 找最接近 crown 的 proximal face，再要求 scalp pin projection 與 scalp-approach support 通過，才建立新 seed。最後沿 topological twin/validated link 擴張 upstream reachability，並由 \`connect_core_islands()\` 處理 separated core lobes。
+
+\`trace_arm()\` 不是在 vertex graph 上追 predecessor，而是在 triangle interior 以 barycentric coordinates 穿越真實 edge/hinge：計算三個 barycentric weights 沿 heading 的 derivative，選最先到達的 edge，保留精確 crossing fraction，再用 twin/flow compatibility 進入相鄰 triangle。沿途有 parting/cavity cut、return-to-prior-stroke、crown potential reversal、axial tip return 與有限 handoff probes。這些規則阻止幾何上近的兩個 surface locations 被不受支撐的直線 chord 接起來。
+
+\`scalp_route()\` 由 geodesic upstream face chain 還原 supported core path；遇到不安全的粗 chord 時遞迴細分 face chain，或嘗試 measured shallow/hinge/bypass stations，每一段都重新驗證 scalp approach/cavity constraints。最後才投影 scalp pin、縮減不必要 stations 和 round interior corners。這說明 path result 不只是 Dijkstra predecessors：它還是一組具幾何與拓樸證據的 supported route。
+
+#### 16.5.8.6 Root eligibility 不等同 surface collision
+
+\`explicit_root_support.hpp\` 僅宣告兩個 root-specific predicates，實作位於 \`strand_root_fitting.cpp\`，並在 \`precision_postpass.cpp\` 多處使用：
+
+- \`cranial_follicle()\` 根據 canonical head frame、back/side/nape flare allowance 與 nearby scalp evidence，判斷 root 是否屬於允許的 cranial/nape follicle region。它排除不適合的 face/neck/side roots，並非一般最近表面距離。
+- \`supported_lower_launch()\` 檢查低於 head-center threshold 的 launch prefix；累積低位 path travel，必要時沿線以 bounded pitch 重新 query scalp/exterior support，或檢查 distal tube enclosure。它避免頸部／nape 的兩個遠端面只因空間相近就被 chord 跨接。
+
+\`precision_postpass.cpp\` 會在 authored scalp pin / root tube clearance 與 final postpass 再檢查這些條件。這兩個 predicate 應維持為明確 domain rule，不能合併進 BVH nearest distance 或一般 collision margin。
+
+#### 16.5.8.7 Cards boundary：shared helper 不等於 Humanoit importer dependency
+
+\`structural_evidence.cpp\`（398 lines）與 header 已完整讀取。它包含 \`structural_guide()\`、\`card_root_underlap()\`、\`structural_station()\`、\`probe_structural_section()\`、\`probe_structural_hem()\` 等 helper；多數 downstream callers 位於 card_v2_common/card_realistic/card_wlr branches。Cards v2 API 在 \`wasm_api.cpp\` 透過獨立 \`mtg_wasm_solve_cards_v2()\` 與 cards accessors 暴露，且由 \`MTG_BUILD_CARDS_V2\` 控制。Humanoit pinned \`solver-worker.js\` 只呼叫 mesh-to-groom \`mtg_wasm_solve\` 與 \`mtg_wasm_pack_gpu\`，未發現 cards export call。
+
+因此 Cards path **不是目前已確認的 Humanoit mesh-import consumer**；但 AnyHair 自己的 build 包含 Cards translation units、另一組 C/WASM exports，並有獨立測試。除非 Humanoit whole-tree consumer closure 與產品 scope 證明無其他入口，不能從 AnyHair 整體 audit 中刪除。反過來，也不能因 build_wasm.py 編入 Cards 就把它當成 mesh-to-groom solver 的必要部分。
+
+#### 16.5.8.8 Test evidence 分級
+
+本輪重新讀取／建立 function index 的 AnyHair pinned tests：
+
+| Test | SHA | 實際證據類型 | 目前可以支持的結論 |
+|---|---|---|---|
+| \`tests/test_front_auto_bvh4.py\` | \`9d50baa4a83c255dbdd3132b93e7e66812c1d182\` | synthetic two-wall wig integration regression | AUTO frame 與多個 explicit cardinal runs 的 output parity、head clearance、pole/thread determinism；不是對所有 BVH queries 的獨立 unit oracle |
+| \`tests/test_prefab_scalp.py\` | \`15b183b81abef75bfa303869478f1867735239cd\` | Blender asset / scalp geometry integration | scalp surface topology、mask/UV/orientation、clearance 等真實資產契約；依賴 Blender fixture，不是 pure kernel oracle |
+| \`tests/test_groom_contracts.py\` | \`676012c3476dd82958fa12a751c3cd39f94f2da7\` | ABI/layout、AST/source contract、selected geometry regression | struct sizes/offsets、configuration mapping、curve chord/gather and shader-control contracts；部分測試驗證 source spelling，不等同 runtime behavior |
+| \`tests/test_cards_contract.py\` | \`f3f2f2bf92cec8b3e0c13d48c87a3796f39b853d\` | Cards v2 ABI and output geometry regression | card output budgets、normals/tangents/UV/ribbons/atlas metrics；屬 Cards branch |
+| \`tests/test_hair_card_strands.py\` | \`d3555f26f5818e6094d18859f53baf619e1b9720\` | card strand/render payload regression | embedded bangs、curved strips、painted wisps、texture alpha、transparent ordering；屬 Cards/renderer |
+| \`tests/test_cli_contract.py\` | \`489824e3779bc4a5fc7f742422e51b6e9553790f\` | Python CLI/filesystem/schema integration | CLI commands、path alias、dry-run、export and end-to-end orchestration，不是 native geometric kernel oracle |
+| \`tests/test_facial_groom.py\` | \`397689228de912142f3485adf0b006ba558fa5ac\` | facial-groom integration and ABI contract | facial branch 的 geometry, curve, visibility and output contracts；不能直接等同 Humanoit head-hair import expectations |
+
+以上測試均只讀取／建立 index，沒有執行。當前缺少的 independent oracle 至少包括：reference nearest-triangle exhaustive scan vs BVH；BVH4/SIMD vs scalar traversal parity；half-edge twin truth-table fixtures；structure tensor analytical gradients；hinge transport invariants；small planar mesh Dijkstra exact result；barycentric triangle crossing exact edge fraction；scalp-approach/cavity segment analytic fixtures；root support threshold boundary fixtures。這些應先作設計與預期值推導，並非現在建立 executable tests（§8 尚未放行）。
+
+#### 16.5.8.9 已讀程度與剩餘工作
+
+| Source | Pinned SHA | 本輪讀取程度 |
+|---|---|---|
+| \`groom_internal.hpp\` | \`6b012029c6385b79d412d2486526bc8b8daf1d18\` | 全檔 fetch；selected type definitions semantically inspected |
+| \`spatial_and_manifold.cpp\` | \`ce80be7f81920715fb5f17ff5c8da1e978a82ed1\` | 全檔 fetch/function index；BVH build/query、topology、frame/front/head/cavity/scalp ranges inspected |
+| \`flow_and_features.cpp\` | \`88016383d0d9fdf33a6da4d00beea36350a9bb89\` | 全檔 fetch/function index；texture/tensor/flow smoothing/feature/branch ranges inspected |
+| \`geodesic_and_clumps.cpp\` | \`f359f646a45a8f89879f864d94cb022ffb884c2e\` | 全檔 fetch/function index；Dijkstra、trace arm、posterior lane、cavity/core/scalp route ranges inspected |
+| \`structural_evidence.cpp\` / \`.hpp\` | \`349e32d143906fa37663a807df5cf981a930a215\` / \`23bb43682fae07ebe75217a27146d8d38c4d046e\` | 全檔讀取；Card/structural consumers partially mapped |
+| \`explicit_root_support.hpp\` | \`b84b309ccf036ca22d121241eb12d51a8cbd1bd7\` | 全檔讀取；兩個 implementations 及 callers 讀 selected ranges |
+| \`strand_root_fitting.cpp\` / \`precision_postpass.cpp\` | \`22a5332d167c60d784b9e7c940748238a1009a37\` / \`0f6b05f07cce4d7465036daa2fe679e4215b9850\` | 全檔 fetch/function index；selected root-support and postpass ranges inspected |
+
+Remaining native audit must read the above large files end-to-end semantically, then continue \`strand_rooting.cpp\`、\`precision_edits.cpp\`、\`precision_curve_refiner.cpp\`、\`facial_hair.cpp\` 與其 headers/helpers；補齊 scalar/SIMD differences、allocation/exception paths、thread scheduling、data invariants、all API consumers、native regression tests 與 independent numeric oracles。Do not treat these initial layers as completion of AnyHair or Humanoit.
+
+Pinned source links:
+- [internal data contracts](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/groom_internal.hpp)
+- [spatial and manifold primitives](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/spatial_and_manifold.cpp)
+- [flow and feature field](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/flow_and_features.cpp)
+- [geodesic and clump routing](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/geodesic_and_clumps.cpp)
+- [structural evidence helpers](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/structural_evidence.cpp)
+- [explicit root support predicates](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/explicit_root_support.hpp)
+- [front/BVH4 regression test](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/tests/test_front_auto_bvh4.py)
