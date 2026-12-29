@@ -438,3 +438,164 @@ Remaining Hair closure:
 6. 為 numeric kernels 建立獨立可手算 fixture / oracle；目前 Humanoit tests 僅讀取，未執行。
 
 本節提升的是 27 個指定 Humanoit blobs 的 content verification 與 Hair 局部 source trace，不是 Hair SOURCE-TRACED，也不是整個 Humanoit audit 完成。Global implementation-readiness gate 仍 CLOSED。
+
+
+### 16.5.6 主視窗 Strands renderer、adaptive preview、GPU span reconstruction 與 lifecycle
+
+本節把主視窗 strands() 路徑與既有 §16.3–§16.5 的 lock renderer、guide authoring、dense dynamics 分開。Humanoit 固定基準仍為 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4。本節新讀取 18 個 runtime blobs 與 7 個 test blobs，逐一比對 pinned blob SHA。測試僅讀取，沒有執行。這是 renderer/worker slice 的 source-level decomposition，不代表 Hair workflow 已 SOURCE-TRACED。
+
+#### 16.5.6.1 已完整讀取的 source 與 test
+
+**Runtime source（18）**
+
+| Source | Pinned blob SHA | Source-level boundary |
+|---|---|---|
+| src/hair-studio/render.js | 7ca6d7654b57bb812fbe4fa8f2c5a4f56e0a5de1 | strands() composition/resource owner；ordinary/shared ribbons、fine strands、CPU order、shader、motion/contact/surface、preview/lookahead 與 suspend/resume |
+| src/hair-studio/strand-spans.js | 8224b476be4359230cdd19c4d3d0f6dc604bddd3 | cubic span subdivision、minimax pattern table、per-camera depth order、atlas |
+| src/hair-studio/strand-preview.js | 94494d63010f3ce2e9c1b359cc1fb730f29bf3a4 | adaptive viewport preview controller、view cache、generation/reply validation、Worker lifecycle |
+| src/hair-studio/strand-preview-worker.js | fab3245364d4edaf0b3487ffb97f639adbcbf1d0 | private preview snapshot、body/scalp/contact preparation、orbit/portrait/moving visibility plans |
+| src/hair-studio/strand-lookahead.js | b9e4d577be75e3f56f53df4fcf3789a8498d58b6 | playback depth-sort prefetch、ticket validation、transfer-buffer recycling |
+| src/hair-studio/strand-order-worker.js | bf344decdfe9832c4cdb55e4c1d4a1a88dcc6222 | playback sorting Worker endpoint |
+| src/hair-studio/strand-budget.js | 22543b539960aeee1f1e6fe4662899b05aa35bbe | viewport density scaling、span quotas、group transitions |
+| src/hair-studio/strand-preview-order.js | f2e36b372ffe32a38dc3811b83c646c97f532700 | initial spans、256-group transition、depth-bin sort、index texture |
+| src/hair-studio/strand-reduction.js | 406ebda4d4e0e48b77d92929bda147719dec6a2f | projected Hermite samples、visibility-weighted subdivision reduction、portrait/moving plans |
+| src/hair-studio/strand-visibility.js | f4b4a9405ae04c1930a89ced5c2fc424992f060a | view frame、opaque-body raster occlusion、front-to-back transmission、26-direction angular visibility |
+| src/hair-studio/strand-detail.js | bb1314cbe90ff032c3ea79039110c88a3f76519a | fine-strand texture layout、geometry setup、root/finish uniforms、GLSL strand reconstruction and shading |
+| src/hair-studio/strand-light.js | 197914ed034fd96095db302b4005cec1939bb3f2 | density-volume → RGBA8 light/transmittance/tilt bake |
+| src/hair-studio/locks/optics.js | d2c9706e44ef4822595c93f06c9c03bb32b5e485 | shared densityGrid() voxel splat and separate lock-only bakeOptics() |
+| src/hair-studio/root-pigment.js | e8930b4f65d140a62f5eff47f2b3d58a3a6f11e4 | root-length units, CPU/GLSL pigment semantics; additional packed lock/portrait pigment representations |
+| src/hair-studio/guide-width.js | 18a4dd069d43a7e347115a2f28b8086a77296877 | guide width percentage, copy-on-write editing; separate lock-width encoding helper |
+| src/hair-studio/headwear.js | f5d4dfe0c84e78d2a37037e53261c3a2a30d0c5a | beanie fit parameters and shader-side scalp/nape clearance |
+| src/studio/rig-light.js | b30ba0affee46e210fd0189bd67227aa2323938e | studio light rig and key-light direction adapter consumed by renderer |
+| src/hair-studio/mannequin.js | 3294cd473f4137787469fd6aa47fa9193a5866bb | mannequin mesh and temporary portrait/thumbnail render adapter |
+
+**Test source（7；全部讀取，未執行）**
+
+| Test | Pinned blob SHA | Inspected assertions / boundary |
+|---|---|---|
+| tests/hair-studio/strand-detail.test.mjs | 1ffb067b2a9dc01fcf2742c126059e46b0dd4f03 | root units、texture channels、span endpoints、trim/width、light bake、contact offsets、mode switch、suspend/resume |
+| tests/hair-studio/strand-preview.test.mjs | f2b86a0cbf997a60baa3b70831f4eacc32490841 | adaptive budget、initial coverage、body occlusion、span reduction、group transition、fractional depth sort、viewport/Worker behavior |
+| tests/hair-studio/strand-preview-worker.test.mjs | c2e9a07fd0333abd8399ebde4a1bfbd8e7761346 | worker settings update vs fresh worker、rest-position cache equivalence、generation filtering、worker reuse/disposal |
+| tests/hair-studio/strand-lookahead.test.mjs | c8de65c53d031a1cc83985ec916741c41340f496 | prefetched sort vs direct sort、stale view/plan/ticket rejection、transfer-buffer ownership |
+| tests/hair-studio/strand-playback.test.mjs | 86dcfd9f429939c945290274b6fea4c47ab35acf | dense/compact contact directory equivalence、frame-buffer reuse、contact modes、tint masks、ribbon/motion behavior |
+| tests/hair-studio/strand-suspension.test.mjs | 197516d690b3792726bb2c71cc49b5a5cefbe772 | resource release exactly once、live paint/contact/tint through suspend、resume reconstruction、orbit order and thumbnail failure cleanup |
+| tests/hair-studio/guide-width.test.mjs | b2c6257d91578fa96ba806266791e6241d82b22c | percentage validation/copy-on-write、archive/GLB/portrait/Runtime paths、motion recipe independence、shared/fine/Hybrid width bindings |
+
+#### 16.5.6.2 入口與 caller chain
+
+目前可觀察的主路徑為：
+
+- studio/figure.js composition root
+- hair-studio/panel.js editor/UI lifecycle
+- hair-studio/index.js::hairStudio(body,parent)
+- hair-studio/render.js::strands(...)
+- sharedRibbon / ribbons / ribbonOrder，或 detailGeometry / strandOrder
+- strandPreview → strand-preview-worker.js
+- strandLookahead → strand-order-worker.js
+- mesh.onBeforeRender / onAfterRender
+- suspend / resume / dispose
+
+src/hair-studio/index.js 是目前確認的 production factory caller；其中把 strands() 的 paint、update、useContact、useSurface、prepareOrder、suspend、resume 等方法接回 hair-studio controller。Brush/edit 路徑更新 guide/fiber buffers 後會呼叫 paint/update；motion playback 將 frame motion/contact 交給 renderer；thumbnail 的 hairThumbnail() 暫時 resume view、借用 portrait order，最後恢復原狀。Tests 另外直接建構 strands()。本次尚未完成 panel/editor 所有間接 event/callback、其他 scene/stage consumer 與所有 export/reader 的閉合，因此不得把此 caller chain 說成完整。
+
+strands() 並不是單純的 Hair domain object。它是把以下責任放在同一 closure 的 renderer coordinator：持有現有 fitted fiber view、選擇 draw representation、建立 GPU resources、每幀排序、維護 Worker、更新 shader uniforms、暫時借用 portrait draw state、以及控制 GPU resource suspension/disposal。native 分解應分出 caller-owned groom/fiber data、pure CPU kernels、renderer upload/command adapter、asynchronous preview job、playback prefetch job 和 renderer resource owner；不應照抄一個 HairRenderer class 再把 Three.js types 逐一換名。
+
+#### 16.5.6.3 Draw representation 與 cubic span kernel
+
+render.js 具有至少三種不可混同的 representation：
+
+1. **Ordinary ribbons**：以來源 knot/guide data 建 ribbon geometry，ribbonOrder() 依 camera/motion 做 CPU depth ordering；這條路徑沒有 detailed span texture reconstruction。
+2. **Shared ribbons**：多 fiber 共用 ribbon geometry/中心資料，保留各 fiber 的 ID、shade、width 等 attributes；camera far/wide 路徑可切換 draw density/order。它和 per-fiber ribbons 是不同 geometry layout。
+3. **Fine strands**：detailGeometry() 建立細 strand textures，strandOrder() 先對每段 cubic path 自適應切 span，再依 view 排序；GPU shader 依 span descriptors 重建 curve positions/tangents、trim/time、width/taper、motion/contact 與 shading。
+
+strand-spans.js 的 base curve 有 N=24 個 stations，每個 knot interval 以 12 個 phase units 表示。它不是固定每段切 12 份，而是先用 cubic Hermite curve 的 curvature/error shape 建立 pattern lookup，再選 1–12 個子 span。source 註解把 cubic 的 midpoint deviation 寫成 (t-s)^2(E+H(s+t-1))，並以 midpoint 與兩個 quarter samples 的最大偏差做 minimax cost；dynamic tolerance 再依 segment length、crown height 與 exposed lift 調整。每 fiber 的平均 subdivision target 為 3；超過 budget 時由高 subdivision count 開始逐級降低。這個選擇器與後續 depth sort 是兩個不同運算。
+
+strandOrder() 對每個 span 的 midpoint depth 建 8192 個 depth bins，另以 inner/outer layer bit 分開排序；使用 counting-sort prefix offsets，再將 descriptors 寫入 near/far integer texture。camera 旋轉時，depth 需同時計入 rest knot、guide motion、fractional trim time 和 garment/body contact offset。對 unchanged view，order 可以沿用；wide/playback path 另有 skip policy。此處是 renderer scheduling/data layout，不是可持久化的 groom schema。
+
+**Numanoit representation policy：**Humanoit 的 span descriptor、bend components、depth/layer key、contact texture byte 與部分 lock pigment/width float tricks 均屬 transient encoding / GPU adapter representation。Numanoit 明確排除 specialized bit-packing、quantization-for-size 與壓縮；不可照搬 uint32 descriptor packing 或把多欄資料藏入 float ID。若這個演算法經 gate 核准，native CPU contract 應使用明確的 fiber index、knot index、phase start、phase end/step、layer、bend vector、depth、group range 等普通 typed fields / arrays；GPU upload layout 是另一份 renderer contract，必須說明轉換、精度和同步，不得把 GPU codec 當作 authoritative project data。
+
+#### 16.5.6.4 Adaptive preview：visibility 與 LOD 是第二套演算法
+
+strandPreview() 只在符合 canReduce(order)、adaptive settings、viewport 與 Worker 條件時建立。它把本次 fitted groom 的必要輸入複製成 worker 私有 snapshot；Worker 先將 body positions 轉到 rest actor frame，再建 scalp/contact samplers。每次 camera direction/scale 變動時產生新的 view-dependent plan，而不是改寫來源 fibers.out、guide IDs、trim 或 fit。
+
+Preview reduction 的主序列為：
+
+source fiber/path + guide finish + body/scalp/contact snapshot
+→ projectStrands（Hermite samples、trim、width、root/tip profile）
+→ viewAxes
+→ rasterBody（opaque body only）
+→ visibility / angularVisibility
+→ reduceStrands（visibility-weighted recursive split selection）
+→ previewOrder / strandTransition
+→ depth sort and GPU span/index upload
+
+visibility() 先以 body triangle rasterization 建 screen-space depth grid，再由 front-to-back segment order 累積 hair transmission；只有當 grid 四角都能證明被 body occlude 才剔除，並保留 margin。這條路徑 rasterize opaque body，不能據此推論 garment occlusion 已納入。Fast-turn angularVisibility() 由 fitted extinction volume 對 26 個 lattice directions 累積 transmission，再估計 hair visibility；它不是逐 camera 的精確 raster visibility。
+
+reduceStrands() 把 geometric chord deviation、pigment/width feature error、arc spacing 與 visibility weight 組成 split score；遞迴選最高分 sample，然後 quickselect 決定符合 span budget 的 cut threshold。輸出 span descriptors、centers 和 group ranges。Portrait plan 與 moving plan 的 budget/threshold/bias 不同，不能當作同一個 static LOD factor。初始 draw plan 在 20,000 fibers 時仍先覆蓋每根 fiber 從 root 到 tip；後續再按 view 建 reduced plan。256 個 interleaved fiber groups 讓 plan transition 逐組切換，避免部分 fiber 被拆斷，並控制切換時的 draw count。
+
+strand-preview.js 與 strand-lookahead.js 雖都建立 Worker，工作完全不同：
+- **Preview worker**：計算 view visibility/LOD plans；以 generation ID 丟棄舊設定回覆；同一 fit 共用 worker；新 settings 可更新 worker snapshot 中 mutable fields；失敗時回退 full detail。
+- **Lookahead worker**：播放前預算下一個 sample 的 depth ordering；使用 ticket（camera axis）、plan identity、transition 狀態作 consume gate；result 不符合就 miss 並讓主執行緒照常 sort；worker failure 回退同步 sorting。
+
+兩條 Worker 的 buffer ownership、cancel/failure、request coalescing、generation/ticket 語意不能合併成一個 generic worker manager。Transferable buffers 在交給 Worker 後會 detach；回收時必須明確記錄 owner，不能讓 live motion/contact texture 與 worker 同時以為自己擁有同一段可寫記憶體。
+
+#### 16.5.6.5 Texture/geometry layout、lighting 與其他 adapter
+
+strand-detail.js::detailGeometry() 將 source fibers 轉成以下 GPU data maps（dimensions 依 fiber count / row padding 計算）：
+- fiberPath：RGBA float per station，XYZ rest position + cumulative rest arc length；
+- fiberInfo：RGBA float per fiber，guide ID、shade seed/value、accent/dye weight、signed total length（符號另標示 undercoat/fine-wisp 類別）；
+- optional fiberShape：RG float per station，source trim/time coordinate 與 per-knot width；
+- rootLengths：兩 row per guide，root regrowth length（metres）和 guide width ratio；
+- extinction：3D RGBA texture，來自 strand density volume 與 bakeStrandLight()，用於 optical depth / sky depth / bent-light direction；
+- orderedSpans / spanIndices：per-view draw-order descriptors / indirection。
+
+細節 shader 使用這些 maps 取相鄰 knot、建立 chord-scaled Hermite tangent，計算曲線 position、axis、arc distance、tip/root fade、fiber width、motion/contact displacement、pigment/root regrowth 和 light response。這份 source 已把 GPU attribute fetch、integer texture、3D texture、vertex/fragment shader 職責標出；但完整 shader consumer、所有 material variants、D3D11 resource format/support、sampler limits、upload/synchronization 與 output consumers 仍須和 renderer specialist audit 合併查完。Three.js texture layout 不能直接假定可一對一映射 D3D11。
+
+locks/optics.js::densityGrid() 是 main fine-strand renderer 目前直接共用的 lower-level voxel splat primitive：依 curve segment length 將 optical mass trilinearly 分配到相鄰 8 voxels，輸出 Float32 volume、dimensions、origin 和 reciprocal cell scale。其同檔 bakeOptics() 則是 lock renderer 的 per-lock normal/binormal visibility/sheen bake；不可因共享一個檔案就把整個 lock bake 視作 main strands() caller。
+
+strand-light.js::bakeStrandLight() 把 Float32 density volume 轉為 RGBA8：R 儲 optical mass、G 儲沿 fitted light direction 的 accumulated depth、BA 以 128 為 neutral 編碼兩個 tilt/gradient components。shader 在 runtime 取樣同一 volume 做 transmittance 與 bent-light response。此 RGBA8 是 renderer texture bake，不是 native persistent data format。
+
+root-pigment.js 的 source root length 以 millimetres 儲存，rootLength() clamp 至 0–120 mm 後轉 metres；GLSL hairGrowth() 沿 rest-curve arc distance 做 per-guide/per-fiber onset variation，hairPigment() 以 log/optical-density interpolation 混合 root dye 和 end pigment。CPU pigmentSampler() 是另外的 CPU counterpart，但需逐一核對其 seed/threshold 是否與 shader 完全一致，不能只因函式名稱相近就宣稱 parity。guide-width.js 的 width 是百分比，預設 100%；copy-on-write 更新只保留非預設 array，所有恢復 100% 後刪除欄位。這是 groom setting contract；其 packLockWidth() 和 root-pigment.js::packDye() 是不同 lock/portrait paths 的 transient encoding，不納入 Numanoit native data contract。
+
+headwear.js 提供 beanie fit parameters 及 fitToScalp() shader adjustment；rig-light.js 產生 studio key/fill/rim/ambient/light positions，renderer 用 keyVector() 得到 strand shading direction。這兩者是 garment/scene/material adapters，不是 strand generation kernel。它們的 downstream callers 與 material insertion points 尚須與 renderer specialist audit 完整閉合。
+
+mannequin.js::hairThumbnail() 暫時 resume 已 suspended 的 hair view，clone material（共享非 motion texture sources）、建立 neutral mannequin/light/camera/target，借用 withPortraitOrder() 畫出 neutral portrait，再 readback 到 canvas JPEG；finally 還原 renderer target 並釋放 temporary target/bust/material/motion。這是 thumbnail/render adapter，並非 hair asset source 或 project format writer。讀取失敗時依靠 finally 清理；test source 有覆蓋，但本輪沒有執行。
+
+#### 16.5.6.6 去物件化後應明確拆開的 state 與 ownership
+
+strands() closure 目前至少隱藏以下不同 lifetime，後續 native design 必須逐項指定 owner、mutability、thread 與 release point：
+
+| State / resource | 語意 owner | 更新 / 失效事件 | 不應混在一起的責任 |
+|---|---|---|---|
+| fitted fiber arrays（positions/IDs/times/widths/shade） | hair authoring/fit pipeline | authoring、trim、import、refit | authoritative groom data 與 GPU draw cache |
+| guide motion texture + rest version | motion/playback owner；renderer 持有 GPU mirror | sample update/reset/clip switch | playback time、preview worker snapshot、rest curve |
+| scalp/body/contact fields | body/wardrobe/contact producers；renderer/worker 分別持有 read snapshot | fit/contact/body changes | CPU contact solver、viewport surface collision、GPU drape correction |
+| geometry/material/texture maps | renderer resource owner | strand mode/detail changes、suspend/resume/dispose | persistent project state、CPU algorithm buffers |
+| ordered spans / near-far atlas / index map | per-camera draw-order owner | camera, motion, contact, width/trim, LOD changes | source knot order and authoritative fiber identity |
+| preview worker + generation | one visible fitted view | settings invalidation, suspension, disposal, worker failure | playback lookahead worker and its ticket |
+| lookahead worker + ticket/result | playback prefetch owner | next frame, direction/plan change, consume, failure | preview worker generation |
+| borrowed portrait draw state | thumbnail call scope | enter/exit/failure | active viewport order and motion/contact state |
+
+suspend() 的目的不是把 Hair domain object 停用，而是 release preview worker / lookahead / GPU order/detail resources、dispose geometry，並 detach geometry attributes/index 以避免 cached render lists 仍保留 CPU backing arrays；仍需保留 fitted fibers、motion、guide edits 與可重建 state。resume() 重建 geometry/order，dispose() 才是 terminal cleanup。Thumbnail 的 portrait borrowing 另有 try/finally restore，不能與 view suspension 混同。未來 C11 不應以一個 opaque struct 同時持有 immutable input、mutable playback state、GPU handles 和 worker ticket；應拆成 plain data views、owner-managed allocations、renderer handles 與 explicit job-state records。
+
+#### 16.5.6.7 尚未閉合與下一步
+
+1. **Callers**：目前已確認 hair-studio/index.js 直接建立主 view，並抽查 figure/panel、brush/edit、motion、thumbnail 和 test consumers；仍須逐個閉合 UI commands、其他 scene/portrait/game renderer、dynamic import、export/package/GLB/Alembic consumers 與所有 resource failure paths。
+2. **GPU**：雖已完整讀取主 strand renderer 與 detail GLSL，仍未完整讀取/分類整個 Humanoit 的 shader/material/pass tree；需核對所有 shader insertion points、texture capabilities、CPU upload layouts、render ordering、shadow/depth consumers 和 Three.js r181 implementation behavior，再建立 D3D11 mapping。Shader source read 不等於 GPU pipeline 全部 trace。
+3. **Persistent formats**：仍需追 HAI versions、GLB extensions、project/library/import/export/thumbnail/published portrait/runtime readers/writers/migrations；將 source schema 與 renderer-only atlas/texture encoding 分開，並依 Numanoit no-compression/no-packed-storage 規則作明確 REIMPLEMENT/EXCLUDE 判斷。
+4. **Tests/oracles**：本輪七個 tests 完整讀取但未執行；其 assertions 多數是 source regression tests，部分依賴 mocks/Three.js internals，不能直接充當獨立數值 oracle。仍需由手算 cubic/Hermite/voxel splat/counting sort/visibility fixtures 建立 independent expected outputs，並列出 degenerate/NaN/out-of-bounds/large-budget/Worker stale/error/lost-context cases。
+5. **AnyHair**：主 strand renderer 不是 AnyHair solver；AnyHair 仍須按 §16.5.3–§16.5.5 對 pinned C++20 translation units、helpers、SIMD/scalar code、threading、exceptions/allocation/free、WASM differences 和 independent tests 逐檔完整追完。不可因這輪 renderer 完整讀取而宣稱 AnyHair 完成。
+6. **Rights/toolchain**：Humanoit Native-Web.txt 仍未完整讀取；third-party Three.js/GLSL/build toolchain、license/provenance 與所有 generated shader/resource rights review 未完成。
+
+因此 Hair 仍為 **PARTIAL**，global SOURCE_DECOMPOSITION_PLAN.md §8 implementation-readiness gate 仍 **CLOSED**。本輪沒有執行 tests/build/runtime/benchmark，也沒有建立 Numanoit C11/HLSL/Win32/D3D production source。
+
+Source links（全部固定到 Humanoit 1.4.0 pin）：
+- [main strand renderer](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/render.js)
+- [cubic span subdivision and sorting](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-spans.js)
+- [adaptive preview controller](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-preview.js)
+- [preview worker](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-preview-worker.js)
+- [preview order and transitions](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-preview-order.js)
+- [preview reduction kernels](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-reduction.js)
+- [visibility kernels](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-visibility.js)
+- [detail texture and GLSL](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-detail.js)
+- [playback lookahead](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/strand-lookahead.js)
+- [density voxel grid](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/optics.js)
