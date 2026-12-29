@@ -2,7 +2,7 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 live main HEAD：`6ca75e24c4ca5182d8d1f6985e13be44f2ee93fa`
+本輪開始時 live main HEAD：`22f5ea7644772bbec5676acbe702d37d454a9cab`
 本輪開始時 SHA 僅為 baseline；每次啟動仍須重新查詢 GitHub live ref/tree。
 
 ## 1. 一句話狀態
@@ -21,22 +21,23 @@
 ## 3. Repository 與 source baselines
 
 - Numanoit：本輪開始時 main HEAD 為 `6ca75e24c4ca5182d8d1f6985e13be44f2ee93fa`。本輪新增 commits：inventory 主批 `68d4e06c0557e4a8d64052afe77a09fd9e7e764e`、Body/Rig pressure kernel audit `89155db4f3595a77ea4a088859564fb77bea5e4b`、Body/Rig test-status correction `5c051f3a4882cecc2b3bf861acef3b1e15b392d0`、App/Workspace audit `a1a3aef53f7a3066d978350ca7c610bc816e134e`、Hair/Clothing contact caller audit `b2e305c7e5b0db7b07c974580b4a1e78cd088985`、第一輪 coverage plan `da671eb7c22ade85a568281e35c6e42f1c127e43`、preview outfit/store inventory `19af9ba45799a7be2c7f2f9dd8c77fc637edf450`、preview producer/canonical cache audit `4272508de227c2585d3f6a13374847778ee43fa7`、更新後 coverage plan `2ee77c864006fa7ebc23dd992fd8fe8742ea8c2c`、WORK_STATUS refresh `a3524928000bf41dfd5e1a2959f157d36876e1a1`、WORK_LOG `c710bfc730310e31f01b95cb1ee4317cfed444a7`、LAST_WORK_REPORT `95b6fe8bf56bb8c4ef2bf4232d9d31da341392ec` 與 handoff 計數修正 `452657e0a2816bbf2839f79540b013390fbf201e`、Work Log 公式記法修正 `75e1fc0faf9f09ce04b64016ecd22d43c5eee754`。本狀態頁更新後仍須以 live ref 為準。
+- 本輪 source/doc commits：inventory motion source promotion `adc83954faf6420df12c2962b40af901c88e884b`；Body/Rig motion facade trace `82317d310648cde7ae2e6aa7122e1e42f5388490`；App/Workspace cross-reference `1650b395b1f7a27bfd87085fbfdeeb7724838fcb`；source decomposition plan refresh `ad92f1a7df8828c0ced535f79350fe589cd7fad3`；WORK_LOG `18f33a12cf62eb0c0717b127e8141be391ee24ef`。
 - Humanoit：1.4.0，commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`；本輪重新查詢 live main，仍指向同一 commit，未發生 source-pin drift。
 - Original NeDO：`zhojyu/nedo@ef77a7c9738d705e24c7d5644e4ef968ea6f485a`；NeDO-Blender：`Ni-zav/nedo-blender@50feb2ca5fa6e9c20010ca0a78c32f7b3c757720`；NeDO-Metal：`eDeveloperOZ/NeDO-Metal@6322482fb651c9f0c5016c982587b8d3acc442a2`（Humanoit setup pins）。
 - Meta MHR：v1.2.2，commit `137525d1f27011afe65e475b9b3071518d43f954`。
 - Meta Momentum/PyMomentum：v0.1.114，commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
 - Eigen source analysis：5.0.1 tag commit `bc3b39870ecb690a623a3f49149a358b95c5781d`；Momentum CMake accepts 5.0.x, while pinned pixi environment resolves 5.0.1.
-- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。本輪完整讀取 26 個 source blobs 與 5 個 test blobs，涵蓋 committedBody、app dynamics、clothing workspace/session/layers、garment contact descriptors、pressure/load/local-load/refinement kernels、preview/sitting workers、preview job lifetime、preview input/outfit/store cache identity、motion bake 與對應 regression fixtures。`app/motion.js` 只讀取相關區段，未計入完整讀取。詳細 evidence 分別記於 BODY_RIG_POSE_DYNAMICS.md §17.8.9–17.8.10、HAIR_CLOTHING_AUDIT.md §16.2、APP_WORKSPACE_PERSISTENCE.md §18.3。
-- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 210 個已完整讀取並標 CONTENT_VERIFIED，另 2,728 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
+- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。前一輪完整讀取 26 個 source blobs 與 5 個 test blobs，涵蓋 committedBody、app dynamics、clothing workspace/session/layers、garment contact descriptors、pressure/load/local-load/refinement kernels、preview/sitting workers、preview job lifetime、preview input/outfit/store cache identity、motion bake 與對應 regression fixtures。本輪再完整讀取 `src/app/motion.js`（860 行）及 `sequence-panel.js`、`voice-panel.js`、`preview-cache.js`、`routines.js`、`sequences.js`、`voice.js` 共 7 個 source blobs；已把 facade、各 motion source branches、preview renderer buffer adapter、contact analysis/bake 與不同 job/session lifetimes 寫入 BODY_RIG_POSE_DYNAMICS.md §17.8.11。`src/app/editor.js` 只讀取相關範圍，未計入完整讀取。詳細 evidence 亦見 APP_WORKSPACE_PERSISTENCE.md §18.3。
+- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 217 個已完整讀取並標 CONTENT_VERIFIED，另 2,721 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
 
 ## 4. Audit coverage（權威狀態見 SOURCE_DECOMPOSITION_PLAN.md §5）
 
 | Workstream | 目前狀態 | 核心缺口 |
 |---|---|---|
-| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；210/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,728 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
-| Application / Editor / Workspace | PARTIAL | 已補讀 clothingWorkspace records/contactLayer、committed detach/restore 與 worker owner slice；完整 app/motion commands、tab/project races、所有 async job/worker edges 仍未閉合 |
-| Body / MHR / Momentum / Epic | PARTIAL | 全部 UI/preset/worker callers、model-data provenance、shape-finish branches、face/GLB loader closure、independent fixtures |
-| Rig / Pose / Motion | PARTIAL | preview/sitting worker 的 solver lifetime、sample ordering、previewInput producer 和 physical bake cache identity 已追到；完整 app/motion command/session、export/GLB、face/loader 和 dynamic indirect callers 仍未閉合 |
+| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；217/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,721 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
+| Application / Editor / Workspace | PARTIAL | 已補讀 clothingWorkspace records/contactLayer、committed detach/restore、motionPlayback facade 與部分 editor lifecycle；完整 editor commands/events/settings/session、tab/project races、所有 async job/worker edges 仍未閉合 |
+| Body / MHR / Momentum / Epic | PARTIAL | 全部 UI/preset/worker callers、model-data provenance、shape-finish branches、face/GLB loader internals、independent fixtures；motion facade 與 supporting sampler/sequence/preview-cache branches已新增 source trace |
+| Rig / Pose / Motion | PARTIAL | 已完整讀取 app/motion facade、procedural routine、Creator sequence/CSV、preview-cache renderer adapter、voice packet decoder，並連至 contact history / bake；完整 editor command/session、performance/voice/prompt provider、GLB loader internals、export readers/writers 和 dynamic/indirect callers 仍未閉合 |
 | Dynamics | PARTIAL | garment pressure/local-grip 已追到 createPressure/loads/local-loads/refine scalar kernels 與部分 caller branches；全 motion/app command graph、其餘 worker/service edges、參數 provenance、solver stability 與 independent oracle 仍未閉合 |
 | Hair | INITIAL SAMPLE（已新增 §16.3 lower-layer trace） | 完整 guide→groom→render→motion→storage→export→test workflow；多數資料 lineage、cache/schema、全 callers、所有 backend 與 independent oracles 尚未閉合 |
 | Clothing | INITIAL SAMPLE（新增 fitted lifecycle、contact descriptors 與 dynamics bridge） | 完整 pattern/seam/garment/drape/solver/material/persistence workflow、完整數值 kernels/callers/independent fixtures；本輪已把 prepareContacts 的直接 consumers 與 source-of-truth modes 分類，但 indirect UI/worker closure 未完成 |
@@ -66,8 +67,8 @@ NeDO／cloth 已從 Humanoit caller 追到 pinned external sources：Tailored 1/
 
 ## 6. 下一步（依序）
 
-1. 繼續完成 SD-0：目前核實 210/2,938 blobs；逐檔讀取其餘 2,728 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
-2. 完成 SD-1 Application/Editor/Workspace 的 commands/events/settings/session/worker/caller closure。
+1. 繼續完成 SD-0：目前核實 217/2,938 blobs；逐檔讀取其餘 2,721 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
+2. 完成 SD-1 Application/Editor/Workspace：先完整讀取 src/app/editor.js，再逐檔完成 motion controller 的 command/event/settings/project/session/export callers、worker cancellation/error/late-result 與 tab/project race closure。
 3. 完成 SD-8 所需 format writer/reader/migration/GLB extension/asset provenance closure。
 4. 依 SOURCE_DECOMPOSITION_PLAN.md 的 work package order 收斂 Hair、Clothing、Head/Face、Rig/Pose/Dynamics、Renderer、Services、Tests/Rights。
 5. Motion/Body/Dynamics 已新增內建 PBIK、外部骨架路徑、toe/foot rigs、toe contact、capture wrapper、Footsie solver 與 XPBD 的低階 source sample；lower-leg、兩條 calf tissue paths、plantar 8-patch/11-chamber contact、kneel contact 與 dynamics engine leg ordering 已讀至 source-level kernels。但 `createFootCapture` 尚未找到 production caller，toe/manual-foot/viewport refinement、face/GLB loader、workers 與全部 direct/indirect callers 仍未閉合，不可提升至 SOURCE-TRACED。
