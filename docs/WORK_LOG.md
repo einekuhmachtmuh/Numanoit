@@ -1595,3 +1595,44 @@ Continue SD-0 bounded batches and verify all remaining 2,575 Humanoit blobs; pri
 ## Next
 
 繼續 SD-0 bounded source batches，2,550 blobs 尚未完成內容分類。依 work package 順序續追 required App/Body/Storage workflows 的 indirect callers、worker/service error/cancel/late-result、所有 producer/consumer 和 tests；Body 另需核實 shape/crease/forefoot 剩餘分支、profile/data provenance 與自有 synthetic oracle。保持既有 Hair/Clothing workstream 狀態，不以這批局部深入提升其成熟度。
+
+
+# 2026-12-29 — JSON data-format necessity audit and binary-only policy
+
+本輪依 `WORKING_RULES.txt`、`WORK_PROMPT.txt`、`DOCUMENT_MAP.md`、`WORK_STATUS.md` 啟動，Humanoit 固定 source pin 為 `azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4`。沒有變更 Humanoit repository；本輪僅更新 Numanoit 規則、source inventory 與研究文件。
+
+## Source reads and inventory
+
+- 重新完整讀取並核對 pinned blob SHA/size 的 21 個此前未驗證資料列：
+  - 六個 format/storage source：`services/character-body/archive.mjs`、`src/app/storage.js`、`src/epic/archive.js`、`src/platform/project-file.js`、`src/state/binary.js`、`src/app/project-zip-worker.js`。
+  - 十個直接使用 JSON data/import/reader 的 source modules：`src/content/accessories.js`、`src/content/body-presets.js`、`src/epic/design.js`、`src/motion/sitting-setup.js`、`src/portrait/creator-eyes.js`、`src/portrait/head-properties.js`、`src/portrait/makeup.js`、`src/posing/templates.js`、`src/skin/creator.js`、`src/state/source.js`。
+  - 五個 JSON data files：`creator-evaluation.json`、`creator-character-data.json`、`creator-presets.json`、`sources.json`、`sitting-polish.json`（完整路徑及 SHA 在 inventory）。
+- `SOURCE_FILE_INVENTORY.csv` 由 388 推進至 **409/2,938 CONTENT_VERIFIED**；**2,529** blobs 仍為 `NOT_READ_IN_CENSUS`；159/159 directory objects 維持 `TREE_TYPE_VERIFIED`。只提升完整讀取且 SHA/size 核對一致的資料列。
+- 完整讀完的 17 個 production source modules 已確認直接 JSON file-format/data dependency（以上六個 storage/format modules 中部分屬同一模組重疊於 JSON；另有十個來源和先前讀取的 depth/speech modules）。這是逐檔已確認下限，不是全 repository 總數。Code search 的 `type:'json'` query 回傳 88 matching paths（src 28、services 19、scripts 13、tests 25、companion 2、docs 1），它們是 search hits 而不是 88 種檔案格式；`JSON.parse` query 回傳到 100-result 上限，精確總數未知。
+
+## JSON format classification
+
+已在 `FORMAT_STORAGE_CONSUMERS.md` 區分七種 JSON-bearing data-format families：
+1. `.humanoit` ZIP project：`project.json` 及 optional face/lip/wardrobe sidecars。
+2. FRMA v1：binary header + JSON descriptor + aligned little-endian typed arrays，外包 gzip。
+3. FMR1：private MHR-derived archive，仍明確排除。
+4. Depth sequence：`depth.json` metadata 與 U16LE raw samples，屬 face-capture workflow。
+5. UHV1 speech output：binary header + JSON channel names + U16 scores，屬 voice workflow。
+6. Creator eye settings：`humanoit.eyes/1`／`ultrahuman.eyes/1` custom JSON import/export。
+7. Accessory package：`humanoit-accessories-1` custom JSON collection，含 bands/polyline patterns。
+
+另分開分類 package/service JSON manifests、browser localStorage JSON preference、GLB 2.0 external interchange JSON，以及 source-module imported static JSON assets；均不重複冒充新的 user-file data-format families。四個已完整讀取的 JSON assets 是 3-byte `{}`（creator evaluation、creator character data、skin presets、source hashes）；六個 direct import sites 讀取不到任何 record，故沒有不可推導資訊，決策是移除空 imports/dead lookup，不要製造 binary 替代物。其餘非空 pose/identity/body/sitting/accessory data 必須先通過 approved feature scope、producer/consumer、provenance/rights 審核；僅在保留其功能且資料不可推導時才轉為 typed binary records。
+
+## Policy/document changes
+
+- `WORKING_RULES.txt` 新增 JSON and Structured-Data Policy：native project/settings/index/cache/internal messages 一律 binary-only；只有不可推導且屬核准功能的權威資料可保留；不加入 generic JSON parser/serializer 或 JSON IPC；GLB 2.0 是外部標準互通例外；legacy JSON 僅可在另行核准的 offline converter 輸入端讀取。
+- 更新 `FILE_FORMAT_DESIGN.md`、`FORMAT_STORAGE_CONSUMERS.md`、`SOURCE_DECOMPOSITION_PLAN.md`、`WORK_STATUS.md`、`TRANSLATE.md`、`RENDERER_NATIVE_BOUNDARIES.md`、`IMPLEMENT_DETAIL.md`、`SOURCE_FILE_INVENTORY.csv`。拒絕原先候選 `yyjson` native dependency 與 `nm_json` module；GLB JSON 僅在 import/export boundary parse/emit，再轉 native arrays。
+- Khronos glTF 2.0 GLB 規格要求 GLB 的第一個 chunk 為 JSON；將 JSON chunk 換成自訂 binary 會破壞 glTF 2.0 compatibility，因此保留此標準邊界，而不是將 JSON 帶進 native project schema。
+- Native binary layout 仍遵守 NO COMPRESSION：不使用 entropy codec、gzip/ZIP/DEFLATE、lossy quantization、size-only bit-packing 或專用 cache codec。Typed arrays/SoA/CSR/index-width 選擇只屬 schema/layout。
+
+## Limits and next work
+
+- `JSON.parse` search 達到 100 結果上限；source tree 尚有其他 JSON import/manifest/dynamic parse 路徑未逐檔核對，故不能宣稱全 repo JSON dependency 已完成盤點。
+- 只有已驗證的四個空 assets 被明確判定應移除；對非空 profiles/templates/accessory records 不先假定保留或刪除，須先確立 product scope、data provenance/rights 與實際 downstream consumer。
+- 測試 source 僅讀取，未執行；未執行 build、runtime、benchmark、parity；未下載 MHR/FMR assets；未修改 Numanoit production source。
+- Humanoit SD-0 仍為 409/2,938；2,529 blobs 未讀。下一批依 bounded-batch policy 續作 SD-0，優先閉合剩餘 `src/` JSON imports、dynamic parser/writer 及其實際 consumer，再追 OOP wrapper 至 scalar loops、array offsets、allocation/ownership、thread and API boundaries。Global `SOURCE_DECOMPOSITION_PLAN.md §8` gate 仍 CLOSED，未開始 production implementation。
