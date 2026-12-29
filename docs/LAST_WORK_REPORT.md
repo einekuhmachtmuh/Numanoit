@@ -69,7 +69,7 @@ The seven test sources inspect span coverage/tip boundaries, subdivision and tra
 - WORK_LOG.md: appended this source audit record.
 - WORK_STATUS.md: refreshed the current task-start HEAD, Hair source coverage, census counts and next work order.
 
-Inventory after verified read-back is expected to be 345/2,938 CONTENT_VERIFIED and 2,593 NOT_READ_IN_CENSUS; 159/159 directory objects remain TREE_TYPE_VERIFIED. Hair is still PARTIAL. Global SOURCE_DECOMPOSITION_PLAN.md §8 gate remains CLOSED.
+Inventory read-back confirmed 345/2,938 CONTENT_VERIFIED and 2,593 NOT_READ_IN_CENSUS; 159/159 directory objects remain TREE_TYPE_VERIFIED. Hair is still PARTIAL. Global SOURCE_DECOMPOSITION_PLAN.md §8 gate remains CLOSED.
 
 ## Validation and limits
 
