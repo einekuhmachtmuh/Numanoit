@@ -111,6 +111,14 @@ SOURCE READING AND REUSE
 - Identify whether a source represents algorithm logic, model/data
   content, UI/authoring consumer, build-time tool, optional service or
   separate engine path.
+- For each nontrivial operation, compare semantic overlaps across Humanoit
+  and its dependency sources. Trace candidates to exact callers, inputs/
+  outputs, units, coordinate spaces, precision, state/lifetimes and failure
+  behavior; distinguish true duplicate implementations from adapters,
+  shared primitives and alternate algorithms/backends. Before porting, record
+  whether Numanoit should consolidate an equivalent kernel, retain separate
+  modules/backends, or exclude an unnecessary layer. Names or similar-looking
+  formulas alone do not prove equivalence.
 - Check direct and indirect callers. Do not infer behavior or equivalence
   from names alone.
 - Before adding source analysis, find the document owner in
