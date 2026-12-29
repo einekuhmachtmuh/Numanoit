@@ -152,6 +152,77 @@ Source links (Humanoit pin b802c2a8429c640fa871c23e3491e76a5778f9f4):
 
 **本批結論仍為 selected source trace。** Couture generator/runtime ownership 與三種 sheet solvers 已拆到 local state/data fields/numerical operations；skirt/tailored/loose/fitted/NeDO workflows、material/shader/renderer pass、wardrobe serialization and library readers/writers、workspace worker cancellation、pattern sleeve/trouser/seated dependencies、physical edge oracles、precision stability and independent references remain open。Clothing stays **INITIAL SAMPLE**; global §8 remains **CLOSED**.
 
+### 16.2.2 Loose pattern runtime、motion preview 與 NeDO 底層路徑
+
+查核基準仍為 Humanoit 1.4.0，commit b802c2a8429c640fa871c23e3491e76a5778f9f4。本節把 16.2.1 的 Couture path 與另一條 pattern/loose path 分開；兩者共用 factory/部分幾何 helper，但 state owner、solver 和 backend 並不相同。
+
+**Pinned Humanoit source reads。** 下列八個 blobs 均完整讀取，並與 inventory 中的 exact blob SHA/size 核對。preview-worker、layers/definitions、Companion native bridge、cloth-bake service 與 Python backend 是既有已讀依賴，不重複列為本批新增 inventory rows。
+
+| Source | Blob SHA | Lines |
+|---|---|---:|
+| src/clothing/loose.js | 1a5eb55a0b0001015dab76c54a0e828b41587b12 | 329 |
+| src/clothing/loose-surface.js | 87c3c7ff8acf55477734f6e2b3671de881cd19e8 | 194 |
+| src/motion/preview-cloth.js | 17e47331032493636972a4f78c6a9979358ed626 | 81 |
+| src/clothing/nedo.js | 7bb1ad04eeb25b2a49197e337128fcf8fceeb411 | 146 |
+| src/clothing/bake-request.js | c69e0dcf223cf198e0b91cde8a4cee414fe7d566 | 50 |
+| src/clothing/cloth-host.js | 29a08befbd88287dcac7b740fbc87b2e51c2b4df | 64 |
+| tests/clothing/loose.test.mjs | 635b425e15e9bd22f49ee4e33619a0eec4081bed | 279 |
+| tests/motion/preview-garments.test.mjs | 6599365b49548a01301b8d42390c5e4c4ecff622 | 169 |
+
+**Factory 與 closure state。**
+
+- definitions.js::surfaceFamily 對 pattern-backed non-Couture item 選 loose family；layers.js::createLayer 再 dispatch 至 createLoose。createLoose 不是 class instance，而是持有多個 mutable local 的 closure，最後回傳方法/getter facade。去物件化時應把隱藏 state 分成 PatternDesign、PatternLayout、RestFit、AuthoritativeCloth、Pin/HeldInteraction、PoseSnapshot、DrapeCacheKey、RenderResources 和 Lifecycle 等明確 records；不能只把 façade methods 改成 C functions 就算完成。
+- module-level WeakMap 以 body object identity cache collision-pose snapshot，並以 positions element comparison 判斷 version 是否增加；dynamicPreview 使用 ephemeral version 0。這不是 garment saved state，也不是 per-layer solver history。
+- createLoose 的 rebuild/update path 依 shape/fit/cut/drape key、pose version、pins/held state 和 cache validity 決定重建或重用。bakeInput().valid() 是 stale-result fence：disposed、item/key 改變、held/pin 集合變更或 rotation 超過 epsilon 時，舊結果不得套回目前 garment。這個 guard 是 concurrency correctness contract，不是 UI convenience。
+- pick/pull/pin/release/repair/reset/dispose 共用同一 closure state；若改成 flat data，pointer capture、local/world transform、pin identity、reset invalidation 與 disposal 必須由 caller-owned records 明確傳遞。
+
+**Authoritative simulation mesh 與 display mesh 分離。**
+
+- patternSurface 以 pattern layout 建立 coarse particle positions 的 copy、indices、pinned mask、rest/strain/damage/contact 等 solver-side arrays。它是 NeDO 的 simulation input，不是 Three.js render mesh。
+- loose-surface.js::displayMesh 用 WeakMap 按 cloth object cache 顯示資料；coarse triangle 進一步 subdivision，splitFolds 對 crease 邊做 corner-fan split，使摺線兩側 normals 可獨立。輸出 positions/UV/grain/strain/damage/contact/edge-distance 等 render attributes。
+- display.sync() 將 authoritative cloth fields sample 到 subdivided display vertices，並可執行 body/inner-layer clearance。clearBody、clearInnerLayers、clearCreases 修正的是 display buffer；這些 display projection 不可回寫到 solver cloth positions，否則會把渲染細分與避面修飾污染成物理 state。
+- loose.js::surface 再把 display arrays 包成 BufferGeometry、material groups、trim lines 與 Mesh；sync 更新 normals、attribute dirty flags 和 bounds；dispose 釋放 geometry/material。這一層是 renderer/resource owner，不是 solver。
+
+**Live loose 與 motion preview 是兩條 orchestration path。**
+
+- Live path：createLayer → createLoose → meshPattern/patternSurface → displayMesh。update 會 refit anchors/rest、讀取或失效 drape cache、處理 pin/held/waist contact、建 body collider、量 strain/contact，再同步 display。dynamicPreview 中會複製粒子 positions 供 bake，避免 render subdivision 進入 solver。
+- Motion path：preview-worker → previewCloth。它對一組 sample poses 建 pattern parts，將各 sample 原始 garment attachment buffers 分開保存，再以單一多 sample packet 送入 garmentInput/solveGarments；solver 回來後更新 authoritative cloth，測量 strain、同步 display，再把 display attributes 寫入 preview sample buffers。後續 bake 不應從顯示用細分 mesh 反向建立 raw attachment。
+- preview worker 將時間區間切成最多六個 section，使用 warm/overlap sample，完成後 join；相同 preview key 由 navigator.locks 序列化。worker termination 能中止 worker，但目前讀到的 message protocol 沒有獨立 cooperative cancel command；真正 bake request 另有 AbortSignal。完整 reload/tab race、晚到結果和 worker/service teardown 尚未閉合。
+
+**NeDO packet 與 process boundary。**
+
+- garmentInput 先 weld pattern parts，生成 index remap、pose patterns、edge elastic、gather folds、pleats、hem coverage；再把 positions、faces、pins、body frames/body faces、fabric、fold/tack constraints 打包為 JSON/base64 Float32 arrays。Material mapping 會將 weight/hem 映至 mass scale、bend 映至 hinge stiffness、warp/weft/shear 映至 stretch scale，並將 damping 縮放後送入 backend。這是 adapter/schema conversion，不應與 solver 混在同一個 C API。
+- solveGarments 呼叫 requestBake，回來後驗證 backend 名稱、result length 與 finite values；read(part,key,out) 依 weld map gather 每個原始 pattern part 的輸出。settlePattern 是單姿態 fit adapter，和 live/dynamic multi-sample solve 的 caller policy 不同。
+- bake-request.js 負責 JSON/NDJSON transport、progress stream decoding、rebuild no-cache、AbortSignal 傳遞與 cachedSolve handoff；cloth-host.js 負責 localhost/Companion capability 選擇和偏好保存。二者均非 physics kernel。
+- services/cloth-bake.mjs 是 process owner：local host/origin checks、request size limits、garment/cloth separate serial lanes、in-memory bounded cache、timeout/abort/child termination、progress output。companion/native.mjs 選擇 runtime Python 與 command。/api/clothing/nedo/garment 與 /api/clothing/bake 是不同 endpoint/lane，不能視作一個通用 cloth service。
+
+**Sewn-pattern solver 的底層計算。**
+
+- scripts/cloth-bake/garment.py 固定 HZ=300、ITERATIONS=5；只接受 count=1 靜態 fit 或 count=50（五秒、10 Hz）動態序列。它驗證 base64 Float32 coordinates、mesh/pin indices、fabric 與 fold/tack constraints，限制 garment 40,000 vertices、body 100,000 vertices。
+- 靜態 fit 最多 600 steps；每 30 steps 計算 free vertices 位移的 95th percentile，連續三個 100 ms windows 低於 3 mm 即可停止，且至少運行 150 steps；否則保留較安靜的 late frame。動態 fit 先 settle 60 steps，連續跨 sample 邊界推進，再以 3 samples overlap crossfade loop seam。
+- garment.py::metal 使用 MLX/Metal 的 MetalSolver 與 GarmentOptimizer，網路 layers 轉 FP16；pleat_gradient 另編譯 analytic Metal kernel，以 per-vertex incident list 累積 signed dihedral fold 與 tack-length spring gradient。這不是 Warp CPU path 的同一個 kernel。
+- Portable path garment_portable.py::Solver 以 Warp arrays/kernels 儲存 faces/edges/hinges/mass/material、BVH candidate pairs、body mesh、projection buffers、gradient/displacement 和 optimizer history。Pairs.detect 為 vertex-triangle 和 edge-edge primitive 建 AABB/BVH，refit 後輸出候選 pair；capacity 不足時 doubling，最高 2,097,152 pairs。advance 先建 moving-body planes，再做 contact projection；每個 iteration 執行 inertia/gravity/body contact、stretch/bend、VT/EE self-contact/friction、pleat gradient、learned network update，最後再次 project。
+- 下沉至 NeDO-Metal pinned source eDeveloperOZ/NeDO-Metal@6322482fb651c9f0c5016c982587b8d3acc442a2：forces.py 包含 Neo-Hookean membrane stretch、signed dihedral bend、cubic contact potential、smoothed tangential friction、VT/EE narrow-phase gradient；truncate.py 根據 VT/EE separating planes 算每點可接受 displacement fraction，再投影 candidate，必要時 refresh contacts；broadphase.py 建 moving-body contact plane；scene.py::rest_geometry 從 rest triangles 建 inverse material matrix、area、mass、unique edges、hinges 與 hinge weights；metal_solver.py 把 contact search、resident DAT、force evaluation、optimizer inference 和 projection 串成 iteration。
+- Optional CUDA path garment_cuda.py 只在 HUMANOIT_CUDA_GRAPH=1 且依賴可載入時採用 CUDA graph/PyTorch network；不能把它等同 Warp CPU + native C network 或 Apple MLX/Metal path。Portable Solver 本身要求 _nedo_blender_native 可取得 CPU network backend；native network wrapper 在特定 unsupported/error 情況可回退 NumPy forward，但缺少 native module 時此 pattern solver 初始化會失敗，不能籠統宣稱完全無 native dependency。
+
+**NeDO native boundary 與 provenance。**
+
+- Humanoit setup.sh 固定 Ni-zav/nedo-blender@50feb2ca5fa6e9c20010ca0a78c32f7b3c757720 與 eDeveloperOZ/NeDO-Metal@6322482fb651c9f0c5016c982587b8d3acc442a2，不是追隨其 floating main。NeDO-Blender tree 的 root license 與 nedo_core.c 標示 GPL-3.0-or-later；nedo_core.c 有 Apple GCD/Accelerate、Windows Threadpool/SRWLOCK、Unix pthread worker paths，並含 AVX2/FMA x64 paths。此 native translation unit 尚未完整逐函式 audit。
+- 對目前 loose pattern portable path，garment_portable.Solver 的 step 明確呼叫 native.network_forward 作 learned optimizer；Warp 執行主要 cloth force/contact/DAT kernels。NeDO-Blender 的其他 C99 physics APIs 是不同 consumer 路徑，特別是另一條 tailored /api/clothing/bake → solve.py → NedoSolver，尚待完整讀完 solve.py/callers，不能假設 loose path 已使用全部 C99 kernels。
+- NeDO-Metal root LICENSE 為 Apache-2.0；NOTICE 追溯 NeDO research/weights、Newton DAT、NVIDIA Warp body query、Apple MLX Metal kernel 等 upstream provenance，並含 Apple MIT notice。這些授權與 attribution 必須在任何重用前做獨立 rights review；本輪沒有複製 upstream code，也不把 GPL integration code列為可直接移植來源。
+
+**Tests 與目前缺口。**
+
+- tests/clothing/loose.test.mjs 有 9 cases，覆蓋 template/design isolation、trim/picking、pull/pin/reset、pose refit、waist wake/contact、layers clearance 和 pleat shading；tests/motion/preview-garments.test.mjs 有 8 cases，覆蓋 preview/cache identity、attachment reuse、rebuild、malformed result、stale drape invalidation、private first-fit 和 portrait edits。這 17 cases 已讀，沒有執行。
+- 尚未閉合：完整 createLayer indirect caller/UI pointer lifecycle；pattern sleeve/trouser/seated dependencies；solve-cache.js/drape serialization cache writer-reader；完整 worker cancellation/reload/late-result/service failure graph；solve.py tailored route 與完整 NeDO C99 call map；garment_portable 所依賴的 NeDO-Metal separators.py、resident DAT、Metal search/force subpaths；所有 scalar/SIMD/native-vs-NumPy parity 和 independent numeric oracles；materials/shaders/render stages、wardrobe persistence/migrations、GLB/project/library readers/writers、asset/license decisions。
+- 本節僅是選定 loose/pattern/preview/backend trace，不代表 Clothing complete 或 NeDO dependency closure。Clothing 維持 **INITIAL SAMPLE**；global §8 readiness gate 維持 **CLOSED**。
+
+Source links (all Humanoit links use pin b802c2a8429c640fa871c23e3491e76a5778f9f4):
+- [loose.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/loose.js) · [loose-surface.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/loose-surface.js) · [preview-cloth.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/motion/preview-cloth.js)
+- [nedo.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/nedo.js) · [bake-request.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/bake-request.js) · [cloth-host.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/cloth-host.js)
+- [loose tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/clothing/loose.test.mjs) · [preview garment tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/motion/preview-garments.test.mjs)
+- [Humanoit garment solver](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/scripts/cloth-bake/garment.py) · [portable solver](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/scripts/cloth-bake/garment_portable.py) · [process service](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/services/cloth-bake.mjs) · [native runtime selector](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/companion/native.mjs)
+- [NeDO-Blender pinned source](https://github.com/Ni-zav/nedo-blender/tree/50feb2ca5fa6e9c20010ca0a78c32f7b3c757720) · [NeDO-Metal pinned source](https://github.com/eDeveloperOZ/NeDO-Metal/tree/6322482fb651c9f0c5016c982587b8d3acc442a2)
 ### 16.3 Lower-layer trace: frame transport, two motion solvers and contact primitives
 
 查核 pin：Humanoit 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4。本節只表示指定 source paths / symbols 已向下追查，不代表全 Hair workflow 完成。
