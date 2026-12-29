@@ -210,17 +210,17 @@ Function API 必須明示 counts、buffer length、aliasing 是否允許、finit
 
 Profile preparation 將 source 的 `controlFrame(data,i) = segmentDrivers[i] ?? parents[i]` 編譯成 `control_frame_indices[i]`。**這個陣列不能與 `parent_indices[]` 合併。** FK hierarchy parent 決定骨架層級；control frame 決定 manual offset 要使用哪一個 world rotation，以及從哪一個先前 joint delta 繼承位移。Numanoit profile validator 應要求 control-frame sentinel/index 合法且對 forward pass 可用（root sentinel 或已先計算的 joint index）；source valid body-tree 產生的 index 順序可供 toy fixture 驗證，但不得只靠 source constructor precondition 而不驗證 Numanoit profile。
 
-對 joint i，令 (c_i) 為其 control frame，(m_i) 為可選 offset，(s) 為 coordinate conversion scale：
+對 joint i，令 \(c_i\) 為其 control frame，\(m_i\) 為可選 offset，\(s\) 為 coordinate conversion scale：
 
-1. (u_i := m_i/s)；未提供 offset 時為零向量。
-2. 若 (c_i \ge 0) 且 (c_i \ne i)，先將 (u_i) 以 normalized (q_{c_i}) 旋轉到 world axes；root sentinel 不旋轉。
-3. (d_i := u_i + d_{c_i})（存在 control frame 時），否則 (d_i := u_i)。
-4. 將 (d_i) 加到 joint position；若提供 3×4 skin palette，另加到各矩陣 translation column（row-major element 3、7、11）。
-5. vertex v 的 position 加上 (sum_{k=rowOffsets[v]}^{rowOffsets[v+1]-1} w_k d_{jointIndex[k]})。
+1. \(u_i := m_i/s\)；未提供 offset 時為零向量。
+2. 若 \(c_i \ge 0\) 且 \(c_i \ne i\)，先將 \(u_i\) 以 normalized \(q_{c_i}\) 旋轉到 world axes；root sentinel 不旋轉。
+3. \(d_i := u_i + d_{c_i}\)（存在 control frame 時），否則 \(d_i := u_i\)。
+4. 將 \(d_i\) 加到 joint position；若提供 3×4 skin palette，另加到各矩陣 translation column（row-major element 3、7、11）。
+5. vertex v 的 position 加上 \(\sum_{k=rowOffsets[v]}^{rowOffsets[v+1]-1} w_k d_{jointIndex[k]}\)。
 
 這是 additive pose edit，不是再做一次 LBS。Numanoit core 使用 validated variable-length CSR；不實作 Humanoit source 在沒有 `skin.offsets` 時的 fixed-8 fallback，也不把其 `weight <= 1e-5` early-break 當作 native contract。weights 的合法性、是否要求 sum-to-one、是否允許負值及 normalization 由 profile policy 定義；這個 kernel 只依已驗證的 CSR rows 執行明確加權和。
 
-**Scalar math boundary：** Three.js r181 的 `Quaternion.normalize()` 是四個 scalar 的 norm/divide（zero quaternion 會改成 identity）；`Vector3.applyQuaternion()` 是 (t=2(q_{xyz}\times u))、(u'=u+q_wt+q_{xyz}\times t)。Numanoit 應用既有 xyzw quaternion primitive 實作，不建立 Vector3/Quaternion objects。Non-finite quaternion、zero quaternion 和 normalization policy 必須由 Q-NORM-03 明訂；不能直接複製 Humanoit `body/rig.js::mulQ` 的 zero-norm divide-by-zero 行為。
+**Scalar math boundary：** Three.js r181 的 `Quaternion.normalize()` 是四個 scalar 的 norm/divide（zero quaternion 會改成 identity）；`Vector3.applyQuaternion()` 是 \(t=2(q_{xyz}\times u)\)、\(u'=u+q_wt+q_{xyz}\times t\)。Numanoit 應用既有 xyzw quaternion primitive 實作，不建立 Vector3/Quaternion objects。Non-finite quaternion、zero quaternion 和 normalization policy 必須由 Q-NORM-03 明訂；不能直接複製 Humanoit `body/rig.js::mulQ` 的 zero-norm divide-by-zero 行為。
 
 候選 kernel 名稱為 `nm_pose_translate`；它接受 immutable parent/control-frame/rotation/move/CSR views、caller-owned delta scratch、joint/vertex mutable spans，以及可空的 palette output。具體 C signature、Float32/Float64 specialization、aliasing rules 和 buffer lifetime，待 N1 fixtures 完成後才凍結。不可由 kernel 自行讀取 joint name、配置每次呼叫的 heap buffers、查找 profile metadata、更新 D3D resource 或觸發 UI event。
 
