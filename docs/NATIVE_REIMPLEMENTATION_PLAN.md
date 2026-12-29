@@ -190,6 +190,48 @@ Function API 必須明示 counts、buffer length、aliasing 是否允許、finit
 
 特別注意：`NmSolverWorkspace` 是顯式 ownership boundary，不應成為另一個 OOP service locator。每個 kernel 只接受需要的 immutable views、mutable output spans 和 scratch spans；workspace 可由 caller 配置並傳入，亦可由一個明確 init/destroy pair 管理，但不得有 hidden global state。沒有被第一階段使用的 solver derivative、parameter authoring metadata、export material state 與 renderer resources 不放入 body numeric kernel。
 
+
+### 4.4 Pose-edit translation：獨立 control-frame kernel
+
+`translatePose` 必須與 FK、palette construction、LBS 分離。它接收已算出的 pose，增加 joint translation，將同一組 delta 沿 control-frame chain 累加，並把 delta 傳到既有 skinned positions。它不改 rotations/scales、不重新執行 FK、不重新計算每個 vertex 的完整 affine LBS，也不計算法線。
+
+**資料契約（proposed，尚未凍結）：**
+
+| Data span | Meaning | Mutability |
+|---|---|---|
+| `parent_indices[joint_count]` | FK hierarchy parent；只由 FK 與 node hierarchy 使用 | immutable |
+| `control_frame_indices[joint_count]` | pose-edit frame；由 profile 的 optional segment-driver mapping 與 FK parent 預先解析 | immutable |
+| `world_rotation_xyzw[joint_count * 4]` | control-frame world rotations，xyzw | immutable |
+| `move_xyz[joint_count * 3]` + presence bits | optional authored offsets；字串 joint names 在 profile/application boundary 轉成 index | immutable input |
+| `skin.row_offsets[vertex_count + 1]`、`joint_indices[]`、`weights[]` | variable-length skin influence CSR | immutable |
+| `joint_delta_xyz[joint_count * 3]` | 累積後的 world-space translation deltas | caller-owned scratch |
+| `joint_positions_xyz[]`、`positions_xyz[]` | 既有 pose positions，套用 delta 後的結果 | mutable output |
+| optional `skin_palette_3x4[]` | 每 joint row-major 3×4 palette；只更新 translation columns | optional mutable output |
+
+Profile preparation 將 source 的 `controlFrame(data,i) = segmentDrivers[i] ?? parents[i]` 編譯成 `control_frame_indices[i]`。**這個陣列不能與 `parent_indices[]` 合併。** FK hierarchy parent 決定骨架層級；control frame 決定 manual offset 要使用哪一個 world rotation，以及從哪一個先前 joint delta 繼承位移。Numanoit profile validator 應要求 control-frame sentinel/index 合法且對 forward pass 可用（root sentinel 或已先計算的 joint index）；source valid body-tree 產生的 index 順序可供 toy fixture 驗證，但不得只靠 source constructor precondition 而不驗證 Numanoit profile。
+
+對 joint i，令 (c_i) 為其 control frame，(m_i) 為可選 offset，(s) 為 coordinate conversion scale：
+
+1. (u_i := m_i/s)；未提供 offset 時為零向量。
+2. 若 (c_i \ge 0) 且 (c_i \ne i)，先將 (u_i) 以 normalized (q_{c_i}) 旋轉到 world axes；root sentinel 不旋轉。
+3. (d_i := u_i + d_{c_i})（存在 control frame 時），否則 (d_i := u_i)。
+4. 將 (d_i) 加到 joint position；若提供 3×4 skin palette，另加到各矩陣 translation column（row-major element 3、7、11）。
+5. vertex v 的 position 加上 (sum_{k=rowOffsets[v]}^{rowOffsets[v+1]-1} w_k d_{jointIndex[k]})。
+
+這是 additive pose edit，不是再做一次 LBS。Numanoit core 使用 validated variable-length CSR；不實作 Humanoit source 在沒有 `skin.offsets` 時的 fixed-8 fallback，也不把其 `weight <= 1e-5` early-break 當作 native contract。weights 的合法性、是否要求 sum-to-one、是否允許負值及 normalization 由 profile policy 定義；這個 kernel 只依已驗證的 CSR rows 執行明確加權和。
+
+**Scalar math boundary：** Three.js r181 的 `Quaternion.normalize()` 是四個 scalar 的 norm/divide（zero quaternion 會改成 identity）；`Vector3.applyQuaternion()` 是 (t=2(q_{xyz}\times u))、(u'=u+q_wt+q_{xyz}\times t)。Numanoit 應用既有 xyzw quaternion primitive 實作，不建立 Vector3/Quaternion objects。Non-finite quaternion、zero quaternion 和 normalization policy 必須由 Q-NORM-03 明訂；不能直接複製 Humanoit `body/rig.js::mulQ` 的 zero-norm divide-by-zero 行為。
+
+候選 kernel 名稱為 `nm_pose_translate`；它接受 immutable parent/control-frame/rotation/move/CSR views、caller-owned delta scratch、joint/vertex mutable spans，以及可空的 palette output。具體 C signature、Float32/Float64 specialization、aliasing rules 和 buffer lifetime，待 N1 fixtures 完成後才凍結。不可由 kernel 自行讀取 joint name、配置每次呼叫的 heap buffers、查找 profile metadata、更新 D3D resource 或觸發 UI event。
+
+Machine-readable hand-calculable case：[`POSE-TRANSLATE-15`](N1_CORE_FIXTURES.json) 特別令 FK parent of joint 2 為 0、control frame 為 1；joint 1 有 +90° Z world rotation。這可同時抓出錯用 parent array、錯誤 quaternion frame、忘記沿 control frame 累加 delta、meter/coordinate scale 換算錯誤、CSR 權重傳播錯誤和 palette translation 未同步。Expected values 已獨立 scalar cross-check；fixture 尚未對 Numanoit code 執行。
+
+Source baseline：
+- [Humanoit translate.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/translate.js)
+- [Humanoit body-tree.js](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/character/body-tree.js)
+- [Three.js r181 Quaternion.js](https://github.com/mrdoob/three.js/blob/r181/src/math/Quaternion.js)
+- [Three.js r181 Vector3.js](https://github.com/mrdoob/three.js/blob/r181/src/math/Vector3.js)
+
 ## 5. 數學核心及必須驗證的語意
 
 ### 5.1 Parameter transform
@@ -295,12 +337,13 @@ D3D11 immediate context 僅 renderer owner thread 可操作。worker 可執行�
 | CSR-ORDER-08 | 同一 row 含大／小量級混合係數，分別執行 canonical scalar、Eigen two-accumulator reference | 記錄各自結果與誤差；Numanoit canonical scalar 結果可重現，不要求與 Eigen bitwise 相同 | 將數學等價誤認為 floating-point reduction order 相同 |
 | MORPH-09 | base vertex=(1,2,3)；兩個 shape delta=(2,0,-1)、(-1,4,0)；coefficients=(0.5,2) | output=(0,10,2.5) | shape stride、channel index、加權累加錯誤 |
 | LBS-10 | vertex=(1,0,0)；identity influence weight 0.25；translation (0,2,0) influence weight 0.75 | output=(1,1.5,0)；CSR row 長度 0/1/多項分開測試 | 固定 4/8 slots、zero-gap termination、錯誤 joint index |
+| POSE-TRANSLATE-15 | 3 joints；FK parents=[-1,0,0]，control frames=[-1,0,1]；joint 1 的 world rotation 為 +90° Z；scale=2；joint 1/2 分別移動 (1,0,0)/(0,0.5,0) metres；單 vertex CSR weights=(0.4,0.6) | deltas：joint 1=(0.5,0,0)、joint 2=(0.25,0,0)；vertex=(1.35,2,3)；palette translation columns 同步增加 | 混用 FK parent 與 control frame、錯誤旋轉框架、漏掉繼承 delta、漏除 coordinate scale、CSR 權重與 palette synchronization 錯誤 |
 | LBS-EDGE-11 | weight row 含負值、NaN/Inf、sum=0、sum≠1、joint index 越界 | 每種情況依 profile weight policy 明確接受／拒絕；不得由 kernel 默默 truncate 或 normalize | 混淆資料驗證、policy normalization 與 LBS arithmetic |
 | NRM-12 | 單三角形 p0=(0,0,0), p1=(1,0,0), p2=(0,1,0) | face cross=(0,0,1)，三個頂點的 normalized normal 均為 +Z；degenerate triangle 另測 finite-safe policy | winding、cross operand 順序、除以零 |
 | SPACE-13 | 明確 RH/Y-up/+Z、長度單位及一個非對稱點／方向向量 | position、direction、normal、camera projection 各自套用正確轉換；normal 不可當 position 加 translation | 只用對稱模型導致軸向／handedness 錯誤未被發現 |
 | PREC-14 | 同一組資料分別以 Float32、Float64 執行；包含 cancellation 與累加次序敏感資料 | 記錄 absolute/relative error、RMS/max、固定 reduction order；不以單一 epsilon 涵蓋所有量級 | 無條件宣稱 cross-backend parity 或把 compiler fast-math 影響忽略 |
 
-**Machine-readable starter set：**[N1_CORE_FIXTURES.json](N1_CORE_FIXTURES.json) contains Q-ABI-01、Q-ROT-02、TRS-04、CSR-07、LBS-10、NRM-12 的 input/expected-output records。Expected values 已用獨立 scalar arithmetic 與手算交叉核對；這只表示 fixture oracle specification 已檢查，不表示對 Numanoit implementation 執行過測試。JSON 內 Float32/Float64 tolerances 是 proposed values，尚未 calibration。Q-NORM-03、FK-05、FK-INVALID-06、CSR-ORDER-08、MORPH-09、LBS-EDGE-11、SPACE-13、PREC-14 仍待轉為 machine-readable records。
+**Machine-readable starter set：**[N1_CORE_FIXTURES.json](N1_CORE_FIXTURES.json) contains Q-ABI-01、Q-ROT-02、TRS-04、CSR-07、LBS-10、NRM-12、POSE-TRANSLATE-15 的 input/expected-output records。Expected values 已用獨立 scalar arithmetic 與手算交叉核對；這只表示 fixture oracle specification 已檢查，不表示對 Numanoit implementation 執行過測試。JSON 內 Float32/Float64 tolerances 是 proposed values，尚未 calibration。Q-NORM-03、FK-05、FK-INVALID-06、CSR-ORDER-08、MORPH-09、LBS-EDGE-11、SPACE-13、PREC-14 仍待轉為 machine-readable records。
 
 **Q-ROT-02 的裁定規則：**必須把 Momentum source loop 的實際乘法順序、header/comment 文字、MHR pure-Torch 公式及 Humanoit JS 公式分欄記錄；以同一組非交換角度輸入計算各路徑輸出。若代數結果一致，結論只可升級為「公式一致」；只有獨立 executable fixture 實際通過後，才可標示該 fixture 的數值驗證完成。不得把 source comment 當作 oracle。
 
