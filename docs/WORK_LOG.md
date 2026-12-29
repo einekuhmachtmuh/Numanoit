@@ -997,3 +997,53 @@ All test files above were read but not executed. No passing test result is claim
 - Not all callers, indirect/dynamic imports, async races, worker error/cancel/late-result paths or all export routes have been closed. The complete 3,097-entry tree remains far from content verification.
 - No tests were executed. No compiler, build, runtime, benchmark or implementation was created.
 - Next source task: fully read `app/motion.js` and the remaining motion command/session callers; then inspect any remaining preview/cache and export dependencies before returning to bounded SD-0 directory batches. Global implementation remains prohibited until SOURCE_DECOMPOSITION_PLAN.md §8 passes.
+
+
+## 2026-12-29 — Motion facade、sequence branches 與 preview buffer lifetime
+
+### Baselines and source pin
+- Numanoit live main at task start: `22f5ea7644772bbec5676acbe702d37d454a9cab`; startup instructions were re-read in the required order beginning with `WORKING_RULES.txt`.
+- Humanoit live main remains pinned at 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`; pinned tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`, 3,097 entries (159 directories / 2,938 blobs), no source-pin drift.
+- Plan §8 was re-read. Its global implementation-readiness gate remains CLOSED.
+
+### Newly full-read source blobs and exact SHAs
+- `src/app/motion.js` — `c6310e1d72137597f2e4533a6b28ba8c93e75bc3`, all 860 lines.
+- `src/app/sequence-panel.js` — `6a85b192afd3e406a159319ee93993ea0e106d54`.
+- `src/app/voice-panel.js` — `2662056426cb7b737e0bd263e422ade75770ed47`.
+- `src/motion/preview-cache.js` — `30456b3108d80fda6e5b033985e5090ed546e9c7`.
+- `src/motion/routines.js` — `61e6fb563873eb589f9c7b09b725dd974b6ff336`.
+- `src/motion/sequences.js` — `38b7023324f47ed6e54f4fed409b1740307eb46a`.
+- `src/motion/voice.js` — `a39e68b2f959e6cea27e94b8d58b62e9d7476782`.
+- Re-read supporting files for contextual cross-check: `src/motion/clip.js`, `src/motion/external.js`, `src/app/preview-bake.js`, `src/dynamics/bake.js`. Their inventory state was already CONTENT_VERIFIED; they were not counted as new promotions.
+- Every promoted file was read in full and exact SHA matched the pinned Humanoit source and the existing inventory row. Seven rows were then promoted to CONTENT_VERIFIED. No test file was executed in this round.
+
+### Source decomposition findings
+- `motionPlayback(ctx)` is an application facade, not the motion solver. It aggregates clip registry, UI/playhead, load-generation tokens, RAF, player lifetime, capture AbortController, contact analysis, Assistant review, previewBake controller and temporary still/export suspension. These are distinct state owners and lifetimes.
+- Motion source paths are not interchangeable: built-in Idle's absolute-time procedural body/face sampler; 5-second routine composition; external GLB/FBX skeleton loading/name mapping/bind calibration/AnimationMixer adapter; Creator body/face sequence pairing; face CSV parsing/interpolation; worker-baked preview; contact history solve; deterministic body-track bake; optional Companion voice/performance capture; prompted external generation.
+- `sequences.js::sequencePair` composes body and face tracks in seconds without stretching one to the other. Its face CSV reader validates strictly increasing timestamps, known unique channels and [0,1] values, stores Float32 channels plus Float64 times and uses binary search followed by linear interpolation.
+- `routines.js` composes Idle with a 5-second stance scalar curve, expression cues, pre-sampled eye track and loop seam crossfade. It is not a separate physical solver.
+- `external.js::readMotion` is a distinct adapter: GLTFLoader/FBXLoader selection, self-contained URI restriction, skeleton aliases, bind/rest calibration, AnimationMixer absolute-time sampling, retarget into fitted body joint frames and optional foot placement. Third-party loader internals remain an opaque boundary.
+- `preview-cache.js::openPreview` is a renderer/resource adapter. It owns stable Three.js geometry/attribute arrays, receives transferable buffers, manages queued samples, streamed/local seeks, buffering, exact review requests and last-valid-frame display behavior; this is not the physics solve.
+- `solveContacts` captures contact/cage state before each source tick and records support/load summaries for replay. `bakeMotion` preserves the original source-tick progression even at another output rate and snapshots/restores solver state around fractional samples before packing frame data.
+- Voice/performance is a separate optional attachment/service branch: audio is downmixed to mono Float32 at 16 kHz, Companion bake returns a validated UHV1 payload, and voice decode supplies 50 Hz face channels. Export dynamically imports fflate for ZIP; that archive/compression behavior is explicitly not a Numanoit implementation target.
+- The facade uses multiple cancellation guards: incrementing task generation for clip loads; aborting capture separately; previewBake/previewJobs worker abort/terminate and generation invalidation; late take disposal; a separate review token/deadline; and finally-based still/export restore. They must not be conflated as one cancellation token.
+- Contact analysis is keyed to selected clip, planted flag, settings/tools and model identity; it is separate from the live playback playhead and worker preview result.
+- Existing caller paths indexed include editor initialization/project replace/tab switch/URL startup, preview toolbar, sequence and foot-test panels, settings session, project save/session switch, clothing garment-test controls, automation outfit review, export/dialog still snapshots and hair game-clip packaging. Code search is not exhaustive proof of indirect/dynamic call closure.
+
+### Partial caller reads and limits
+- `src/app/editor.js` was fetched but only relevant ranges were inspected: motion controller construction; project replace/stop/resume; projectClip startup; tab switching; draw refresh; URL clip/routine startup. The full 1,079-line file remains unread and NOT_READ_IN_CENSUS.
+- `projects.js`, `preview-toolbar.js`, `settings/session.js`, `parts.js`, `foot-tests.js`, `automation/controls.js` and other callers were inspected only in selected snippets/search. None was promoted in this round.
+- `prompted.js`, `performance-take.js`, `face-capture.js`, Companion voice service, Three.js loader internals, remaining worker late-result/error branches, and all format writer/reader paths still need full source reads and caller closure.
+- Tests, build, compiler, runtime, benchmark and executable validation were not run. No assets or binaries were downloaded or copied.
+
+### Inventory and documentation updates
+- Inventory moved from 210 to 217 / 2,938 CONTENT_VERIFIED; 2,721 blobs remain NOT_READ_IN_CENSUS; 159/159 directory objects remain TREE_TYPE_VERIFIED.
+- Extended `BODY_RIG_POSE_DYNAMICS.md §17.8.11` with the motion facade, branch distinctions, job/session lifetimes, known callers and native de-objectification boundary.
+- Added a cross-reference in `APP_WORKSPACE_PERSISTENCE.md §18.3` for editor-owned motion controller lifecycle; solver/preview detail remains in the Body/Rig specialist file.
+- Updated `SOURCE_DECOMPOSITION_PLAN.md` counts and the Rig/Pose/Motion coverage description. Workstream remains PARTIAL; no global readiness claim changed.
+- Global implementation-readiness gate remains CLOSED. No Numanoit production C11/HLSL/Win32/D3D/runtime/build/test implementation was started.
+
+### Required next source task
+- Fully read `src/app/editor.js` (1,079 lines) and close motion controller lifecycle through full project-switch, tab-switch, URL dispatch, draw/refresh and event paths. Then fully read the caller modules already identified: `preview-toolbar.js`, `settings/session.js`, `projects.js`, `parts.js`, `foot-tests.js`, `automation/controls.js`, and relevant export/hair package paths; trace indirect callbacks and async job cleanup.
+- Continue into `prompted.js`, `performance-take.js`, `face-capture.js`, external loader dependency semantics, and preview error/cancel/late-result branches. Only full-read SHA-matched blobs may be promoted.
+- Continue bounded SD-0 batches; the remaining 2,721 blobs still require semantic role classification and mapping. Do not implement until every §8 requirement passes.
