@@ -1394,3 +1394,41 @@ The source-derived independent fixture backlog now includes: exhaustive triangle
 2. Read precision_edits.cpp, precision_curve_refiner.cpp and facial_hair.cpp plus their headers/dependencies.
 3. Close C/WASM export consumers for Cards/facial and all Humanoit callers.
 4. Derive independent numeric fixtures only after all relevant kernel invariants and degeneracies are explicit.
+
+
+## 2026-12-29 further source peel-down — pre-root precision edits, CurveRefiner and Facial API boundary
+
+### Pinned source reads
+- AnyHair v1.3.0: baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f.
+- Full source blobs fetched and SHA-verified: precision_edits.cpp (2,139 lines), precision_curve_refiner.cpp (2,640), precision_internal.hpp (439), facial_hair.cpp (2,109), facial_hair.hpp (15), wasm_api.cpp (1,733).
+- Humanoit facial-fibers.js (427 lines) fully read at b802c2a8429c640fa871c23e3491e76a5778f9f4.
+- Semantic coverage is selected ranges only, not full function-by-function audit.
+
+### Pre-root edits
+- open_ahoge_tips recognizes return-cut/hook conditions, preserves root/stem/crest controls and rewrites the descending tail.
+- snap_bang_rim builds a monotone-height RimSpline and applies it only to eligible bang feature curves, not macro guides or stem-routed curves.
+- bridge_crown_gaps uses CrownContinuations spatial hash (about 18 mm source cell pitch), ranks candidate guide continuations using gap/direction/outward/component/part/support evidence and builds supported handoff stations; alternative scalp seeds also require covered/support/barrier validation.
+- These are draft topology/geometry edits before root_groom, not runtime renderer effects.
+
+### CurveRefiner internals
+- precision_internal.hpp shows a scratch owner with SourceAnalysis/GeodesicField references, mm units, ArcStations, source/work/proposal/comb buffers, metric/bending arrays, control/site candidates and chord-choice state.
+- CurveRefiner::run handles gather/prefix preservation, return trimming/repeated-stroke removal, supported crown/flow target construction, bounded relaxation, elastic/bend fitting, control-station selection, control relaxation, residual chord and bend repair, part-launch handling, supported corner rounding and monotone stream_u.
+- stream_u is explicitly normalized over arc/path ownership with endpoints 0/1 and strict monotonicity (nextafter correction); not normalized control indices.
+- Helper groups include fit_bends, relax_elastic, choose_stations, relax_controls, residual filters/redistribution and corner/part-launch repair. Several helpers and degenerate/fallback cases remain incompletely traced; do not treat this as a complete implementable spec.
+
+### Separate Facial API
+- AnyHair wasm_api.cpp exports mtg_wasm_solve_facial() with its own facial config and calls a separate solve_facial_hair() GroomStorage pipeline. Selected code ranges indicate independent facial topology/field, mouth region, skin/base-scalp/collider binding, area-based guides/followers and facial-specific fiber growth/output channels.
+- Humanoit pinned portrait facial path is src/portrait/facial-fibers.js and its own beard-sites/face-groom/region/contact/ribbon/surface/pose/light/root helpers. It builds local paths from roots and varying heading, maintains typed arrays/ribbons, and owns CPU/GPU pose and paint lifecycle.
+- Pinned Humanoit tree search found no direct mtg_wasm_solve_facial / mtg_solve_facial_groom / FacialGroomConfig consumer. Treat AnyHair facial as a separate API with no direct current Humanoit consumer found; do not infer global upstream exclusion from a negative search.
+
+### Inventory and status
+- Added HAIR_CLOTHING_AUDIT.md §16.5.10.
+- Updated SOURCE_LOWER_LAYER_AUDIT.md, SOURCE_DECOMPOSITION_PLAN.md Hair row, WORK_STATUS.md and work order.
+- Humanoit inventory remains 348/2,938 CONTENT_VERIFIED and 2,590 NOT_READ_IN_CENSUS; this batch only read AnyHair and Humanoit facial sources already within pinned upstream set, no new Humanoit inventory promotions.
+- No test/build/runtime/benchmark was executed; no Numanoit production source was created. Hair remains PARTIAL and global §8 gate CLOSED.
+
+### Next
+1. Complete CurveRefiner helper semantics, precision edit fallback logic and full facial helper/output consumer closure.
+2. Complete selected-range semantic gaps across geodesic_and_clumps.cpp, strand_rooting.cpp, strand_root_fitting.cpp and precision_postpass.cpp; then inspect precision_edits.cpp/precision_curve_refiner.cpp/facial_hair.cpp end-to-end including scalar/SIMD, errors, allocations and threads.
+3. Close Humanoit caller graph and AnyHair Cards/facial API callers; distinguish AnyHair upstream feature scope from Humanoit product consumers.
+4. Derive independent numerical fixtures from fully specified kernels before any production implementation.
