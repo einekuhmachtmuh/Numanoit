@@ -1526,3 +1526,31 @@ No Humanoit tests executed. No C11/HLSL/Win32/D3D/native code written. No build,
 
 ## Next work
 Continue SD-0 bounded batches and verify all remaining 2,575 Humanoit blobs; prioritize required Option B source dependencies and owners/callers before optional integrations. For SD-4 continue remaining Clothing patterns, tailored/loose/fitted/NeDO paths, wardrobe persistence and material/shader/render stages; then resume outstanding Hair branches and independent numerical oracles per global work package order.
+
+
+# 2026-12-29 — Clothing Loose / motion preview / NeDO lower-layer trace
+
+本輪依 WORKING_RULES.txt 與 SOURCE_DECOMPOSITION_PLAN.md SD-0/SD-4/§8 進行 source-only research。Numanoit task-start live main HEAD 為 b701611f192e759c5f08f9fe2c08fe47ba9530c3；Humanoit 1.4.0 pinned commit b802c2a8429c640fa871c23e3491e76a5778f9f4 再次核實無漂移。
+
+## 完整 Humanoit source reads
+- src/clothing/loose.js（329 lines）、loose-surface.js（194）、src/motion/preview-cloth.js（81）、src/clothing/nedo.js（146）、src/clothing/bake-request.js（50）、src/clothing/cloth-host.js（64）。
+- tests/clothing/loose.test.mjs（279 lines / 9 cases）、tests/motion/preview-garments.test.mjs（169 lines / 8 cases）。
+- 每個新增 blob 的 exact SHA、bytes、semantic role 已寫入 SOURCE_FILE_INVENTORY.csv；逐檔 SHA/line count/source links 位於 HAIR_CLOTHING_AUDIT.md §16.2.2。
+
+## Lower-layer findings
+- createLoose 是 closure-based runtime/resource owner，不是 solver class；它捕獲 pattern/design/rest/cloth/pins/held/pose/cache/render/lifecycle state。bakeInput().valid() 是 stale-result fence，需保留其 identity/pin/pose/disposal 條件。
+- authoritative coarse simulation cloth 與 subdivided display mesh 分離。fold fan split、render interpolation、body/inner-layer clearance 是 display buffer 操作，不回寫 solver cloth positions。
+- Live editor bake 與 motion preview 是不同 orchestration path；preview 保留 raw per-sample attachment buffers，NeDO output 轉成 display attributes 後才寫入 preview sample。preview worker 有 section warm/overlap、同 key lock；cooperative cancel and full late-result/teardown graph 尚未閉合。
+- garmentInput 建立 weld/index maps、materials、pins、frames、fold/tack constraints 的 packet；bake-request/cloth-host 是 transport/platform adapters；cloth-bake.mjs/companion/native.mjs 是 queue/cache/timeout/abort/subprocess owners。
+- Pattern sewn solver 固定 1/300 s、5 iterations，count=1 static 或 count=50 dynamic；已追到 NeDO-Metal forces.py、truncate.py、broadphase.py、scene.py、metal_solver.py、garment_network.py selected kernels。Warp CPU/CUDA 與 MLX/Metal 分開，optional CUDA graph 又是另一條。
+- Humanoit setup pins Ni-zav/nedo-blender@50feb2ca5fa6e9c20010ca0a78c32f7b3c757720 和 eDeveloperOZ/NeDO-Metal@6322482fb651c9f0c5016c982587b8d3acc442a2。Pattern portable path 使用 Warp physical/contact/DAT kernels 並呼叫 native network_forward；tailored /api/clothing/bake → solve.py → NedoSolver 是另一條尚未完整拆解的 consumer。
+- NeDO-Blender C99 native file is GPL-3.0-or-later; NeDO-Metal root is Apache-2.0 with NOTICE tracing NeDO/Newton/Warp/MLX. No upstream code copied; rights/provenance review remains mandatory.
+
+## Inventory and documents
+- Promoted 8 Humanoit blobs to CONTENT_VERIFIED after full reads and exact pinned SHA/size match. Total now 371/2,938 verified; 2,567 remain NOT_READ_IN_CENSUS; all 159 directory object types remain verified.
+- Updated HAIR_CLOTHING_AUDIT.md §16.2.2, SOURCE_FILE_INVENTORY.csv, SOURCE_DECOMPOSITION_PLAN.md, SOURCE_LOWER_LAYER_AUDIT.md, WORK_STATUS.md and this handoff.
+- Clothing remains INITIAL SAMPLE; only selected source paths are decomposed. Global §8 readiness gate remains CLOSED.
+
+## Limits and next work
+- 17 new test cases were read but not executed. No CMake/UCRT/Metal/Warp build, runtime parity, visual comparison, benchmark or native compilation was run. No Numanoit production code was written.
+- Continue SD-0 bounded inventory batches (2,567 blobs remain). For SD-4, next close the separate tailored solve.py → NedoSolver route, remaining pattern/fitted variants, cache/schema readers-writers, all preview/editor callers and cancellation/error/late-result branches; then map independent numeric oracles and rights. Continue the other SD packages in plan order; do not start production implementation before §8 passes.
