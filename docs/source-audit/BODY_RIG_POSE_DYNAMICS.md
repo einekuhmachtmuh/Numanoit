@@ -486,8 +486,8 @@ The file comment attributes the stable Neo-Hookean formulation to a Macklin & M�
 
 The additional sources above expose several peel-down boundaries, but this is not a completed Motion/Body/Dynamics workflow:
 - Full caller/context reads remain for the indexed playback, bake, preview, sequence-panel, automation, rig-export and Companion/platform paths; worker transfer and cancellation/lifetime rules are not closed.
-- `src/extremities/lower-leg.js` was only partially inspected in this audit; its lower-leg motion, heel, contour, calf-load/fibre, knee-fold and knee-surface dependencies remain separate work.
-- `dynamics/pad-contact.js`, extremity pad/fold rig dependencies, imported Three.js GLTF/FBX parsing, AnimationMixer and the full face/head projection/attachment path remain open.
+- Lower-leg, calf tissue, plantar contact, manual foot rig and kneeling contact are now source-read through the kernels listed in §§17.8.7–17.8.10; their runtime/event/capture caller closure and calibration/oracle work remain open.
+- Imported Three.js GLTF/FBX parsing, AnimationMixer, capture/toe-relax dependencies and the full face/head projection/attachment path remain open.
 - Footsie, seated capture, external motion and built-in Idle have distinct input data and solvers; do not flatten them to one generic motion routine.
 - Tests in this section were inspected as source only. They were not run, and fixture use of repository/private character data is not a portable acceptance fixture. No independent C11 reference outputs, adversarial malformed-buffer corpus, per-kernel boundary matrix, or visual regression oracle was produced.
 - Model packages, packed solver data, trained coefficients and motion assets need their own producer/provenance and rights review. Reading an algorithm does not authorize copying its data or redistributing its assets.
@@ -516,7 +516,7 @@ Tests inspected as source only (not executed):
 - `tests/rig/body-tracks.test.mjs` uses a synthetic 3-bone rig to test non-uniform stretch, helper transforms, track conversion and parent-space rebasing.
 - `tests/dynamics/whole-load.test.mjs`, `ankle-mechanics.test.mjs` and `series-fibre.test.mjs` cover selected dynamics primitives. `tests/body/engine.test.mjs` requires `body/momentum.fmr`; that private/model asset is not a portable native acceptance fixture under the current asset restriction.
 
-Status: Body/MHR, Rig/Pose and Dynamics remain **PARTIAL**, not SOURCE-TRACED. The 31 files marked CONTENT_VERIFIED in this round are a bounded source/test slice, not the complete caller closure, producer graph, native backend oracle, or rights clearance.
+Status: Body/MHR, Rig/Pose and Dynamics remain **PARTIAL**, not SOURCE-TRACED. The current inventory has 158/2,938 CONTENT_VERIFIED blobs across all workstreams; the new lower-leg/foot batch is a bounded source/test slice, not the complete caller closure, producer graph, native backend oracle, or rights clearance.
 
 Humanoit and upstream source links (Humanoit links pinned at `b802c2a8429c640fa871c23e3491e76a5778f9f4`):
 - [Epic engine assembly](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/epic/index.js)
@@ -536,3 +536,64 @@ Humanoit and upstream source links (Humanoit links pinned at `b802c2a8429c640fa8
 - [Three.js r181 Matrix4 source](https://github.com/mrdoob/three.js/blob/f265b19cceb299184bcc26653ad53452c4349e70/src/math/Matrix4.js)
 - [Three.js r181 Vector3 source](https://github.com/mrdoob/three.js/blob/f265b19cceb299184bcc26653ad53452c4349e70/src/math/Vector3.js)
 - [Three.js r181 Euler source](https://github.com/mrdoob/three.js/blob/f265b19cceb299184bcc26653ad53452c4349e70/src/math/Euler.js)
+
+
+#### 17.8.7 Lower-leg bind：material frame、surface fit 與 cache ownership
+
+本節補完先前只讀到部分的 `src/extremities/lower-leg.js`。它是 lower-leg feature 的組合層，不是單一 muscle solver；公開入口 `lowerLeg`、`shapeCalves`、`applyLowerLeg`、`beforeLegIK`、`finishKnees` 分別處理 binding、rest-shape edit、pose response、IK 前 undo 與 IK 後 knee finish。
+
+- `axes` 以 ankle→knee 定義 shin `up`，由 foot/ball 得出 toe heading，將 bind-frame heading 經 shin quaternion transport，再正交化得到 `front`，以 cross product 得到 side-specific `out`。Pitch 和 flexion 是投影後向量的 `atan2`，不是世界 Y 位移；整條腿的 rigid transform 不應改變相對姿態 cue。
+- `bindLeg` 依 side sign 和 anchor height 選 skin vertices，再投影到 `up/out/front` 三軸。沿 shin 分成 24 stations；每個 station 在鄰近範圍收集 x/z min/max，形成 ellipse-like section，之後以相鄰 row smoothing、linear interpolation 取得 section。每個 sample 再轉成 normalized radial `a,b`，套用 static/active surface modes、ankle/height/radius fades、belly/fill/balance 權重。它是由 mesh 本身擬合的程序化 envelope，不是 anatomy scan。
+- surface modes 的一階 volume balance 不是按 vertex count 做平均：對實際 triangle 計算 cross-product area normal，累加各 mode 的 normal flux 和 weighted area，再從每個 point 的 mode weights 扣除相應 balance term。這是 mesh topology / triangle winding / local skin area 的依賴；只有輸出總量看似為零並不足以證明 contact 或細部形狀正確。
+- cache 是 module-level `WeakMap`，key 為 `rest.positions` array identity；value 另保存 `body.anchor`、`body.triangles`、`rest.joints`、`rest.rotations` identity，以及兩側 leg fit。每側 binding 使用 sparse snapshot 比對局部 rest positions 和決定 frame 的 joints/rotations；原地改寫 shape 會使相應側重綁，另一側可保留。內部還有 `inside`、`field`、`fibres`、`fold`、`knee`、`stance`、`solveLoad` 等 closure state。Native 不能只複製「每角色一個 leg object」：應將 rest-generation、side binding、各 workspace、動態 history 和其 owner/lifetime 明確分開。
+- `shapeCalves` 產生新的 rest positions，不改原始 rest buffers 或 skeleton joints。Calf mass 形成 muscle envelope，calf fat 形成獨立 outer cover；`calfCore` 保留肌肉核心、`calfPadding` 記錄外層 padding。骨骼/插入 landmarks 由未編輯 section 保存；`calfMedialLength`、`calfLateralLength`、`soleusHeight` 只改指定插入端。這不是骨長、joint 或 skeleton resizing。
+- `lowerLegDrive` 將相對 pitch、knee flexion、支撐量及 plantar forefoot-vs-heel pressure imbalance 映射成 gastrocnemius、soleus、anterior、lateral、Achilles 等 normalized visual drives。Source comment 已標明這些是 visual drivers，不是 force 或 EMG；不能把控制值反推成經量測校準的肌肉 activation。
+- `plantarSupport` 只讀 bind sole map 上近地面的 heel/forefoot pressure peak；`calfExcursion` 估算 posterior medial/lateral path 長度變化，並以 thigh transport 和 heel insertion 對齊。兩者都是 geometry-derived cue，不是穿戴感測器量測值。
+
+#### 17.8.8 Lower-leg response 與兩條 tissue solver 路徑
+
+`applyLowerLeg` 將 surface mode、fibre、temporal state 與可選 tissue result 合併後寫回 skin positions：
+
+1. 取得當前 shin frame、support/load、pressure 和 `lowerLegDrive`；若有 finite timestamp 且需要自動支撐，才建立 `bindStance`。
+2. 有 `motion.time` 時以 `calfStep` 更新 temporal state；再由 `bindCalfLoad` 估計支撐 arm、ankle/knee moment、muscle/fibre demand，交給 `loadedCalf` 得到 drive、glide、fullness 等 state。seek、過大 dt、replay 與 undo 都是不同分支，不可假設每次呼叫就是 forward integration。
+3. `calfFibres` 把各 muscle drive/slide/extension 分配至低解析度 fibre rows，再以空間權重及 radial balance 回寫 skin lift。Static controls `calfDefinition`、`shinMuscles`、`achillesTransition` 則經獨立 surface modes 套用。
+4. 有記錄的 solid mode 時，使用 recorded modal coefficients；有 `calfVolume` setting 且 volume field 可用時，才呼叫 `applyCalfVolume`。這一段不應在 playback/replay 時額外重新做一次 solver integration。
+
+同一功能存在兩條不等價的 tissue solver：
+
+- **Editor lower-leg 的 reduced-order route：** `calf-cage.js` 建立 annular material cage、regional weights、surface embedding 和 tetra cells；`tissue-basis.js` 組裝 tangent/banded system 並對候選 load vectors 做 factor/solve；`calf-projection.js` 將肌群、acceleration、surface load 投影成有限 modal basis；`small-system.js` 對小型 modal matrix 做 dense Cholesky 和 forward/back substitution；`calf-solid.js` 將 modal solve、material expansion、surface map 與 bounded corrector 組合。Corrector 再以 full mesh internal force、inertia、external/contact force 和 reduced basis 做 bounded line search；`calf-material.js` 由 tetra determinant `J` 計算 volume/material response，`calf-surface.js` 將 cage motion 映射到 actual skin 並做 area/flux correction。這不是把所有 skin vertices 當 unknown 的 unrestricted runtime solver。
+- **Dynamics Lab 的 full-space route：** `tissue-mesh.js` 直接對 tetra mesh 計算 deformation gradient、edge/tet energy、internal force/gradient，再以 L-BFGS/line search 和 inverted-element rejection 做 full-space solve；`calf-volume.js` 將它接到 calf cage/skin。其 wrapper 是 `calf-mechanics.js`，由 `calf-study.js`、`src/app/calf-lab.js` 提供可選 inspector/study UI。它不是 editor 的 `calf-solid` 同一條 production call path。Tests 會比較兩者輸出，但這只是一個 repository-internal cross-model comparison，不能單獨構成物理真值。
+- `calf-contact.js` 將 probe/obstacle constraint 綁至 cage sample，計算 penalty/reaction 和 contact correction；`calf-surface-contact.js::seatProbe` 是另一個幾何修正器，透過 triangle closest-point/barycentric weights 將 sphere clearance correction 分攤回表面 vertices。不可將兩者統稱為同一 generic collision solver。
+- `app/calf-replay.js` 可將 shape 傳至 `calf-replay-worker.js`；worker 執行 `buildCage → projectCalf`，將 modal buffers 以 transferable buffers 回傳。Replay/cache、worker request/cancel/error/late response 和 buffer ownership 是獨立生命週期。Worker 只預計算 fit；不是把全部 frame dynamics 丟進 worker。
+- `body-momentum.js` 是 Humanoit 自己的 whole-body inverse-dynamics implementation，經 joint markers 與 rigid links 計算 segment kinematics、COM、linear/angular momentum 及 contact wrench；它不是 Meta Momentum skeletal engine。`ankle-mechanics.js` 提供 two-link sagittal segment/inverse-dynamics、ankle muscle units、moment equilibrium 和 `pedalStep`；`series-fibre.js` 是該路徑內的 unilateral Hill-like muscle/tendon series element。這些內部 parameter/gain 仍屬 source constants，沒有在此 audit 中以實驗資料驗證。
+- `sole-samples.js` 把 foot topology 綁成 12 個 support patches，供 load arm / COP / ankle mechanics 使用；這與下面的 8 patch pad deformation 或 11 chamber plantar field 是不同表徵。
+
+#### 17.8.9 Plantar contact、manual foot rig、kneeling contact 與 engine ordering
+
+Humanoit 足底至少有三個不同層次，不能合成「foot physics」單一物件：
+
+- `foot-contact.js` 是 sole binding/adapter：檢查 engine/body/skin/sole topology 是否相容，將 sole samples 整理成 packed XYZ/pressure inputs，再包裝 pad solver。已讀的主要调用者包括 seated、Footsie、capture 與 manual `foot-rig` 路徑。
+- `pad-contact.js::createContactStep` 有八個 patch groups（五趾、heel、arch、ball）；每個 foot closure 保存上一幀 strain 相關狀態，但 pressure 在每次 solve 重設。Classic `spread` 依 patch center 和 height smooth weights 壓低 plantar band，並以 radial bulge 把位移分散到周邊；此分支和 enhanced chamber response 可混合，但比例由 `padResponse` 控制。
+- Enhanced `createPadContact` lazily 建立一次 `createPlantarField` closure。後者以 11 個 chambers（heel、五個 metatarsal heads、五個 toe regions）的 bind-space ray ownership、height/travel tables、heel-weight/arch bridge、toe-tip fade 建立 per-sample records；每步以 posed samples 找 chamber minimum gap、centroid、depth、pressure/load、recover/rebound，再更新垂直 compression、toe release 和 lateral tissue spread。Closure 自己保存 `low/sx/sz/sum/depth/load/release/chamber` arrays；`padRecovery`、`padSpread`、`soleFriction`、各 pad softness 和 `dt` 都影響更新。這是具備局部 memory 的 reduced contact model，不是連續體 foot FEM。
+- `motionPadInputs` 只把會影響 physical pad response 的 controls 複製到 motion-key inputs；cosmetic controls 不應令 motion bake 失效。Unloading 時可以保留 strain recovery，但 pressure/support 必須歸零。這一點直接影響 deterministic seek 和 cache invalidation。
+- `foot-rig.js` 是 manual toe/foot authoring closure，保存 toe ray、patch、skin weights、spring/contact scratch；有鄰趾 separation、web/fold relaxation、manual spring、toe surface contact 和 normal update。它不等同 Dynamics Engine 裡的 `createPadContact`。`pads.js::createToeContact` 是另一個 toe geometric constraint helper，按 joint-bound skin samples/posed transverse axis 解決 toe gap。
+- `kneel-contact.js::bindKneel` 把 knee/heel projected contact rasterize 到固定格點，再對 lower/upper tissue layers 以串聯 stiffness 估計 support/deformation，最後散佈回 skin/seat mask；它沒有把反力回饋到 rigid-body solve。Seated `heel-sit.js` 的 angle-limit bisection、`ankle-bridge.js` 的 Achilles/ankle contour correction 與 kneel contact 各有獨立用途；kneeling path 也不等於 standing sole solver。
+- 完整讀取 `src/dynamics/engine.js` 後，其 leg stage 的可見先後順序為：restore/undo source calf response → two-link leg/toe pose and joint transforms → CSR skinning → optional region softening/hand/palm contact → each leg obtains `bindSole` and `createPadContact` if applicable → chamber update and classic compression/pressure → `applyLowerLeg` on the solved trajectory → `finishKnees` → normals → pressure/band/probe solve → frame dynamics/history output。Capture/garment-only branch 會 bypass 一部分 dynamic contact stage。每次 step 以新 history object 取代上一份；native port 必須保留 stage ordering、branch predicates 和 history reset，不可只把各函式按名稱串接。
+
+#### 17.8.10 Callers、tests 與尚未閉合的證據
+
+Pinned code-search 與直接讀取提供了以下 caller 入口（這是目前索引到的入口集合，不宣稱已證明所有 dynamic/indirect references）：
+
+- Lower-leg：`src/motion/frame.js`、`src/epic/index.js`、`src/dynamics/engine.js`；`heel-sit.js` 將 `applyLowerLeg` 用於 seated angle fitting；`calf-mechanics.js` 和 `support-audit.js` 使用相同 leg binding 做 standalone diagnostics。
+- Foot contact：`createFootContact` 被 seated、Footsie、capture 和 manual foot rig 路徑使用；Dynamics Engine 直接 `bindSole → createPadContact`，不是透過 `createFootContact` 的唯一入口。
+- Full-space calf lab：`calf-study.js → calf-mechanics.js → calf-volume.js/tissue-mesh.js`；不是普通 editor playback path。
+- Worker：`calf-replay.js` 建立/管理 worker；`calf-replay-worker.js` 只建立 cage projection fit。此 worker 的 error/late-result/cancel 路徑仍需從所有 UI owner/caller 關閉。
+
+本輪完整讀取但未執行的測試：`tests/extremities/lower-leg.test.mjs`、`tests/dynamics/plantar.test.mjs`、`tests/dynamics/ankle-mechanics.test.mjs`、`tests/dynamics/kneel-contact.test.mjs`、`tests/dynamics/calf-load.test.mjs`。前者採 mirrored tapered tube synthetic fixture，檢查 rest immutability、mirrored behavior、first-order flux、shape controls、pre-IK undo、seek/replay、worker late result/fallback、knee/calf non-crossing，以及 reduced/full tissue paths 的差異界限；plantar tests 檢查 11 chambers、pressure、airborne unload、heel/forefoot transitions、arch、recovery 和 scale behavior；ankle tests 檢查 moment balance、COM acceleration、co-contraction、series fibre 與 pedal stop；kneel tests 檢查 tessellation-independent first contact、two-layer give、seat limit 和 ankle bridge；calf-load tests 檢查 toe-off/turn-out 下 signed ankle moment 與 contact arm。這些測試的 assertion 是 source-level regression evidence；未執行不能稱為 pass，也不能視作獨立人體力學驗證。
+
+剩餘未完成項目：
+- `src/extremities/capture.js`、`src/motion/footsie-solver.js`、`src/extremities/toe-contact.js`、`src/extremities/relax.js` 與其餘 capture/toe caller 還要補上下文、state owner 和完整 direct/indirect call closure；本輪的 code-search results 不是動態 call graph 完成證明。
+- `tests/platform/foot-contact.test.mjs`、`tests/extremities/foot-fields.test.mjs` 和大型 test suites 的 full-file read/fixtures provenance 仍有缺口；本輪未把未完整讀取者標成 CONTENT_VERIFIED。
+- `calf-load`、`ankle-mechanics`、`series-fibre` 的 anthropometric/activation/material constants 尚未追完原始參數來源或 empirical validation；source behavior 不等於生理正確性。
+- 全部 Motion/Body/Dynamics 工作流程、renderer/worker/service consumers、model-data producers、asset rights 與 portable independent numeric/visual oracles 仍未閉合。此新增 lower-leg/foot slice 不改變各 workstream 的 PARTIAL 狀態，也不通過 SOURCE_DECOMPOSITION_PLAN.md §8。
+
