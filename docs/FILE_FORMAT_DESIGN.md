@@ -2,12 +2,12 @@
 
 狀態：**政策已核准；native schema 仍 PROPOSED；converter 尚未實作。**
 
-本文件保留 Humanoit legacy formats 的 source evidence，並定義 Numanoit 自身的檔案責任。政策優先於舊版設計草案：**Numanoit 本身完全不提供壓縮或解壓縮。** 原先 ZIP/DEFLATE、gzip、zlib、meshopt、專用 cache codec、quantization-for-size 和 compression benchmark 的候選方案全部撤回，不得沿用舊章節當成尚待採用的 runtime feature。
+本文件保留 Humanoit legacy formats 的 source evidence，並定義 Numanoit 自身的檔案責任。政策優先於舊版設計草案：**Numanoit 本身完全不提供壓縮或解壓縮，也不使用 JSON 作為 native project／settings／index／cache／internal-message schema。** 原先 ZIP/DEFLATE、gzip、zlib、meshopt、專用 cache codec、quantization-for-size 和 compression benchmark 的候選方案全部撤回，不得沿用舊章節當成尚待採用的 runtime feature。JSON 僅允許出現在外部標準強制的互通邊界（目前為 GLB 2.0），或經獨立核准的離線 legacy converter 輸入端；核心政策見 `WORKING_RULES.txt`。
 
 ## 1. 三種不同目的的檔案
 
-1. **Numanoit native project**：保存完整、可編輯的 Numanoit authoring state，使用明確 schema、raw typed data blocks 和 references；native app 只讀寫未壓縮內容。
-2. **Blender interchange**：使用 glTF 2.0 GLB core 表達標準 mesh/material/skin/morph/animation subset；它不取代 native project。
+1. **Numanoit native project**：保存完整、可編輯的 Numanoit authoring state，使用 versioned binary records、raw typed data blocks 和 references；native app 只讀寫未壓縮 binary/raw content，不保存 JSON。
+2. **Blender interchange**：使用 glTF 2.0 GLB core 表達標準 mesh/material/skin/morph/animation subset；GLB 2.0 強制要求 JSON chunk，因此 JSON 僅在 GLB import/export boundary 存在，讀入後立即轉成 native arrays，輸出時由 native arrays 生成；它不取代 native project。
 3. **Legacy conversion / external backup**：舊 Humanoit project 或需要壓縮保存的完整 project，由獨立 converter / 使用者外部工具處理。外部 7-Zip 可包裝／展開標準 archive；Numanoit editor 不讀取 7z archive，也不啟動 7-Zip。
 
 SHA-256、schema validation、content addressing、atomic save 是完整性與安全機制，不是 compression。CSR、typed arrays、index tables 是資料語意／layout；不得與 entropy codec 混淆。
@@ -18,7 +18,7 @@ Source pin：azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4。本節
 
 | Format / path | Source evidence | 實際性質 | Numanoit decision |
 |---|---|---|---|
-| .humanoit project | src/app/storage.js::projectFiles/bundle/readProject、src/app/project-zip-worker.js、src/platform/project-file.js | ZIP 封裝 project JSON、sidecars 與 assets/<sha256>；reader 做 path/count/size/hash validation | 不在 runtime 解 ZIP；只在另行核准時用外部 7-Zip + offline semantic converter |
+| .humanoit project | src/app/storage.js::projectFiles/bundle/readProject、src/app/project-zip-worker.js、src/platform/project-file.js | ZIP 封裝 project JSON、sidecars 與 assets/<sha256>；reader 做 path/count/size/hash validation | Numanoit 不讀寫此格式；僅在另行核准的 offline converter 輸入端讀取必要欄位，轉成 native binary；未核准即排除 |
 | FRMA v1 | services/character-body/archive.mjs::encodeBody、src/epic/archive.js::readArchive | JSON descriptor + aligned little-endian typed-array slices，外層 gzip | 不納入 runtime；如有核准的合法 sample，可離線拆外層並研究 schema |
 | FMR1 | scripts/body/pack.py、src/body/archive.js | historical/private MHR-derived package | 依 WORKING_RULES 排除；不得下載、解析或轉換 |
 | State binary | src/state/binary.js | versioned little-endian state serialization | 只參考明確欄位／版本設計；不代表 Numanoit 應照搬 |
@@ -53,7 +53,7 @@ GLB 是 interchange，不是 native project archive；Blender import/export comp
 
 ### 4.1 Metadata 與 bulk data 分離
 
-Metadata 使用結構化 manifest 或 versioned records：
+Metadata 使用 versioned binary records（directory project 的 index/manifest 亦為 binary）；不得使用 JSON、JSON number arrays 或 Base64。
 - project UUID、schema version、application version；
 - scene/object stable IDs、名稱、visibility、material assignment；
 - asset references、provenance/license IDs；
@@ -89,7 +89,7 @@ SoA/CSR 可用來忠實表示 sparse data，前提是其索引、zero/default se
 ### 4.3 移除 representation overhead，而不是壓縮 bytes
 
 允許的格式設計工作：
-1. 不用 JSON number arrays 或 Base64 封裝大量 numeric data；改用 raw typed blocks。
+1. Native metadata/state 一律不用 JSON；numeric data 不用 JSON number arrays 或 Base64，改用 raw typed blocks。
 2. 以 SHA-256 reference 去重 immutable assets；hash 不會改變 payload bytes。
 3. 避免保存可低成本且確定性重建的 derived data，但不得丟棄使用者 authoritative edits。
 4. 按實際最大 count 選擇可證明足夠的 U16/U32 indices；不可依當前 sample 猜測上界。
@@ -102,7 +102,7 @@ SoA/CSR 可用來忠實表示 sparse data，前提是其索引、zero/default se
 
 | Payload | Native policy |
 |---|---|
-| Manifest / metadata | 明確 UTF-8 text 或 fixed records；raw 保存 |
+| Manifest / metadata | fixed/versioned binary records；raw 保存；不使用 JSON text |
 | Float32/F64 solver arrays | 原精度 raw blocks；不得自動 quantize/compress |
 | Sparse geometry / influences | explicit CSR arrays + raw values |
 | GLB mesh/skin/morph/animation | glTF 2.0 core accessors；不使用 compressed extension |
@@ -113,7 +113,7 @@ SoA/CSR 可用來忠實表示 sparse data，前提是其索引、zero/default se
 ### 4.5 Native project container decision remains open
 
 不使用 ZIP/7z 作為 Numanoit runtime container，也不在 C11 runtime 寫 archive codec。待 F0/F1 source evidence 完成後，才在下列兩種 raw storage 方式中決定：
-- directory-based project：manifest + named raw block files；
+- directory-based project：binary index/manifest records + named raw block files；
 - single-file uncompressed container：固定 header + section directory + raw blocks。
 
 選擇依 random access、atomic save、migration、crash recovery、large file handling 和 path security 需求；不是依 compression ratio。外部 7-Zip 可在 project 已關閉後對整個 directory 或 single file 做備份包裝。
@@ -126,7 +126,7 @@ Numanoit editor 不直接開啟 .humanoit、7z archive、gzip payload 或 Humano
 2. Script 透過 process API 以 argument list 啟動 7-Zip，避免 shell command concatenation/injection；記錄 tool version、exit code 和 input hash。
 3. 先解壓到新建且權限受控的 temporary directory；不得直接使用 archive member path 寫入使用者目標目錄。
 4. 驗證 file count、total expanded bytes、per-file bytes、path normalization、duplicate names、symlinks/reparse points、expected files、hashes 和 schema version；失敗即丟棄 temp output。
-5. 完成 extraction 後，再由獨立 semantic converter 讀取 Humanoit project JSON/sidecars/asset references，轉成中介 raw schema；schema conversion 不是 7-Zip 功能。
+5. 完成 extraction 後，再由獨立 semantic converter 讀取 Humanoit legacy JSON documents/sidecars/asset references，只映射不可推導且核准保留的資料，轉成中介 binary/raw schema；不得把 JSON schema 帶入 Numanoit runtime 或 native project。schema conversion 不是 7-Zip 功能。
 6. 產生 Numanoit native project 後，使用 Numanoit raw schema validator / independent validator 驗證；不修改原檔。
 7. 對失敗轉換保留原檔，產生明確 diagnostic；不得部分覆寫有效 native project。
 
@@ -143,13 +143,13 @@ Numanoit editor 不直接開啟 .humanoit、7z archive、gzip payload 或 Humano
 - 所有未讀 custom codec 要標明 UNSUPPORTED/PENDING，不從名稱猜測。
 
 ### F1 — Raw native format contract
-- 凍結 manifest、raw block schema、endianness、alignment、offset、typed arrays、migration、hash、atomic save/security rules。
+- 凍結 binary manifest/index records、raw block schema、endianness、alignment、offset、typed arrays、migration、hash、atomic save/security rules；native metadata 不得退回 JSON。
 - 明訂 directory project 或 single-file uncompressed container，不能含 codec fields。
 - 凍結 GLB core allow-list、coordinate/unit/winding/skin/morph/animation rules；不含 compression extensions。
 - Converter schema 與 native schema 分離。
 
 ### F2 — C11 raw reader/writer
-- 只實作 raw file I/O、raw block validation、schema parse、hash、atomic save；不得實作 encoder/decoder/compressor/decompressor。
+- 只實作 binary record/raw block I/O、bounded schema validation、hash、atomic save；不得加入 JSON parser/serializer、archive parser、encoder/decoder/compressor/decompressor。
 - Debug/Release 同等驗證；所有 allocations 有上限；errors/ownership 按 IMPLEMENT_DETAIL.md。
 - 不在 Numanoit core 讀取 legacy compressed archives。
 
@@ -173,6 +173,7 @@ Humanoit 1.4.0 pinned source:
 - [FRMA reader](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/epic/archive.js)
 - [Legacy FMR1 reader](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/body/archive.js)
 - [Editable-state binary](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/state/binary.js)
+- [Khronos glTF 2.0 / GLB specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) — GLB 2.0 requires a JSON chunk as its first chunk; this is an external interoperability exception, not a native Numanoit schema.
 - [Hair HAI formats](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/import.js)
 - [Hair L1 cache codec](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/hair-studio/locks/codec.js)
 - [Dynamics cache](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/dynamics/cache.js)
