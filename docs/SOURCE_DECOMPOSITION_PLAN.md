@@ -84,7 +84,8 @@ Status vocabulary: NOT STARTED / INITIAL SAMPLE / PARTIAL / SOURCE-TRACED / TEST
 
 | Workstream | Current evidence | Status | Main remaining closure |
 |---|---|---|---|
-| Tree census | recursive tree enumerated, 3,097 entries, not truncated | INVENTORY COMPLETE | classify every file by role and connect runtime files to feature/workflow |
+| Tree census | recursive tree enumerated, 3,097 entries, not truncated; path-based CSV candidate ledger created | INVENTORY COMPLETE | content-verify every file role and connect runtime files to feature/workflow |
+| Application/Editor/Workspace | start.js dispatch to editor/body/lab/face; editor ctx/gesture transactions; workspace/undo/autosave/recovery; ZIP project state and browser/Companion/local backends sampled | PARTIAL | all UI event callers, command/MCP dispatch and permissions, project switching races, settings, every writer/reader/migration and worker/service edges |
 | Body/MHR/Momentum | MHR upstream primitives; Humanoit app engine split; Momentum 127-joint rig / sparse shape-pose deltas / 8-weight skinning; selected Body loader/evaluator; Epic pose/deform and shape-dependent skin table; support-audit consumers | PARTIAL | all UI/preset callers, FMR1/model-data provenance, shape-finish branches, independent synthetic fixtures and complete test/data lineage |
 | Head/Face/Portrait/Skin | directory census and selected app/portrait integrations | INITIAL SAMPLE | all sculpt/landmark/material/texture/eye/lip/facial animation graph |
 | Hair | sampled curves.js, lock build/frames/runtime/codec, dynamics, import and meshSolve | INITIAL SAMPLE | complete authoring→guide/strand→render/motion→storage/export→test graph and AnyHair boundary |
@@ -93,7 +94,7 @@ Status vocabulary: NOT STARTED / INITIAL SAMPLE / PARTIAL / SOURCE-TRACED / TEST
 | Dynamics | bodyMomentum / centredMomentum, support-audit composition, normalSupport, groundSupport pressure/CoP/traction and selected ankle mechanics; selected dynamics-engine sections | PARTIAL | full dynamics engine state machine, calf/fibre parameter provenance, every caller, solver edge cases and independent oracle matrix |
 | Conform/Scan/Auto-align | selected projection/control consumers | INITIAL SAMPLE | full scans, landmark workers, fitting solvers, external model/provider and UI paths |
 | Studio/Renderer/Shaders | selected stage/figure/fabric and Three.js scene objects | INITIAL SAMPLE | all GLSL programs, passes, materials, texture maps and frame scheduling |
-| Platform/Storage/Formats | project ZIP reader/writer, IndexedDB/file APIs, FRMA/state/HAI representative files | PARTIAL | every schema migration, asset producer/consumer, GLB extension and project recovery route |
+| Platform/Storage/Formats | project ZIP reader/writer, IndexedDB/File System Access, Companion/local service adapters, Creator binary cursor and gzip source loader samples | PARTIAL | every schema migration, asset producer/consumer, GLB extension, filesystem edge case and project recovery route |
 | Automation/Services/Companion/MCP | tree census, manifests/docs and selected dependency/API samples | INITIAL SAMPLE | every tool schema, authentication, service protocol and executable dependency |
 | Scripts/Tests/Assets/Rights | tree counts; representative test/source references | INITIAL SAMPLE | classify all files, map each accepted feature to independent tests and asset/license evidence |
 
@@ -162,10 +163,11 @@ The gate does not require reproducing every optional marketing, telemetry, comme
 ## 10. Current state
 
 - Humanoit pinned tree census: COMPLETE; path-based inventory ledger CREATED / provisional; content-verified role classification and source/call graph audit: PARTIAL.
+- Application/Editor/Workspace: PARTIAL; entry dispatch, mutable ctx, gesture transaction, undo/redo, autosave/recovery and project storage backends have representative source traces; all event/command callers and races remain open.
 - Body/MHR: PARTIAL; Momentum and Epic engine paths now have additional lower-layer samples, but model-data provenance, all callers and independent fixtures remain open.
 - Rig/Pose/Motion and Dynamics: PARTIAL; scalar/array and numeric solver samples exist, but full workflows are not closed.
 - Hair and Clothing: INITIAL SAMPLE; detailed source tracing remains to be done.
-- All other workstreams: INITIAL SAMPLE / PARTIAL as in the coverage register.
+- Hair and Clothing remain INITIAL SAMPLE; other workstreams remain INITIAL SAMPLE / PARTIAL as in the coverage register.
 - Numanoit production C/HLSL/build/test/runtime implementation: NOT STARTED.
 - Compression/decompression in Numanoit: EXCLUDED; external archive conversion: PROPOSED, not implemented.
 
