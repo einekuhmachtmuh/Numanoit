@@ -902,3 +902,29 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - The `createFootCapture` production consumer remains unproven; the complete `fitted.js` pointer/dispose/release lifecycle, UI and worker routes, all direct/indirect callers, independent numeric/visual oracles, model-data producers and asset rights remain incomplete.
 - No Numanoit C11/HLSL/Win32/D3D/runtime/build/test implementation was created. No Humanoit tests, build, compiler, benchmark or runtime were executed.
 - Next bounded source batch should close `fitted.js` and its grip event/disposal ownership, fully read the fitted-grip and foot-contact/foot-fields test sources, then continue SD-0 by the planned tree/workflow batches. Implementation remains prohibited until SOURCE_DECOMPOSITION_PLAN.md §8 passes.
+
+## 2026-12-29 — Fitted garment owner, knit cache and dynamics-contact bridge
+
+### Additional full reads
+- Read `src/clothing/fitted.js` in four contiguous ranges covering all 649 lines; pinned blob SHA `90d76628e6e83804e98f0432cf2816decc31a7af`.
+- Read all 322 lines of `tests/clothing/fitted-grip.test.mjs` in three contiguous ranges; pinned blob SHA `215fa207ce65c6af65f1598d39d271f9597b5ef6`.
+- Fully read `src/clothing/fitted-patch.js` (48 lines, SHA `7fb5367575c462649c64e2c453d351564f0c329f`), `src/clothing/knit-surface.js` (158 lines, SHA `05dfdda9a1f9716cab818001a733058a6578d1f9`), and `src/clothing/contact.js` (218 lines, SHA `c82cef2281e45d1b889cb08e8766a22f9855f169`).
+- Used pinned code search for `createFitted`, `stopInteraction`, `gripContacts`, `prepareContacts` and `releaseStitches` to establish currently indexed callers. Search results are direct-reference evidence, not an exhaustive dynamic call graph.
+
+### Technical findings
+- `createFitted` is the fitted garment runtime owner. It owns shell/mesh/frame/patch, pointer handles/pins/held state, staged knit session/rupture, renderer resources and disposed state. Its public pick/pull/release/pin/slide/tear/repair/reset/dispose methods form the editing lifecycle. Each update can rebuild the shell, remap persistent handles/pins and re-run grip preparation; then it advances pull/grip state, applies per-vertex deformation and resolves clearance. `stopInteraction` cancels the held action, clears handles/pins and releases the grip collider; test switch, reset, dispose and hidden-layer handling route through this stop operation.
+- `fitted-patch.js::stitches` maps render faces through `baseVertex` to physical welded IDs and delegates adjacency construction to `math/mesh.js::topology`. Its `connectedPatch` is a FIFO queue-based shortest edge-path relaxation with `Math.fround` distance rounding; it is not priority-queue Dijkstra. Optional eligibility filters damaged/unavailable stitches.
+- `knit-surface.js` independently owns damage-test/session state, committed/preview marks, suspension, tear runs and repair proxy geometry. `releaseTools` disposes damage/stitch caches through `releaseDamageChart` and `releaseStitches`; reset, clean session changes and disposal invalidate these tools. The graph's lifetime is shell/damage-session scoped, not a permanent mesh property.
+- `fitted-grip.test.mjs` contains 14 source-level regression cases using synthetic shell/triangle fixtures: seam barycentrics, opening and angular falloff, timed hold/hysteresis, update-rate independent thresholds, 240 Hz spring at 60/120/240 Hz presentation, pull-plane gathering, shake/release, inward/lateral constraints, lifted shading, moving material-point follow, swept clearance, local collider cache invalidation, sparse BVH refit and shallow-fold slide. The test source was read only; it was not run.
+- `contact.js::prepareContacts` converts a layer's current `gripContacts()` into dynamic patch records with center/side/radius/vector/support and an attached coverage callback. Pinned references show consumers in `app/committed-body.js`, `motion/preview-section.js`, `motion/sitting-section.js`, `clothing/library-prepare.js` and `app/dynamics.js`, which feed `createDynamics().garments(...)`. Fitted grip therefore supplies body/cloth dynamic contact inputs; it is not only a render-side garment drag.
+- The fitted garment route now has a traceable chain: pointer/edit owner → grip spring/weights → garment vertex displacement → shared BVH sweep/closest → gripContacts → prepareContacts dynamic patches → dynamics garment stage. The damage/test graph and the stitch adjacency graph remain distinct caches with explicit invalidation.
+
+### Inventory and documentation
+- Promoted exactly five new blobs after full reads and exact pinned SHA verification: four sources (`fitted.js`, `fitted-patch.js`, `knit-surface.js`, `contact.js`) plus one test (`fitted-grip.test.mjs`). Coverage advanced from 174 to 179 / 2,938 CONTENT_VERIFIED; 2,759 remain NOT_READ_IN_CENSUS; all 159 directories remain TREE_TYPE_VERIFIED.
+- Extended `HAIR_CLOTHING_AUDIT.md` §16.2 with fitted owner lifecycle, queue-based adjacency, knit damage cache invalidation, complete fitted-grip test-source coverage and the dynamic contact bridge.
+- Updated `SOURCE_DECOMPOSITION_PLAN.md` and `WORK_STATUS.md` to 179/2,938; clothing remains INITIAL SAMPLE, Dynamics remains PARTIAL, and §8 remains CLOSED.
+
+### Remaining limits and next task
+- Search found direct consumers of `prepareContacts`, but full caller and stage-order closure across preview, sitting, committed body, library preparation, worker and all export paths remains incomplete. Large `workspace.js`, `rig/garments.js` and other callers were inspected only by excerpts and were not promoted in the inventory.
+- `tests/platform/foot-contact.test.mjs`, `tests/extremities/foot-fields.test.mjs`, and other remaining test sources are still outstanding. This batch executed no test.
+- No Numanoit implementation, compiler, build, runtime or benchmark was run. Global implementation-readiness gate remains CLOSED.
