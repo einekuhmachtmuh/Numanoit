@@ -25,6 +25,7 @@
 | docs/MHR_SOURCE_TRACE_PLAN.md | Meta MHR pure-Torch、PyMomentum-backed path、Momentum C++ primitive 的實際 source semantics，以及三條 evaluator 的差異 | 不定義 Numanoit C API、不代表 parity、不要求下載 assets |
 | docs/NATIVE_REIMPLEMENTATION_PLAN.md | No-asset Numanoit C11 flat-data architecture、profile/workspace/kernel contract、CPU/GPU boundary、N0–N8 technical work and gates | 不重述上游 source audit；不代表 native source 已實作 |
 | docs/IMPLEMENT_PLAN.md | 全產品 architecture、phase sequence、cross-project dependencies 和 product acceptance gates | 不複製 N0–N8 演算法細節或函式級 C contract |
+| docs/FILE_FORMAT_DESIGN.md | Humanoit archive/codec source evidence、Numanoit native project schema、Blender-facing GLB profile、compression policy 與 format acceptance gates | 不代表 schema 已凍結、codec 已採用或 Blender round-trip 已測試 |
 | docs/IMPLEMENT_DETAIL.md | Proposed C API、資料 layout、ownership/lifetime、error、thread synchronization、shader ABI 和 module-level test contract | 不作為既有 source 證據或代替 source audit |
 | docs/NAMING_CONVENTIONS.md | C/HLSL identifiers、types、files、public API naming | 不定義模組架構或執行流程 |
 | docs/WORK_LOG.md | Append-only 日期化研究、決策、修改與驗證歷史 | 不代表最新狀態；不得覆寫舊紀錄 |
