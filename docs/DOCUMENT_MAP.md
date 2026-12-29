@@ -20,12 +20,13 @@
 | docs/DOCUMENT_MAP.md | 文件職責、權威邊界、任務選讀路由 | 不重複各技術文件內容 |
 | docs/WORK_STATUS.md | 最新可核實狀態、source pins、完成度、blockers、下一工作項目 | 不保存逐日歷史或長篇數學推導 |
 | docs/FEATURE_SCOPE_OPTIONS.md | Option B 等產品範圍決策、必要／延後／排除 workflow | 不定義 C API、source semantics 或實作階段細節 |
-| docs/TRANSLATE.md | Humanoit 全 repo 結構、功能與依賴總覽、browser/platform 替換、授權和 build/distribution 研究 | 不保存 body solver 的逐函式 audit 或 MHR primitive 規格 |
+| docs/TRANSLATE.md | Humanoit 全 repo 結構、功能與依賴總覽、browser/platform 替換、授權和 build/distribution 研究 | 不保存逐函式演算法 trace 或跨模組 audit completion matrix |
+| docs/SOURCE_DECOMPOSITION_PLAN.md | Humanoit 全 repository inventory、跨 feature source/call graph、OOP/framework 下沉工作包、審計狀態與 implementation-readiness gate | 不重複各模組詳細數學／格式規格；不表示 audit 已完成 |
 | docs/SOURCE_LOWER_LAYER_AUDIT.md | Humanoit 下游實際 caller/callee、feature consumer、legacy FMR1 data layout、Three.js responsibility 與 downstream algorithm evidence | 不擁有 Meta MHR/PyMomentum primitive 的唯一詳細規格 |
 | docs/MHR_SOURCE_TRACE_PLAN.md | Meta MHR pure-Torch、PyMomentum-backed path、Momentum C++ primitive 的實際 source semantics，以及三條 evaluator 的差異 | 不定義 Numanoit C API、不代表 parity、不要求下載 assets |
 | docs/NATIVE_REIMPLEMENTATION_PLAN.md | No-asset Numanoit C11 flat-data architecture、profile/workspace/kernel contract、CPU/GPU boundary、N0–N8 technical work and gates | 不重述上游 source audit；不代表 native source 已實作 |
 | docs/IMPLEMENT_PLAN.md | 全產品 architecture、phase sequence、cross-project dependencies 和 product acceptance gates | 不複製 N0–N8 演算法細節或函式級 C contract |
-| docs/FILE_FORMAT_DESIGN.md | Humanoit archive/codec source evidence、Numanoit native project schema、Blender-facing GLB profile、compression policy 與 format acceptance gates | 不代表 schema 已凍結、codec 已採用或 Blender round-trip 已測試 |
+| docs/FILE_FORMAT_DESIGN.md | Humanoit archive/codec source evidence、Numanoit raw/uncompressed native project schema、Blender-facing GLB core profile、外部 7-Zip 轉檔邊界與 format gates | 不代表 schema 已凍結、converter 已完成或 Blender round-trip 已測試 |
 | docs/IMPLEMENT_DETAIL.md | Proposed C API、資料 layout、ownership/lifetime、error、thread synchronization、shader ABI 和 module-level test contract | 不作為既有 source 證據或代替 source audit |
 | docs/NAMING_CONVENTIONS.md | C/HLSL identifiers、types、files、public API naming | 不定義模組架構或執行流程 |
 | docs/WORK_LOG.md | Append-only 日期化研究、決策、修改與驗證歷史 | 不代表最新狀態；不得覆寫舊紀錄 |
@@ -33,10 +34,12 @@
 
 ### 權威分工（不可互換）
 
+- **Humanoit whole-repository readiness**：SOURCE_DECOMPOSITION_PLAN.md；全 tree classification 不等於每份 source 都已追完，global gate 必須以每個必要功能的 source/call graph evidence 為準。
 - **Humanoit downstream facts**：SOURCE_LOWER_LAYER_AUDIT.md。回答「原 app 哪裡呼叫、為了哪個 feature、傳什麼資料」。
 - **Upstream implementation facts**：MHR_SOURCE_TRACE_PLAN.md。回答「MHR/PyMomentum/Momentum 實際如何運算、底層表示與 backend 有什麼差異」。
 - **Numanoit native design**：NATIVE_REIMPLEMENTATION_PLAN.md。回答「去掉 OOP/framework 後，用哪些 C data views、arrays、kernels、workspace、fixtures 和 gates 重建」。
 - **Whole-repository migration context**：TRANSLATE.md。回答「Humanoit 全 repo 有哪些功能、package、platform/browser/service/license dependency」。
+- **Whole-repository source audit and readiness**：SOURCE_DECOMPOSITION_PLAN.md。回答「每個 feature 的 source/call graph 尚追到哪一層、哪些 work packages 未閉合、何時才可開始 implementation」。
 - **Product delivery order**：IMPLEMENT_PLAN.md。回答「整個產品依什麼次序交付」；body solver 的細部 N0–N8 委派 native plan。
 
 ## 3. 依任務選讀
@@ -44,12 +47,13 @@
 | 任務類型 | 必讀／優先文件 | 進一步查證 |
 |---|---|---|
 | 產品範圍、功能新增／刪除／延後、parity | FEATURE_SCOPE_OPTIONS.md、IMPLEMENT_PLAN.md | TRANSLATE.md、實際 UI/call sites、license |
-| Humanoit repo、package、browser API、platform replacement、build/deployment | TRANSLATE.md | SOURCE_LOWER_LAYER_AUDIT.md、完整 imports/callers、IMPLEMENT_DETAIL.md |
+| Humanoit repo、package、browser API、platform replacement、build/deployment | TRANSLATE.md、SOURCE_DECOMPOSITION_PLAN.md | SOURCE_LOWER_LAYER_AUDIT.md、完整 imports/callers、IMPLEMENT_DETAIL.md |
+| 全 repo source audit、OOP 去封裝、工作包追蹤、實作前 gate | SOURCE_DECOMPOSITION_PLAN.md | TRANSLATE.md、SOURCE_LOWER_LAYER_AUDIT.md、所有 specialist source docs/tests |
 | MHR/PyMomentum/Momentum 算法、TRS、quaternion、FK、skin、corrective | MHR_SOURCE_TRACE_PLAN.md | pinned Meta/Humanoit source、SOURCE_LOWER_LAYER_AUDIT.md、numeric fixtures |
 | Humanoit body downstream feature／call graph／legacy data | SOURCE_LOWER_LAYER_AUDIT.md | 完整 app entry points、indirect callers、asset/schema owners、tests |
 | Native C11 body kernels、OOP 剝除、SoA/CSR、workspace、profile | NATIVE_REIMPLEMENTATION_PLAN.md、IMPLEMENT_DETAIL.md | MHR_SOURCE_TRACE_PLAN.md、SOURCE_LOWER_LAYER_AUDIT.md、NAMING_CONVENTIONS.md |
 | Win32/D3D11.1 renderer、shader、GPU optimization | IMPLEMENT_PLAN.md、IMPLEMENT_DETAIL.md、TRANSLATE.md | Microsoft official API docs、Silk native references、shader/build/tests |
-| Project/archive/GLB/OBJ/file format/migration | FILE_FORMAT_DESIGN.md、IMPLEMENT_DETAIL.md、IMPLEMENT_PLAN.md | TRANSLATE.md、SOURCE_LOWER_LAYER_AUDIT.md、實際 parser/writer、security fixtures、Blender importer、license |
+| Project/archive/GLB/OBJ/file format/migration | FILE_FORMAT_DESIGN.md、IMPLEMENT_DETAIL.md、IMPLEMENT_PLAN.md | TRANSLATE.md、SOURCE_LOWER_LAYER_AUDIT.md、實際 parser/writer、security fixtures、Blender importer、license；壓縮只由獨立外部工具處理 |
 | Third-party library、compiler、build、PE import、package | TRANSLATE.md | upstream pinned source/version/license、build graph、PE audit |
 | New/changed C/HLSL public symbols | NAMING_CONVENTIONS.md、IMPLEMENT_DETAIL.md | source/header、all callers/callees、tests/build inputs |
 | Test、benchmark、runtime acceptance | WORKING_RULES.md、IMPLEMENT_PLAN.md | reference fixtures、IMPLEMENT_DETAIL.md、硬體／driver／build evidence |

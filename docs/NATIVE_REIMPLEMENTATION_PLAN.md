@@ -4,6 +4,8 @@
 
 ## 0. 不可誤解的移植目標
 
+**Implementation gate：** 本文件的 N0–N8 只管理 MHR/body technical slice；它不授權先行實作。任何 Numanoit production implementation 必須先通過 SOURCE_DECOMPOSITION_PLAN.md §8 的全 Humanoit repository audit gate。未通過前，只做 source research、文件和獨立手算 fixture 規格。
+
 Numanoit 不以下載 Meta MHR、複製 MHR 模型資產、解析 Humanoit FMR1，或把 MHR/PyMomentum runtime 搬進專案作為移植方法。
 
 本計畫的目標是：**從 Humanoit 實際使用到 MHR／Momentum 的功能與 source call paths 出發，追到可獨立定義的數學運算、資料流與演算法；再以自有 C11 資料結構和函式重建這些功能，並把真正需要繪圖的輸出交給 D3D11.1。**
@@ -143,7 +145,7 @@ bodyMomentum.js 是 Humanoit 自己的 mechanics：由指定 joint markers 建 l
 - **NmRigDefinition**：joint_count、parent_indices、translation_offsets、pre_rotation_xyzw、inverse_bind、FK order/schedule、joint-name-to-index table。
 - **NmRigParameters**：parameter_count、parameter_values、parameter-to-joint transform（CSR 或 dense）、offsets、limits。
 - **NmSkinBinding**：per-vertex influence offsets、joint_indices、weights；使用 CSR/ragged representation，不假定固定 4 或 8 slots。
-- **NmMorphSet**：base_positions、shape_count、shape deltas、expression deltas；每個 shape 可是 dense、CSR 或 run-compressed view。
+- **NmMorphSet**：base_positions、shape_count、shape deltas、expression deltas；每個 shape 可是 dense 或 CSR raw arrays；不使用 run-length/bitstream compression。 
 - **NmCorrectiveModel**：feature_count、hidden_count、sparse first-layer matrix、activation kind、output vectors；所有 dimensions 由 profile 明示。
 - **NmSolverWorkspace**：caller/module-owned scratch arrays（local transforms、world transforms、features、hidden values、palettes、temporary positions/normals）；初始化時分配、每次 evaluate 重用。
 - **NmBodyProfile**：將上述 immutable inputs 與 Humanoit-style authored control mapping 綁定為一個有版本的自有資料集；不是 MHR/FMR file format。

@@ -510,3 +510,32 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 2. 依 FILE_FORMAT_DESIGN.md F0 逐一追完所有 archive/binary writer、reader、indirect callers、asset manifest、extensions、migration 和 license。
 3. F0 完成後才凍結 F1 native project/GLB schema；先做 core GLB Blender import fixtures，再測 quantization/meshopt profile。
 4. 未通過 N1/F1 前不建立正式 native codec/reader/writer source，不聲稱完成 parity 或 compression benefit。
+
+
+## 2026-12-29 — Global source decomposition gate and external-only compression policy
+
+### Starting baseline
+- 依序讀取 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md。
+- Numanoit main 起始 live HEAD：712fa7859f1061d2ca5c33e14f5178b5ed878c2b；tree：cf8523656048ee81e2b354200e509e7b429b5470。此為本輪 documentation update 前的基準。
+- Humanoit 1.4.0 source pin：azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4；recursive tree 3,097 entries / 159 directories / 2,938 blobs，API 未截斷。
+
+### Source work performed
+- 核對 Humanoit tree census：src 1,453、tests 743、scripts 388、services 80、public 150、docs 39 files。這是 tree metadata 統計，不代表逐檔閱讀完成。
+- 閱讀 Humanoit README、AGENTS、LICENSES、package manifest 和主要 repository structure。
+- 直接抽查 stage.js / figure.js 的 Three.js scene/render assembly、project-file.js ZIP validation、storage.js project persistence、hair curves/locks/frames/dynamics/import/meshSolve 及 clothing pattern/pattern-mesh/weld/cloth-contact/cloth-bending/drape/nedo/cloth-host。
+- Hair samples 已辨識 CatmullRomCurve3/Vector3 wrappers、typed-array frame transport、lock build pipeline、constraint-based hair dynamics、AnyHair Worker/WASM adapter、HAI binary layout。
+- Clothing samples 已辨識 plain pattern records、Bezier/edge sampling、ShapeUtils triangulation wrapper、local half-edge improvements、union-find weld、flattened BVH contact、array bending data、lossy cache representation 和 NeDO service packet boundary。
+- 上述均屬 representative samples；沒有宣稱 Hair/Clothing 或整體 Humanoit call graph 完成。
+
+### Planning decisions
+- 新增 SOURCE_DECOMPOSITION_PLAN.md，建立全 repository audit workstreams、coverage register、per-module evidence schema、SD-0..SD-11 work packages 和 global implementation-readiness hard gate。
+- Phase 0 改為全 Humanoit source decomposition；在 global gate 通過前，不開始任何 Numanoit production C11/HLSL/runtime/build/test implementation，包括原先允許平行進行的 Win32 shell / static renderer。
+- Numanoit 不提供壓縮／解壓縮。native project/GLB 使用 raw uncompressed data；刪除 runtime ZIP/GZIP/DEFLATE/zlib/meshopt/Draco/cache codec/quantization-for-size 路線。
+- 舊 .humanoit ZIP 若日後核准轉換，規劃為獨立 offline converter script 呼叫使用者已安裝的 7-Zip 展開標準 archive，再由 semantic converter 做 schema migration。converter 未實作；不假設 7-Zip 可解析自訂 cache codec。
+- 更新 WORKING_RULES、WORK_PROMPT、DOCUMENT_MAP、FILE_FORMAT_DESIGN、TRANSLATE、IMPLEMENT_PLAN、IMPLEMENT_DETAIL、NATIVE_REIMPLEMENTATION_PLAN；增補 SOURCE_LOWER_LAYER_AUDIT Hair/Clothing samples；WORK_STATUS 和 LAST_WORK_REPORT 同步狀態。
+
+### Validation and limitations
+- 本輪尚未建立 Git tree/commit 或更新 main ref；所有修改仍需整合、commit、read-back verification。
+- 沒有 Numanoit C/HLSL/build/test source 修改，沒有 Humanoit source/asset 修改。
+- 沒有 UCRT64 build、Numanoit tests、Windows/D3D runtime、PE audit、Blender executable test、7-Zip invocation 或 benchmark。
+- Humanoit 3,097 entries 只完成 tree census；所有 source/call graph coverage 仍 PARTIAL；Hair/Clothing 僅 INITIAL SAMPLE。

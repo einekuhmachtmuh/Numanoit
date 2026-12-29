@@ -2,92 +2,47 @@
 
 ## 結論
 
-本輪完成 Humanoit archive/binary/compression 的一組 lower-layer source trace，並新增 Numanoit native project + Blender GLB interchange 的專用格式規劃。**Humanoit 全 repo audit 仍 PARTIAL；Numanoit implementation 尚未開始。**
+本輪把 Humanoit 全 repository source decomposition 設為 Numanoit production implementation 的 global hard gate，並依使用者決定撤回 Numanoit 內部所有壓縮／解壓縮與 codec 方案。**目前仍未開始任何 Numanoit C11/HLSL/runtime/build/test implementation。**
 
-最重要的結論：
-
-1. ZIP、gzip、DEFLATE、binary serialization、quantization 和專用 codec 是不同層次。Humanoit project ZIP 的主要作用是 project/sidecar/assets 封裝與 portability；它不證明數值資料本身的格式設計已最佳化。
-2. 已追到 FRMA、FMR1、state binary、HAI、hair L1、dynamics frame cache、pose solver payload 等代表性 reader/writer。當中只有部分使用真正 compression；其餘是 typed-array serialization 或 cache-specific lossy encoding。
-3. Blender-facing interchange 應採 glTF 2.0 GLB；Numanoit 原生 `.numanoit` project 另保存完整 authoring state。GLB 不能取代原生 project，也不應將 Numanoit 的必要編輯語意只藏在 extras。
-4. Blender 5.3 官方 importer 明列 `KHR_mesh_quantization`、`EXT_meshopt_compression`、`KHR_meshopt_compression`。但 meshopt 的 Numanoit implementation 必須符合 pure C11 runtime 限制；沒有合規 encoder/decoder 時，先輸出 core GLB，不引入 C++/WASM runtime。
-5. 格式優化先處理 schema redundancy（JSON numeric arrays、Base64 payload、重複 assets、可重建 derived data），再評估 typed-array blocks、SoA/CSR、index width、quantization 和 per-block compression。solver authoritative state 不應為檔案縮小而量化。
-
-本輪沒有任何壓縮率、速度、記憶體或 Blender round-trip 的實測結果。
+新增 SOURCE_DECOMPOSITION_PLAN.md，將 Humanoit 全 repo 拆成 inventory、feature call graphs、底層 scalar/data operations、third-party/service boundaries、persistence/formats、tests 和 asset/license work packages。Tree census 已完整，但 source audit 仍 PARTIAL；Hair/Clothing 僅完成第一輪 representative source sample。
 
 ## 查核基準
 
-- Repository: https://github.com/einekuhmachtmuh/Numanoit
-- Branch: `main`
-- 本輪開始 live HEAD: `b662644830900a8b16d6e6e1c20a4884e3a81fe5`
-- 本輪開始 tree SHA: `6354e006a17d0d2c3b5f5a14c545afcf911b93b8`
-- Humanoit 1.4.0: `azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4`
-- Humanoit recursive tree: 3,097 entries, API not truncated; only relevant representative files were read, not all entries.
-- Blender official reference checked 2026-12-29: Blender 5.3.0 (released 2026-11-10); Blender 5.2 LTS remains available.
-- No MHR model assets, FMR1 data, private model package or new runtime dependency was downloaded or added.
+- Numanoit repository：https://github.com/einekuhmachtmuh/Numanoit
+- 本輪文件更新前 live branch：main
+- 本輪文件更新前 live HEAD：712fa7859f1061d2ca5c33e14f5178b5ed878c2b
+- 本輪文件更新前 tree：cf8523656048ee81e2b354200e509e7b429b5470
+- Humanoit 1.4.0 source pin：azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4
+- Humanoit recursive tree：3,097 entries；159 dirs；2,938 blobs；not truncated。src 1,453、tests 743、scripts 388、services 80、public 150、docs 39 files。
+- Tree census 是 metadata inventory，不等於逐檔閱讀或 complete call graph。
 
-## Humanoit source findings
+## Source samples
 
-### Project archive
+- 已查看 Humanoit README、AGENTS、LICENSES、package manifest，並抽查 stage/figure renderer assembly、project storage/archive、Hair curves/locks/frames/dynamics/import/meshSolve 和 Clothing pattern/mesh/weld/contact/bending/drape/NeDO。
+- Hair 的 curves/locks 有 Three.js Vector3/CatmullRomCurve3 wrappers，但 frame/dynamics 大量使用 contiguous typed arrays；Hair dynamics 已有 iterative constraint solver；meshSolve 是 AnyHair Worker/WASM adapter。
+- Clothing pattern 使用 plain records/curve sampling；pattern mesh 使用 ShapeUtils triangulation 加 local half-edge edge operations；weld 是 union-find；cloth contact 是 flattened BVH；NeDO 是 backend/service adapter。
+- SOURCE_LOWER_LAYER_AUDIT.md §16 記錄本輪 sample facts 與待追查範圍。它們沒有完成 Hair/Clothing feature trace，也不是實作規格。
 
-- `src/app/storage.js::projectFiles` generates `project.json` and optional sidecar JSON; immutable attachments use `assets/<sha256>`.
-- `bundle` uses `zipSync(files,{level:1})`; when Worker is available, `src/app/project-zip-worker.js` moves synchronous archive work off the UI thread.
-- `src/platform/project-file.js` validates allowed project/asset names, entry count, expanded-size limits, JSON/sidecar hashes and attachment digests. Source limits include 256 MB input, 350 MB aggregate expanded payload and 256 entries.
-- Meaning: ZIP is valuable as a portable multi-file project container. It is not itself a poor numeric representation and should not be removed just because a compression utility exists.
+## Planning changes
 
-### Binary data and actual compression
-
-- FRMA v1: `services/character-body/archive.mjs::encodeBody` writes an 8-byte header, JSON descriptor and aligned little-endian typed-array slices, then gzip level 5; `src/epic/archive.js` reads it. This is a meaningful typed-array data layout wrapped in gzip, but the payload is not a Numanoit target asset.
-- FMR1: `scripts/body/pack.py` and `src/body/archive.js` represent the historical private Momentum model package. It remains excluded by project rules.
-- `src/state/binary.js`: magic/version + little-endian numeric fields, no generic compression.
-- `src/hair-studio/import.js`: HAI1–HAI5 typed-array binary layout, no generic compression.
-- `src/hair-studio/locks/codec.js`: L1 random-access hair motion cache; sparse active mask, parent-row reuse, Int16 quantization and Float32 escape. Its source says not to feed quantized cache state back into physics and documents positional error below 0.015 mm.
-- `src/dynamics/cache.js`: root-relative Int16 position quantization + Float32 joints/rotations + optional mask, with each frame independently DEFLATE-compressed for playback.
-- `src/posing/decode-solver.js`: Base64 text to gzip to Uint16/Float32 arrays; possible improvement is direct binary resource packaging, but generator/callgraph remains open.
-- `src/clothing/stocking-pack.js`: skip/count/data sparse spans; writer and distribution remain to be traced.
-
-## Format recommendation
-
-### Native editable project
-
-Provisional `.numanoit` project:
-- structured manifest for IDs, schema/version, asset references, units, coordinates, migrations and block directory;
-- bulk numeric data in explicit typed blocks, not JSON number arrays/Base64;
-- SoA/CSR for kernel-facing geometry, skin influence, morph and hair/cloth data;
-- deduplicate immutable blocks by content hash and do not store cheap derived data without a reason;
-- per-entry STORE/DEFLATE policy; store already compressed assets without a second compression pass;
-- separate authoritative state from preview/bake caches; lossy cache codecs never feed back into solver;
-- keep a bounded archive reader and atomic write contract. Replace ZIP with a custom 64-bit chunk container only if profiling demonstrates a real random-access/size/latency reason.
-
-### Blender interchange
-
-- Export standard glTF 2.0 GLB core as the compatibility baseline: scene/node/mesh/material/texture/skin/morph/animation in standard accessors/bufferViews.
-- Keep custom Numanoit annotations optional in `extras`; required scene semantics remain in standard glTF fields.
-- Blender 5.3 supports mesh quantization and meshopt extensions according to its importer documentation. Quantization needs per-attribute error budgets and visual/numeric fixtures.
-- Do not require Draco for Blender-first export until importer support is proven; it is not listed in the Blender 5.3 importer extension list.
-- Meshopt codec integration has an additional pure-C11 gate. The Blender importer supporting a codec does not permit Numanoit to add a C++ or WebAssembly runtime dependency.
-- Initial exporter may safely produce uncompressed core GLB if no compliant C11 meshopt encoder is ready.
-
-## Documentation commits
-
-- `docs/FILE_FORMAT_DESIGN.md` — `a021fabaf1fc9107cd5c7599be726e5e9d47f658`
-- `docs/DOCUMENT_MAP.md` — `8e2774126b4648d24b1f17e7168c65d37ac868ba`, with authority-row correction `2098a284152dc9fa2db0225929ff309fdcf50d2a`
-- `docs/IMPLEMENT_DETAIL.md` — `4e250ac882da7cfe8f5a605696fc71b369f3f1e9`
-- `docs/TRANSLATE.md` — `e054d36b39c0f03e705af5d8d220299d1e6fad91`
-- `docs/SOURCE_LOWER_LAYER_AUDIT.md` — `45b4d6f7303292fbf0eacec61b07c514a23165fd`
-- `docs/WORK_LOG.md` — updated this round; see its latest 2026-12-29 entry.
-- `docs/WORK_STATUS.md` — synchronized after the report.
+1. 新增 SOURCE_DECOMPOSITION_PLAN.md：定義全 repository workstreams、SD-0..SD-11、per-module evidence record、coverage register 和 global implementation-readiness gate。
+2. IMPLEMENT_PLAN.md Phase 0 現在要求先完成 whole-repository source decomposition；在通過 gate 前不得先寫 shell、renderer、parser、solver、build 或 executable test implementation。
+3. Numanoit compression policy changed to external-only:
+   - native project/GLB raw and uncompressed;
+   - no ZIP/GZIP/DEFLATE/zlib/fflate/pako/miniz, meshopt/Draco compression, specialized cache codec or quantization-for-size in Numanoit runtime;
+   - old .humanoit conversion, if approved, is a separate offline script using a user-installed 7-Zip for standard archive extraction, followed by semantic schema conversion;
+   - 7-Zip does not decode arbitrary custom cache bitstreams or grant asset rights.
+4. Updated WORKING_RULES, WORK_PROMPT, DOCUMENT_MAP, FILE_FORMAT_DESIGN, TRANSLATE, IMPLEMENT_PLAN, IMPLEMENT_DETAIL and NATIVE_REIMPLEMENTATION_PLAN; added Hair/Clothing source samples to SOURCE_LOWER_LAYER_AUDIT; synchronized WORK_STATUS and WORK_LOG.
 
 ## Evidence boundary / not done
 
-- This was documentation and source inspection only. No C11 source/header, HLSL, build script, test source, executable or native model profile was created.
-- No Blender executable was run. Manual importer support is documentation evidence, not demonstrated import success for Numanoit files.
-- No size/time/peak-memory benchmark, compression ratio, codec selection benchmark, or visual regression was run.
-- Humanoit audit is still PARTIAL. The 3,097-entry tree was enumerated, but not every source file/caller; remaining areas include complete hair/cloth, DNA/Epic/IK/conform branches, project migration and all built-in GLB extensions/assets.
-- No UCRT64 build, Windows/D3D11.1 runtime, PE import audit, unit test or MHR parity test was run.
+- Documentation update is distinct from runtime implementation.
+- Humanoit source audit is still PARTIAL. The 3,097-entry tree is not read file-by-file. Hair and Clothing remain INITIAL SAMPLE; other feature paths retain PARTIAL/INITIAL SAMPLE states.
+- Native container (directory vs single raw file) and schema are not frozen.
+- External converter is only a proposed workflow; no script created, no 7-Zip process launched and no sample .humanoit imported.
+- No C/HLSL/build/test source, UCRT64 build, Windows/D3D runtime, PE audit, Blender application round-trip, or performance benchmark was done.
+- No MHR assets, Humanoit proprietary assets, private packages or third-party data were downloaded or modified.
 
-## Next actions
+## Next action
 
-1. Continue N0 downstream consumer inventory and N1 executable scalar oracle/fixtures; do not bypass existing gates.
-2. Complete FILE_FORMAT_DESIGN.md F0: trace every relevant writer/reader, indirect consumer, GLB extension, migration, asset manifest and license.
-3. Only after F0, freeze the F1 native project and GLB schemas.
-4. Implement/test core GLB and bounded C11 reader/writer first; add quantization and meshopt only after precision and pure-C codec gates pass.
+Follow SOURCE_DECOMPOSITION_PLAN.md SD-0, then continue through the feature work packages. No production implementation starts until §8 global readiness gate passes.

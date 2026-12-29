@@ -5,9 +5,11 @@ Numanoit 工作啟動與執行指引
 2. 即時查詢目前 branch、HEAD 和 repository tree；舊報告的 SHA 僅是歷史查核點。
 3. 按 DOCUMENT_MAP 的任務路由選讀相關文件；凡涉及 Humanoit MHR/Momentum 實際使用面、數學底層或 native body solver，必讀 SOURCE_LOWER_LAYER_AUDIT.md、MHR_SOURCE_TRACE_PLAN.md、NATIVE_REIMPLEMENTATION_PLAN.md 和 IMPLEMENT_PLAN.md 的相關章節。
 4. 讀本次相關完整 source/header、所有 direct/indirect callers、tests、build graph 和第三方 pinned source。文件不能代替 source audit。
+5. 在任何 Numanoit production C11/HLSL/runtime/build/test implementation 前，先依 SOURCE_DECOMPOSITION_PLAN.md 完成 Humanoit 全 repository inventory、必要功能的完整 source/caller/format/test/license trace，並通過該文件的 global implementation-readiness gate。未通過前只做 source research、文件規劃和獨立手算規格，不建立產品實作。
 
 權威界線與閱讀路由：
 - 工程限制、no-MHR-asset 規則、證據與完成狀態以 WORKING_RULES.md 為準；本文件只規定工作程序，不重複維護另一份技術規格。
+- Humanoit 全 repository source inventory、跨功能 call graph、OOP/framework 下沉工作包與 implementation-readiness gate：SOURCE_DECOMPOSITION_PLAN.md。
 - Humanoit 下游 caller、feature consumer、legacy data layout 與 Three.js responsibility：SOURCE_LOWER_LAYER_AUDIT.md。
 - Meta MHR pure-Torch、PyMomentum-backed evaluator、Momentum C++ primitive 及跨實作 source differences：MHR_SOURCE_TRACE_PLAN.md。
 - Numanoit C11 flat-data、SoA/CSR、preallocated workspace、kernel contract 與 N0–N8：NATIVE_REIMPLEMENTATION_PLAN.md。
@@ -32,3 +34,5 @@ MHR 專項工作路由：
 - 沒有 numeric fixture 就標 PENDING；沒有 source/build/test/runtime 證據就不可升級狀態。Synthetic tests 不代表 MHR real-asset parity。
 
 回答以繁體中文撰寫。引用需附可核實 URL；重要外部結論需核對 source title/publisher/date。無法確認的內容清楚標記 UNKNOWN、PENDING 或 BLOCKED，不得補造結果。
+
+壓縮邊界：Numanoit 不實作 compression/decompression、archive codec、專用 cache bit-packing 或量化壓縮。舊 .humanoit／gzip 封裝若需要轉檔，只能規劃為獨立離線 script，使用者自行安裝的 7-Zip 等工具處理標準封裝層，再由獨立 converter 做 schema transformation；不得將外部 archive extraction 當成格式相容已完成。

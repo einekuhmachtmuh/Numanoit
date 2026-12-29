@@ -209,32 +209,33 @@ Native 替換應分清楚：
 
 ### 5.3 Project archive format
 
-source 的 src/platform/project-file.js 對 .humanoit 使用 ZIP decompression 與防護檢查。已見規則包括：
-- archive entry 數量上限 256；
-- aggregate uncompressed budget 350 MB；
-- 可辨識 project.json、faces.json、wardrobe.json、thumbnail.jpg；
-- 額外 asset path 僅允許符合 assets/[0-9a-f]{64} 的名稱；
-- project / face / wardrobe / thumbnail 有各自 size limits；
-- GLB import/export 另有 magic/version/length/chunk header 驗證；
-- legacy extensions 包含 .humanoit、.ultrahuman、.forma。
+Humanoit 的 .humanoit project 是 ZIP container；source evidence 和 entry validation 見 FILE_FORMAT_DESIGN.md。這只代表 legacy format behavior，不構成 Numanoit 應內建 ZIP reader 的理由。
 
-Numanoit 不應把 ZIP 解壓到使用者提供的任意路徑。應先在 memory／private temp area 解碼並檢查 entry path、duplicate names、compression ratio、compressed/uncompressed lengths、CRC、integer overflow、file count、total size、schema、hash 與 asset references。所有路徑都必須由程式產生，不使用 archive entry 的 traversal path 作為直接檔案系統目的地。
+Numanoit policy:
+- Native project 使用未壓縮的 raw block/directory representation；不包含 ZIP、GZIP、DEFLATE 或自訂 archive/codec runtime。
+- Numanoit editor 不直接讀取 .humanoit / .7z / .gz。若舊檔轉換獲批准，採獨立離線 converter script：呼叫使用者另行安裝的 7-Zip 展開標準封裝，再由 semantic converter 做 schema migration。
+- 7-Zip extraction 不能取代 schema validation。必須檢查 exit code、展開路徑、file count、總量、per-file limits、duplicate paths、hashes 和 source schema；先輸出至 isolated temp directory，成功後才產生新 native project。
+- 7-Zip 不會自動解碼 L1、quantized dynamics cache、custom sparse payload、meshopt/Draco bufferView 或其他專用 bitstream。沒有 writer/reader/source/fixture 的格式明確標為 unsupported。
+- FMR1/MHR private model package 依 WORKING_RULES 排除；不能藉由外部 7-Zip 轉換規避資產規則。
 
-第一階段最低要求：可讀取並 round-trip 一份已授權的 synthetic project fixture；保留未知欄位或清楚拒絕未知 schema version，不可靜默遺失 user data。若無法保證向後相容，先使用 read-only importer，另存 Numanoit native format。
+之前提案中的 bounded ZIP32/DEFLATE reader、CRC/decompression-ratio tests 和直接 .humanoit importer 已撤回。未來 native raw project reader 仍須檢查 byte limits、offset overflow、duplicate block IDs、hash、schema 和 atomic save，但不是 archive decompressor。
 
-## 6. Workers、compression、network、crypto 與 automation
+## 6. Workers、external tools、network、crypto 與 automation
 
-| Browser／Node service | 原始用途 | Native 對應 |
+| Browser／Node service | 原始用途 | Native / external boundary |
 |---|---|---|
-| Web Workers | Hair、fit、conform、cloth、project ZIP 工作 | Win32 thread pool / private job system；明確資料 ownership、cancel、join、failure propagation |
-| DecompressionStream('gzip') | gzip model archives | 純 C zlib-compatible inflate/gzip parser；固定 output limits |
-| fflate | ZIP + DEFLATE + gzip | 純 C ZIP/DEFLATE library；不能只替換 gzip 而忽略 ZIP central directory |
-| fetch | package/model/provider/local service requests | WinHTTP；TLS、host allow-list、timeouts、redirect policy、content-length/stream limit、hash verification |
-| Node http/net | Companion server/ports | 初期不需要；若保留 local service，用 Win32 HTTP Server API 或 Winsock，並限制 loopback、origin/token/authentication |
-| ws | paired editor↔MCP WebSocket | Winsock WebSocket framing/protocol implementation；若只本機使用，可先考慮 named pipes/stdio 的較小 protocol |
-| MCP SDK + zod | stdio MCP tools/resources、schema validation | optional feature；C JSON-RPC/MCP subset、UTF-8 framing、input/output limits、command permissions。先定義要保留的 tool subset |
-| crypto.subtle／Node crypto | SHA-256、random IDs、auth/signing | BCrypt CNG；安全 random 使用 BCryptGenRandom；不得以弱 PRNG 替代 credentials |
-| Node child_process | NeDO、Python、speech/hair tools | CreateProcessW 可以啟動外部程式，但這只是 interop adapter，不等於純 C 移植。嚴格純 C 完整版必須把必要本機演算法移成 C；Python/Node/Blender subprocess 只能列為非 parity optional tool，不能計入 core feature completion |
+| Web Workers | Hair、fit、conform、cloth、project ZIP 工作 | 必要 CPU jobs 可研究 Win32 thread/job system；明確 ownership、cancel、join、failure propagation。Project ZIP worker 不移植為 archive codec。 |
+| DecompressionStream('gzip') | gzip model archives | 不在 Numanoit C11 runtime 重建 gzip。若舊檔案轉換獲批准，獨立 script 呼叫已安裝的 7-Zip；converter 另處理 schema。 |
+| fflate | ZIP + DEFLATE + gzip | 不加入 Numanoit；.humanoit ZIP extraction 只屬外部 converter。 |
+| pako | Companion archive repack | 不保留 Companion/runtime 時無需 native replacement；不得轉成 C compression dependency。 |
+| fetch | package/model/provider/local service requests | WinHTTP；TLS、host allow-list、timeouts、redirect policy、content-length/stream limit、hash verification。 |
+| Node http/net | Companion server/ports | 初期不需要；若保留 local service，用 Win32 HTTP Server API 或 Winsock，並限制 loopback、origin/token/authentication。 |
+| ws | paired editor↔MCP WebSocket | Winsock WebSocket framing/protocol implementation；若只本機使用，可先考慮 named pipes/stdio 的較小 protocol。 |
+| MCP SDK + zod | stdio MCP tools/resources、schema validation | optional feature；C JSON-RPC/MCP subset、UTF-8 framing、input/output limits、command permissions。先定義要保留的 tool subset。 |
+| crypto.subtle／Node crypto | SHA-256、random IDs、auth/signing | BCrypt CNG；安全 random 使用 BCryptGenRandom；不得以弱 PRNG 替代 credentials。 |
+| Node child_process | NeDO、Python、speech/hair tools | CreateProcessW 只能是明確 optional interop。離線 7-Zip converter 是獨立工具，不是 Numanoit runtime feature，也不代表 core pure C port 已完成。 |
+
+**壓縮政策：** Numanoit 不提供 compression/decompression、zip/gzip/DEFLATE、specialized cache codec、quantization-for-size 或 meshopt/Draco extension。外部 7-Zip 由使用者在 Numanoit 關閉後自行使用，或由獨立離線 converter script 依明確授權與需求呼叫；Numanoit editor 不會自動執行外部壓縮程式。
 
 **MCP／Companion 的 parity 不在第一個可執行版本內。** 但若最終聲稱完整取代 Humanoit，則需另立功能 gate、威脅模型與相容協定文件。
 
@@ -343,18 +344,17 @@ Required checks:
 9. Verify offline startup with no source checkout, no node_modules, no PATH dependencies and no development server.
 10. Package only executable, CSO, approved assets and documented system prerequisites.
 
-## 10. Recommended implementation sequence
+## 10. Recommended work sequence (source audit before implementation)
 
-1. **Source/data contract freeze** — identify initial features; record GLB, OBJ, project, geometry, rig and interaction contracts; inventory lockfile transitive dependencies and imported call sites.
-2. **Native shell** — WinMain, DPI-aware HWND, message pump, QPC, dialogs, logging, memory/handle ownership, error display.
-3. **D3D11.1 baseline** — device FL 11_1, context1, swap chain, resize/device-loss, depth, shaders, camera and one synthetic mesh.
-4. **Geometry/data foundation** — vector/matrix, mesh, BVH, morph/skin, binary readers, safe archive parsing; pure C tests without rendering.
-5. **Project/storage** — .humanoit read-only importer, native project library, atomic save, asset SHA-256, format round-trip and migration tests.
-6. **Rendering parity slices** — body/head static geometry; skin/materials; hair; clothing; transparent surfaces; shadow/post effects. Each slice includes visual and numeric regression.
-7. **Rig/pose/animation** — skeleton schema, skin weights, morph targets, IK, imported animation subset, GLB export/readback.
-8. **Dynamics** — hair dynamics, fabric/cloth simulation and contact. CPU reference first; then selected D3D11 CS passes.
-9. **Optional platform services** — MediaPipe alternative, hair conversion, cloud APIs, package installer, Companion/MCP; separately gated.
-10. **Optimization and release** — profiler-driven improvements, Debug/Release tests, shader compilation, PE import audit, clean Windows VM validation.
+1. **Whole-repository census** — classify every pinned-tree entry; map runtime source, scripts, services, tests, assets/manifests, licenses and build inputs to feature workflows.
+2. **Application/platform trace** — editor entry points, commands, UI state, project lifecycle, browser APIs, storage migrations, worker graph and all direct/indirect callers.
+3. **Core domain trace** — Body/MHR, Head/Face/Portrait/Skin, Hair, Clothing, Rig/Pose/Motion/Dynamics and Conform/Scan. Follow each user workflow down to scalar arithmetic and array/memory operations.
+4. **Renderer/material trace** — complete Three.js object responsibilities, geometry/material/lighting/shadow/SSS pipelines, all ShaderMaterial/GLSL passes and D3D11/HLSL replacement contracts.
+5. **Format/data/asset trace** — every writer, reader, generator, migration, cache, GLB extension manifest, asset producer/consumer and license boundary. Native project remains raw/uncompressed; legacy converter remains separate.
+6. **External integration trace** — Companion, MCP, cloud providers, MediaPipe, AnyHair, NeDO, Python/CUDA/Metal services and subprocess protocols; classify optional/excluded/native replacements.
+7. **Tests and closure** — connect tests and independent fixtures to every required workflow, identify untested behavior, close indirect call graph and duplicated/derived data ownership.
+8. **Global readiness review** — pass SOURCE_DECOMPOSITION_PLAN.md §8. Until then, no Numanoit production C/HLSL/runtime/build/test implementation is permitted.
+9. **Only after readiness** — execute IMPLEMENT_PLAN.md phases in order, with specialist plans and gates.
 
 ## 11. Open decisions and unresolved research
 
@@ -455,11 +455,11 @@ Humanoit README 明確列出 Body/Face、Hair、Clothing 三種創作工作流�
 
 ### 13.5 Project compatibility boundary
 
-Current source 有兩層保存：
-1. IndexedDB forma.library 保存 browser projects/assets records；IndexedDB humanoit.folders 保存 browser directory handles。
-2. 使用者選定的 Projects folder 保存 .humanoit files。Project ZIP 包含 project.json，並可包含 faces.json、lips.json、wardrobe.json、thumbnail.jpg 及 assets/<sha256>。Archive read limit 為 256 MB，expanded aggregate limit 為 350 MB，並有 entry count、per-entry size、hash/attachment validation。
+Current source has two project storage levels:
+1. IndexedDB forma.library stores browser projects/assets records; IndexedDB humanoit.folders stores browser directory handles.
+2. User-selected Projects folder stores .humanoit files. The ZIP contains project.json and optional faces.json, lips.json, wardrobe.json, thumbnail.jpg and assets/<sha256>. Legacy validation includes archive/entry/expanded-size/hash constraints.
 
-Native 不必模仿 IndexedDB/folder handles，但若要讀舊 project，必須保留 archive/security/schema/attachment validation。可考慮 read-only .humanoit importer + versioned native project format；這是 scope choice，不是自動相容。
+Native does not need to mimic IndexedDB/folder handles. Numanoit native project storage is raw and uncompressed; app runtime does not include ZIP/gzip/DEFLATE or direct .humanoit reader. If legacy compatibility is later approved, a separate offline converter script uses an external 7-Zip installation for standard archive extraction and a second semantic converter for project schema migration. It must preserve the original file and write only to a new destination after validation. This is not part of the core editor.
 
 ### 13.6 Render/shader migration scope
 
@@ -473,6 +473,7 @@ stage.js 使用 WebGLRenderer、OrbitControls 和 requestAnimationFrame；figure
 
 - Humanoit 下游 caller、legacy MHR-derived body data path、FMR1 historical layout、feature consumers、Three.js 去物件化與 native responsibility mapping：見 [SOURCE_LOWER_LAYER_AUDIT.md](SOURCE_LOWER_LAYER_AUDIT.md)。
 - Meta MHR pure-Torch / PyMomentum-backed evaluator、Momentum C++ primitive、operation-level source evidence 與 backend differences：見 [MHR_SOURCE_TRACE_PLAN.md](MHR_SOURCE_TRACE_PLAN.md)。
+- Humanoit 全 repository inventory、跨 feature source/call graph、OOP 去封裝工作包與實作前 global gate：見 [SOURCE_DECOMPOSITION_PLAN.md](SOURCE_DECOMPOSITION_PLAN.md)。
 - No-asset C11 flat-data kernel、profile/workspace contract、CPU/GPU split 與 N0–N8 technical gates：見 [NATIVE_REIMPLEMENTATION_PLAN.md](NATIVE_REIMPLEMENTATION_PLAN.md)。
 - Option B 與 Hair grooming / Clothing pattern-sewing scope：見 [FEATURE_SCOPE_OPTIONS.md](FEATURE_SCOPE_OPTIONS.md)；整體產品 phase 及 gates：見 [IMPLEMENT_PLAN.md](IMPLEMENT_PLAN.md)。
 
@@ -487,7 +488,9 @@ stage.js 使用 WebGLRenderer、OrbitControls 和 requestAnimationFrame；figure
 ### 15.1 Tree scope and audit boundary
 
 - Humanoit pinned tree：`b802c2a8429c640fa871c23e3491e76a5778f9f4`；recursive tree 回傳 3,097 entries，未被 API 截斷。代表性目錄包括 `src/app`、`src/clothing`、`src/hair-studio`、`src/motion`、`src/dynamics`、`src/epic`、`src/posing`、`src/rig`、`src/state`、`services`、`scripts`、`tests` 和 `companion`。
-- 本輪完整枚舉 tree 並以 source search 找出 ZIP/gzip/DEFLATE、format/codec 路徑，但只逐檔閱讀任務相關代表性 writer/reader/consumer。這不是逐檔 3,097-entry source audit，也不是完整 call graph。
+- 本輪完整枚舉 tree 並以 source search 找出 ZIP/gzip/DEFLATE、format/codec 路徑。Pinned tree 共 3,097 entries（159 directories、2,938 blobs），其中 src 1,453、tests 743、scripts 388、services 80、public 150、docs 39 files。這是 tree metadata census，不代表逐檔閱讀完成。
+- 全 repository 的 source coverage、OOP 去封裝工作包和 hard implementation gate 由 [SOURCE_DECOMPOSITION_PLAN.md](SOURCE_DECOMPOSITION_PLAN.md) 追蹤。
+- 目前只閱讀代表性 writer/reader/consumer；這不是逐檔 source audit，也不是完整 call graph。
 - `vite.config.js` 出現 DRACOLoader 和 meshopt decoder prebundle 不能證明 built-in model 或 runtime GLB 實際啟用了該 extension；每個 GLB 的 extension manifest 與真正 consumer 仍待查。
 
 ### 15.2 Data representation vs compression
@@ -504,4 +507,4 @@ stage.js 使用 WebGLRenderer、OrbitControls 和 requestAnimationFrame；figure
 
 ### 15.3 Native migration consequence
 
-格式優化應先刪除 schema redundancy：避免 JSON number arrays/Base64 包裝 large numeric data、deduplicate immutable assets、採明確 typed arrays/SoA/CSR、選擇足夠的 index widths、分開 authoritative state 與 derived cache，最後才對仍有 byte-level redundancy 的 blocks 做 compression。已壓縮 image/model/archive entries 預設不再壓縮。完整設計與 Blender-facing GLB profile 見 [FILE_FORMAT_DESIGN.md](FILE_FORMAT_DESIGN.md)。
+Numanoit 不做 compression。資料布局只處理 schema redundancy：避免 JSON number arrays/Base64 包裝 large numeric data、以 hash references 去重 immutable assets、採明確 typed arrays/SoA/CSR、選擇可證明足夠的 index widths、分開 authoritative state 與 derived cache；不採 codec、quantization-for-size 或自訂 bit packing。使用者可在 project 關閉後以外部 7-Zip 做備份；舊 .humanoit 如經核准，另以 offline script + 7-Zip 解封裝，再由 semantic converter 轉 schema。完整政策見 [FILE_FORMAT_DESIGN.md](FILE_FORMAT_DESIGN.md)。

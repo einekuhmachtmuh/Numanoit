@@ -18,6 +18,9 @@
 - Numanoit runtime 以 C11 撰寫；禁止 C++ source、C++ wrapper、C++ runtime dependency 及以 C++ 編譯器間接產生 runtime 功能。
 - 完整純 C runtime 不得依賴 Node.js、Python、JavaScript engine、browser/WASM host 或其他 non-C interpreter/process 來實作核心功能。CreateProcessW 啟動外部程式只可作明確標示的 optional interoperability，不得宣稱該功能已完成純 C 移植。遠端服務可透過 WinHTTP 等 OS API 呼叫，但本機核心邏輯仍須由 Numanoit C 程式承擔。
 - 使用 Win32 API；不移植瀏覽器 DOM、WebGL、JavaScript engine 或 Node.js 作為 Numanoit 核心 runtime。
+- **Numanoit 不提供任何壓縮／解壓縮功能。** C11 runtime、native file/project API、GLB/OBJ importer/exporter 與 native tests 不得實作 ZIP、GZIP、DEFLATE、zlib、LZ、meshopt、Draco 或自訂通用／專用 compression codec；不得加入 fflate、pako、zlib、miniz 或等價 codec dependency。不得為減少檔案大小而移植 Humanoit 的 cache quantization/bit-packing codec。SHA-256 是 integrity/identity，不是 compression。
+- Numanoit native project 與第一版 GLB profile 使用明確、未壓縮的資料表示。可使用有語意必要的 typed arrays、CSR、索引及欄位布局；不得把稀疏表示、資料結構和 compression 混稱。不得以量化或自訂 bitstream 偷渡壓縮功能。
+- 舊式 .humanoit ZIP、gzip 外層或其他封裝檔若經另行批准需要轉換，只能由**獨立的離線 converter script/tool** 處理；它可呼叫使用者自行安裝的 7-Zip 等外部程式。不得把 7-Zip 隨 Numanoit runtime 打包、設為 runtime dependency、由 editor 自動啟動，或把外部 tool 的 archive extraction 說成已完成 schema conversion。外部工具只處理其支援的標準封裝／壓縮層；自訂 L1、量化 cache、專用 bitstream 仍須另行追查 decoder，或明確排除。
 - Graphics API 固定為 Direct3D 11.1，最低要求 Feature Level 11_1；shader 使用 SM5.0。不得無聲降級為 D3D11.0、SM5.1、SM6、D3D12 或 Vulkan。
 - MSYS2 UCRT64 只作 build host。交付 PE 不得 import MSYS2、Cygwin 或 MinGW runtime DLL；每次 Release 都須檢查完整 PE import table。
 - 不得把「`-static` 已加入 linker flags」當作沒有 runtime dependency 的證明。以最終 EXE 和所有交付 DLL 的實際 import table／乾淨 Windows 環境測試為準。
@@ -79,6 +82,7 @@
 - `README.md` 是專案入口；`DOCUMENT_MAP.md` 是全部文件的職責與任務選讀索引；兩者都不取代技術規格。
 - `WORK_PROMPT.txt` 定義每次工作的執行步驟；本文件定義不可違反的工程限制與證據規則。
 - `FEATURE_SCOPE_OPTIONS.md` 負責產品範圍決策；`TRANSLATE.md` 負責 Humanoit 全 repo 的來源、依賴、browser/platform 替換與授權總覽。
+- `SOURCE_DECOMPOSITION_PLAN.md` 負責 Humanoit 全 repository 分類、跨模組 source/call graph audit、OOP/framework wrapper 下沉工作包與 implementation-readiness gate；它不取代各 specialist source evidence 文件。
 - `SOURCE_LOWER_LAYER_AUDIT.md` 負責 Humanoit 下游實際呼叫鏈、feature consumers、legacy FMR1 evidence 與 Three.js 責任拆解；不擁有 Meta/PyMomentum primitive 的完整語意說明。
 - `MHR_SOURCE_TRACE_PLAN.md` 是上游 source facts 的唯一詳細權威：負責 MHR pure-Torch、PyMomentum-backed path、Momentum C++ primitives、Humanoit evaluator cross-check 與 source differences。
 - `NATIVE_REIMPLEMENTATION_PLAN.md` 負責把已查證的上游行為轉成 Numanoit 自有 C11 data contract、function kernels、workspace 與 N0–N8 work gates；不得重述上游 source audit 作為第二份權威。

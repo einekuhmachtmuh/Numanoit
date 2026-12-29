@@ -2,92 +2,126 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 live main HEAD：b662644830900a8b16d6e6e1c20a4884e3a81fe5；tree：6354e006a17d0d2c3b5f5a14c545afcf911b93b8。
-本狀態檔本次同步前 live main HEAD：c1ef06304b0561f79267bfade46e70a6f9166e5a。本檔更新後仍以 GitHub 實際 branch ref/read-back 為準。
-目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 已確立；MHR/Momentum/Humanoit body primitive 與 translatePose scalar trace 已有既定 evidence；N1.1 七項 machine-readable vectors 已獨立核算但尚未對 Numanoit implementation 執行；其餘 fixtures、executable oracle/test harness 與 tolerance calibration 待完成；Humanoit whole-repository / downstream consumer inventory 仍 PARTIAL。另已抽查 Humanoit project ZIP、FRMA/FMR1、state/HAI binary、hair L1、dynamics frame cache 和其他壓縮 payload，建立 FILE_FORMAT_DESIGN.md；Blender 5.3 glTF importer extension list 已核對，GLB profile 仍 PROPOSED。Numanoit C/HLSL/native implementation 尚未開始。**
+本輪文件更新前 live main HEAD：712fa7859f1061d2ca5c33e14f5178b5ed878c2b
+本輪文件更新前 main tree：cf8523656048ee81e2b354200e509e7b429b5470
+以上 SHA 是本輪文件修改前的 baseline；每次工作仍須重新查 GitHub live branch/ref，不以此文件代替即時狀態。
+
+目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 路線維持；Humanoit pinned tree 已完整枚舉，但全 repository source/call graph audit 仍 PARTIAL；Hair / Clothing 目前只有第一輪代表性 source samples；Numanoit production C11/HLSL/runtime/build/test implementation NOT STARTED。使用者已決定 Numanoit 不提供壓縮或解壓縮；native project/GLB 以 raw uncompressed data 為方向，舊檔案如獲准轉換才使用獨立 offline converter + 使用者自行安裝的 7-Zip。**
 
 ## 1. Repository baseline
 
 - Repository: https://github.com/einekuhmachtmuh/Numanoit
-- 本輪開始時 live main HEAD 為 516f5d7fa145bd6a0a2a676223bd6d82680480b8；本輪 source audit、fixture JSON、native plan、WORK_LOG 和 LAST_WORK_REPORT 的最終內容 commits 列於 LAST_WORK_REPORT.md。本狀態檔本次同步前 main HEAD 為 41e4e0370c2445ce693904e331147249f50ed259。
-- Repository tree 目前只有 README、工程規則和規劃／研究文件；沒有 Numanoit C source/header、HLSL、build script、test source、runtime executable 或已驗證的 native model profile。
-- 本輪只更新規劃與研究文件。沒有執行 MSYS2 UCRT64 build、Windows runtime、D3D11.1 device test、PE import audit、unit test 或 performance benchmark。
-- Source inspection 不等於 implementation、build 或 test pass。
+- 本輪文件修改前 live main HEAD/tree 如上。
+- Repository 目前沒有 Numanoit C source/header、HLSL、build script、test source、runtime executable 或已驗證 native model profile。
+- 本輪只準備 source-audit / planning 文件，不代表產品實作開始。
+- 未執行 MSYS2 UCRT64 build、Windows/D3D11.1 runtime、PE import audit、Numanoit tests、Blender executable round-trip、7-Zip conversion 或 performance benchmark。
 
-## 2. 已核准產品範圍與移植原則
+## 2. 已核准產品範圍與技術決策
 
 - Option B：分階段建立 native character editor。
-- Hair grooming：長期必要核心，排在第一個 body/editor milestone 之後。
-- Clothing pattern/sewing：長期必要核心，排在第一個 body/editor milestone 之後。
-- 第一 milestone 仍涵蓋 Win32 shell/diagnostics、D3D11.1 static renderer、C math/mesh/data、native body baseline、project persistence/interchange contract 和 basic Body/Face editor。
-- MHR 工作方向是 source-code algorithm reimplementation，不取得 MHR model assets；Numanoit 用自有 procedural/synthetic profile 驗證通用 kernels，不宣稱 MHR real-model parity。
-- 模型資料（mesh、topology、shape vectors、skin weights、inverse-bind transforms、trained corrective weights）不能由算法 source 唯一推導；FMR1/NPZ/FBX 及 private model package 不是 Numanoit target。
-- CPU C kernels 是 correctness reference；D3D11.1 優先負責 rendering。Compute shader 只在 profiling 證明收益後加入。
+- Hair grooming 與 Clothing pattern/sewing 是長期必要核心；source audit 必須覆蓋完整 authoring workflow，不可只保留 static mesh output。
+- MHR 移植是 source-code algorithm reimplementation，不下載 MHR model data；只對 Numanoit 自有 synthetic/procedural profiles 驗證 generic kernels，不宣稱 MHR real-model parity。
+- **No-compression decision：** Numanoit runtime、file APIs、GLB/OBJ import/export 與 tests 不提供 ZIP/GZIP/DEFLATE、zlib、LZ、meshopt、Draco、自訂 compression codec、專用 cache bit-packing 或 quantization-for-size。SHA-256 是 identity/integrity，不是 compression。
+- Native project 與初版 GLB profile 使用 raw uncompressed data；SoA/CSR/typed arrays 是資料表示，不屬 compression。
+- 舊 .humanoit ZIP 或 gzip 外層如日後核准轉換，使用獨立 offline converter script 呼叫使用者自行安裝的 7-Zip 處理標準封裝層；之後另做 semantic schema conversion。Numanoit editor 不直接開啟 legacy archive、不自動啟動 7-Zip、不把外部工具當 runtime dependency。
+- 7-Zip 不會自動解析 Humanoit custom L1 / quantized dynamics cache / meshopt/Draco / private payload；須獨立追 source，或明確排除。FMR1/MHR private model data 仍排除。
+- D3D11.1 優先負責 rendering；GPU compute 等 CPU reference correctness 和 profiling 完成後再決策。
 
-## 3. Source baseline pins
+## 3. Humanoit source baseline and census
 
-- Meta MHR v1.2.2：137525d1f27011afe65e475b9b3071518d43f954。
-- Meta Momentum/PyMomentum v0.1.114：d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6。
-- Humanoit 1.4.0：b802c2a8429c640fa871c23e3491e76a5778f9f4。
-- Three.js r181：f265b19cceb299184bcc26653ad53452c4349e70（本輪用於追查 Quaternion/Vector3 scalar primitives）。
-- 以上只代表本輪已讀 source 的固定查核點，不宣稱為最新 upstream；下一輪 source investigation 應重新核對版本。
+- Humanoit 1.4.0 source pin：azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4。
+- Recursive tree：3,097 entries、159 directories、2,938 blobs，API 回應未截斷。
+- Directory counts：src 1,453；tests 743；scripts 388；services 80；public 150；docs 39 files。
+- Tree enumeration 完整只表示可取得的目錄項目已列舉；不代表 3,097 entries 已逐檔閱讀、分類或追完 caller graph。
+- 每個 workstream 的實際 coverage 由 SOURCE_DECOMPOSITION_PLAN.md 維護。
 
-## 4. 已查證的 source paths（仍非完整 audit）
+## 4. Source work completed in this round
 
-### MHR / Momentum 上游
+已查看 Humanoit README、AGENTS、LICENSES、package manifest 與 repository structure，並抽查：
+- App/render/storage：stage.js、figure.js、storage.js、project-file.js。
+- Hair：curves.js、locks/build.js、locks/frames.js、locks/codec.js、dynamics.js、mesh-solve.js、import.js。
+- Clothing：pattern.js、pattern-mesh.js、pattern-weld.js、cloth-contact.js、cloth-bending.js、drape.js、nedo.js、cloth-host.js。
 
-- MHR pure-Torch reference adapter：mhr/_model.py、mhr/_torch_rig.py、mhr/utils.py、mhr/io.py、mhr/_rig_schema.py；_torch_rig.py docstring 明確指出 TorchCharacter 是 reference adapter，MHR runtime 尚未使用它。
-- MHR PyMomentum-backed path：mhr/mhr.py 載入 PyMomentum geometry Character 並建立 pymomentum.torch.character.Character backend；與 pure-Torch adapter 分開。Parity test 受 MHR assets gate，本輪未執行。
-- 已直接檢查 Momentum 的 TransformT、JointStateT、SkeletonT/SkeletonStateT、ParameterTransformT、SkinWeights、applySSD，以及 Eigen aliases。精確資料表示、函式路徑與 source URL 集中記錄於 MHR_SOURCE_TRACE_PLAN.md。
-- Momentum primitive 的重要事實：TransformT 是 quaternion + translation + uniform scalar scale；joint channels 為 [tx,ty,tz,rx,ry,rz,sc]；parameter map 為 row-major sparse matrix operation；SkeletonState 是依 parent-before-child array 單 pass；Momentum skin binding 是固定 8 欄。
-- Momentum dependency boundary：CMake 接受 Eigen 5.0.x；Pixi constraint 為 >=5.0.0,<5.1，鎖檔在 win-64 等平台 resolve 到 5.0.1。Eigen 5.0.1 source docs 已核對 Quaternion Hamilton product、q×v optimized cross formula、row-major sparse compressed arrays 和 sparse×vector two-accumulator reduction；詳見 MHR_SOURCE_TRACE_PLAN.md §4.1–4.3。
-- **Rotation comment inconsistency**：Momentum joint_state.cpp loop 從 Z、Y、X 逐項右乘，實際 code multiplication sequence 為 qpre*qz*qy*qx；joint_state.h 的 rz*ry*rx 說明與 loop 相符，但 joint_state.cpp 同段 inline comment 錯寫 Rpre*Rx*Ry*Rz。MHR pure-Torch / Humanoit JS 可做代數對照；non-commuting rotation numeric fixtures 尚未建立，故仍 NUMERIC-TEST-PENDING。
-- Skin influence 行為需按 kernel 分開：MHR pure-Torch 以 weight > 1e-5 篩選；Momentum applySSD 固定 8 slots 並遇 exact zero 停止；Humanoit body archive／rig.js 也是固定 8 slots、以 weight <= 1e-5 停止，沒有 CSR LBS branch。Humanoit translatePose 是獨立 pose-edit helper，支援 optional offsets，並由 Body 與 Epic stance 共用；applySkin4 的 CSR/前四項重新正規化屬 GLTF/export。Numanoit core 仍採 validated variable-length influences，不複製 legacy fixed-slot truncation。
-- MHR pure-Torch FK 使用 pmi level schedule 並在計算區段轉 double；Momentum 使用已排序 joint array single pass；Humanoit JS 以 joint array 單迴圈。Root semantics、precision/accumulation order 和 normal behavior 仍需 fixtures。
-- 本輪未檢查 Eigen 所有 SIMD/architecture specializations，也未執行 Eigen/Momentum numeric tests；source trace 不等於 bitwise 或 cross-backend parity。
+已確認的初步觀察：
+- stage.js / figure.js 包含 Three.js scene/camera/renderer/controls/material/geometry assembly，需拆成 camera/input state、mesh/material descriptors、draw packets、resource ownership 和 render pass responsibilities。
+- Hair curves 有 Vector3/CatmullRomCurve3 wrappers，但已有大量 typed-array guide/strand processing；lock frame transport 使用中心/切線/法線/副法線陣列；hair dynamics 以固定 timestep、Float32 arrays 和迭代 constraints/collision/inertia 運作；meshSolve 是 AnyHair Worker/WASM adapter。
+- Clothing pattern 多數已是 plain 2D records + Bezier operations；pattern mesh 包含 Three.js ShapeUtils triangulation 與 local half-edge improvement；weld 是 union-find；cloth contact 有 flattened BVH；bending 已使用 typed arrays；NeDO 是 backend packet/service adapter，不等於 cloth physics solver。
+- 因此不可把「拆 OOP」理解成不加區分地重寫所有類別。應逐條 feature workflow 找出真正有狀態的 wrapper、hidden allocation/lifecycle、第三方 framework 和 service boundaries，再把演算法核實成 scalar formulas/array loops/data movement。
+- 詳細 sample facts 與 source links 已加到 SOURCE_LOWER_LAYER_AUDIT.md §16；其狀態仍是 INITIAL SAMPLE，不是完整 Hair/Clothing audit。
 
-### Humanoit downstream consumers
+## 5. Global source decomposition plan
 
-- Runtime body path：src/app/models.js → src/body/index.js → src/body/rig.js，搭配 parameters.js、shape.js、regions.js、creases.js、forefoot.js。
-- FMR1 archive.js / scripts/body/pack.py 是 Humanoit legacy package loader/converter，只作歷史資料 layout evidence；不屬 Numanoit target。
-- Pose/translation：src/body/pose-data.js、scripts/body/poses.py、src/posing/translate.js。
-- Additional consumers：src/app/auto-align/features.js（joint/landmark mapping）、src/app/overlay.js（skeleton overlay）、src/app/control-regions.js（region controls）、src/studio/fabric.js / figure.js（surface/material data）、src/dynamics/body-momentum.js（Humanoit body-link force/moment/work calculation）。
-- src/posing/translate.js 是獨立 additive pose-edit kernel，由 src/body/index.js 與 src/epic/stance.js 直接呼叫；Three.js r181 Quaternion/Vector3 可攤成 scalar norm、cross product 與 vector rotation。controlFrame(data,i)=segmentDrivers[i]??parents[i]，所以 native profile 必須將 FK parents[] 和 control_frame_indices[] 分開保存；optional skin.offsets 是此 helper 的 CSR interface，不代表 body/rig.js LBS 使用 CSR。它只更新 joints、optional palette translation columns 和已 skinned positions，不重做 FK/LBS。
-- src/rig/body-tracks.js 的 setBodyPose/trackTable/resetAssembly 與 src/studio/rig-export.js 的 posedRig/skinSurface 屬 animation/GLTF adapters；其 Three Bone/Skeleton/AnimationClip object graph 不屬 CPU body solver。src/app/measurement-report.js 消費 landmarks/keypoints；src/dynamics/body-momentum.js 是 Humanoit 自己的 body-link mechanics，不是 Meta Momentum solver。
-- scripts/body/poses.py 是離線 SciPy least-squares pose fitting，不是 runtime dependency。
-- services/character-head、character-dna、character-body 和 Epic engine 是獨立 data/engine paths；不能依 virtualenv 名稱或 Momentum 字串將它們歸類成 MHR solver。
+新增 SOURCE_DECOMPOSITION_PLAN.md，作為 Humanoit 全 repository source audit 的總體 coverage register 與 work package plan：
+- SD-0：全部 3,097 tree entries 的 file-role inventory / feature mapping。
+- SD-1：app entry、UI、commands、settings、lifecycle、autosave。
+- SD-2：Body/MHR、Head/Face、底層數學與資料。
+- SD-3：Hair authoring/groom/strand/render/motion/dynamics。
+- SD-4：Clothing pattern/sewing/garment/contact/cloth。
+- SD-5：Rig/Pose/IK/Motion/Dynamics。
+- SD-6：Conform/Scan/Auto-align。
+- SD-7：Studio/material/GLSL/render passes。
+- SD-8：Platform/storage/formats/migrations。
+- SD-9：Automation/services/Companion/MCP/scripts/tests/assets/license。
+- SD-10：跨 feature call graph、ownership、duplicated/derived data closure。
+- SD-11：readiness review。
 
-- Project/archive path：`src/app/storage.js` / `src/platform/project-file.js` 將 `.humanoit` 以 ZIP 封裝 JSON sidecars 和 `assets/<sha256>`，並驗證 entry/expanded-size/hash。這是 project container，不等於 numeric-array schema 的最終設計。
-- Binary/codecs：已對照 FRMA v1 writer/reader、舊 FMR1 reader/writer、`src/state/binary.js`、HAI1–HAI5、hair L1 motion cache、`src/dynamics/cache.js` 和 pose solver Base64/gzip reader；它們分別屬 binary serialization、歷史 package、quantized cache 或 DEFLATE，不可混為一種 compression requirement。
-- Blender-facing format：Blender 5.3 官方 glTF importer 文件列出 `KHR_mesh_quantization`、`EXT_meshopt_compression` 和 `KHR_meshopt_compression`；此為文件查核，不是實際 Blender import pass。Native project schema 和 GLB interchange 規劃集中於 FILE_FORMAT_DESIGN.md。
-以上是已讀 source sampling 和已找到的 consumers，不代表所有 call sites/features 已逐一追完。完整分工與下游細節依 SOURCE_LOWER_LAYER_AUDIT.md；上游 primitive evidence 依 MHR_SOURCE_TRACE_PLAN.md；native design 依 NATIVE_REIMPLEMENTATION_PLAN.md。
+**Global hard gate：** 在整體 audit 完成前，不建立任何 Numanoit production C11/HLSL/runtime/build/test implementation，包括 Win32 shell、renderer、project reader/writer 和 executable tests。這撤回了舊版「Win32 shell / static renderer 可以與 MHR source audit 平行」的規劃。只允許 source investigation、規劃、獨立手算與 reference fixture specification。完整條件見 SOURCE_DECOMPOSITION_PLAN.md §8。
 
-## 5. 文件權威與工作路由
+## 6. Current source coverage
 
-文件的唯一職責和任務路由只在 DOCUMENT_MAP.md 維護。本文件只記錄目前狀態，不再重複列出每份文件的完整職責說明。
+| Workstream | Current evidence | Status |
+|---|---|---|
+| Tree census | Recursive tree 3,097 entries, not truncated | INVENTORY COMPLETE |
+| Body/MHR/Momentum | Upstream primitives and selected Humanoit Body/Epic consumers; translatePose and rig/export samples | PARTIAL |
+| Head/Face/Portrait/Skin | Directory census and selected app/portrait integration samples | INITIAL SAMPLE |
+| Hair | Curves, lock frame/build, dynamics, import and AnyHair adapter samples | INITIAL SAMPLE |
+| Clothing | Pattern, triangulation, weld, contact BVH, bending, drape and NeDO adapter samples | INITIAL SAMPLE |
+| Rig/Pose/Motion | translatePose, body tracks and GLTF rig export examples | PARTIAL |
+| Dynamics | selected bodyMomentum/hair dynamics/cloth contact paths | INITIAL SAMPLE |
+| Conform/Scan/Auto-align | selected projection/control consumers | INITIAL SAMPLE |
+| Studio/Renderer/Shaders | stage.js, figure.js and fabric/Three scene assembly samples | INITIAL SAMPLE |
+| Platform/Storage/Formats | ZIP project writer/reader, IndexedDB/file APIs, FRMA/state/HAI format samples | PARTIAL |
+| Automation/Services/Companion/MCP | tree/docs/manifests and selected protocol/service samples | INITIAL SAMPLE |
+| Scripts/Tests/Assets/Rights | tree census plus selected examples | INITIAL SAMPLE |
 
-## 6. 下一個工作項目
+A directory census, search result or sample file does not qualify as SOURCE-TRACED. Per-feature closure requires entry points, direct/indirect callers, data owners, writers/readers, worker/service boundaries, third-party implementations, tests, fixtures, asset provenance and licensing.
 
-**P0 — N0/N1：finish consumer inventory and executable convention fixtures**
+## 7. Document authority
 
-1. 依 NATIVE_REIMPLEMENTATION_PLAN.md §7 N1.1，七項 starter vectors Q-ABI/Q-ROT/TRS/CSR/LBS/NRM/POSE-TRANSLATE 已寫入 docs/N1_CORE_FIXTURES.json 並獨立核算；接著補齊 Q-NORM、FK、CSR-ORDER、MORPH、LBS-EDGE、SPACE、PREC vectors，再建立 executable scalar oracle/tests。
-2. 為 root、multiple roots、parent index permutations、topological and level-wise FK schedules、invalid parent/cycle 建立小 skeleton fixtures。
-3. 分別測試 MHR Torch、Momentum applySSD、Humanoit fixed-8 body LBS、Humanoit translatePose 的 CSR/fixed-8 兩條分支：active rows、zero gaps、threshold boundary、non-normalized weights、out-of-range joint index、ragged rows；pose translation 另測 FK parent 與 control frame 不同、nested delta、scale conversion 和 optional palette synchronization。Ragged LBS 是 Numanoit native core contract，不可誤稱 Humanoit body rig 已支援；machine-readable starter vectors 不是 executable tests。
-4. 補上 precision/accumulation order、inverse-bind palette、normal transformation 和 coordinate/unit fixtures；source comments 與程式不一致之處不得以註解作為唯一依據。
-5. 持續沿所有 downstream consumers 補全 entry points、indirect callers、UI feature mapping、engine branches、inputs/outputs 和 REIMPLEMENT / NATIVE UI REPLACEMENT / OPTIONAL / EXCLUDE classification。
-6. 完成後才凍結 native joint/FK API 和 profile data contract，進入 N2 scalar/math kernels。Win32 shell、D3D11.1 static renderer 與 C mesh foundation 可按獨立依賴平行準備。
-7. **Format F0（規劃研究，不是實作）**：依 FILE_FORMAT_DESIGN.md 逐項追完 archive/binary writer、reader、indirect consumers、GLB extensions、migration、asset manifest 和 license；F0 未完成前不凍結 `.numanoit` 或 GLB schema。
-8. F1 之後先做 glTF 2.0 core GLB + Blender 5.3 import fixtures；quantization 需要 per-attribute error budget，meshopt 需要符合 pure C11 的 encoder/decoder 和 license gate。未通過測試不宣稱 Blender compatibility 或壓縮收益。
+- DOCUMENT_MAP.md owns document responsibilities and read routes.
+- SOURCE_DECOMPOSITION_PLAN.md owns whole-repository audit coverage, SD work packages and global readiness gate.
+- SOURCE_LOWER_LAYER_AUDIT.md owns Humanoit downstream call-chain samples and lower-layer consumer evidence.
+- MHR_SOURCE_TRACE_PLAN.md owns upstream MHR/PyMomentum/Momentum implementation semantics and differences.
+- NATIVE_REIMPLEMENTATION_PLAN.md owns MHR/body native flat-data/kernel plan, subordinate to global gate.
+- FILE_FORMAT_DESIGN.md owns legacy format evidence, raw native format proposal and external converter boundary.
+- TRANSLATE.md owns whole-repository dependency/platform/license overview.
+- IMPLEMENT_PLAN.md owns product phase and acceptance order; IMPLEMENT_DETAIL.md owns proposed C API/resource/ABI contracts.
+- WORK_STATUS is current status; WORK_LOG is append-only history; LAST_WORK_REPORT is latest handover.
 
-## 7. Acceptance evidence / limitations
+## 8. Next work items
 
-- Option B：已核准並記錄。
-- No-MHR-asset native direction：已固定；MHR assets、NPZ/FBX/FMR1 parser/packer 不是 implementation gate。
-- MHR/Momentum upstream source inspection：PARTIAL；已直接讀 primitive headers/implementation，精確定位 joint_state.cpp inline comment error；已分開 Humanoit fixed-8 body LBS、translatePose optional CSR helper 和 4-weight export adapter。Three.js r181 quaternion normalization/vector rotation 已下沉到 scalar equations；control-frame mapping 與 FK parent 已明確分開。N1.1 七項 machine-readable vectors（含 POSE-TRANSLATE-15）已寫入並核算，但尚未對實作執行。
-- Humanoit downstream consumer inventory：PARTIAL；已確認 Body 與 Epic 共用 translatePose helper，補查 controlFrame consumers、animation/GLTF adapter boundary；仍未閉合全 repository call graph、所有 feature/UI consumers、garment/hair bridges、Epic/DNA/IK/conform branches 和 project persistence dependencies。
-- Humanoit format/compression audit：PARTIAL；已直接對照 project ZIP、FRMA、FMR1、state binary、HAI、hair L1、dynamics cache 和部分 pose/cloth payload 的代表性 writer/reader；所有 GLB extensions、hair/cloth generators、asset manifests、migration 和間接 consumers 仍未閉合。
-- Blender interchange：已依 Blender 5.3 official manual 建立 GLB core / quantization / meshopt planning；尚未在 Blender executable 中 import/export/round-trip。GLB 不取代原生可編輯 project。
-- FILE_FORMAT_DESIGN.md、DOCUMENT_MAP、IMPLEMENT_DETAIL、TRANSLATE、SOURCE_LOWER_LAYER_AUDIT 和本輪 report/log 已更新；其 schema、codec 和 precision 都是 PROPOSED。
-- Numanoit C/HLSL/build/test implementation：NOT STARTED；NATIVE_REIMPLEMENTATION_PLAN.md §4.3–4.4 是 source wrapper／pose-edit kernel 的去封裝規劃，不是實作；N1_CORE_FIXTURES.json 是 machine-readable specification，不是 executable test source。
-- MHR real-model vertex/visual parity：在 no-asset route 下 OUT OF SCOPE。
-- 本輪沒有執行 UCRT64 build、C tests、Windows/D3D11 runtime、PE audit 或 benchmark；沒有下載 MHR bundles、加入 model assets 或新增 runtime dependency。
+**P0 — SD-0: full file-role inventory and feature mapping**
+
+1. Create a machine-readable or table-based inventory for all pinned Humanoit tree entries, classifying runtime source, source generator, test, document, asset/data, license/notice, third-party/vendor, deployment/tool or obsolete/unknown with rationale.
+2. Map every runtime source and script to actual workflow, imports/callers, test, asset/data inputs and package/build dependency. Follow function references, callbacks, event bus, workers, dynamic imports and generated tables; simple text search is not enough.
+3. Continue app entry/UI/controller/command tracing, including state mutation, undo/redo, autosave/recovery, localStorage and IndexedDB migrations.
+4. Close Hair and Clothing from the sample source lists through every exported function, caller, writer/reader, tests and worker/service dependency.
+5. Then trace Head/Face/Portrait/Skin, Rig/Pose/IK/Motion, Dynamics, Conform/Scan, renderer/material/shader, external services and all assets/licenses.
+6. Keep the format work separate: trace every writer/reader/generator/migration and GLB extension; raw native schema remains proposed; converter only if approved.
+7. For each required Option B workflow, produce scalar-level algorithm specification, data/ownership schema, independent fixture/test matrix and explicit REIMPLEMENT / NATIVE REPLACEMENT / OPTIONAL / EXCLUDE decision.
+8. Pass SOURCE_DECOMPOSITION_PLAN.md §8 global readiness gate before starting any production implementation.
+
+## 9. Acceptance evidence / limitations
+
+- Option B: APPROVED.
+- No-MHR-asset native direction: FIXED.
+- Numanoit no-compression policy: FIXED at planning level; no runtime compression source exists.
+- Humanoit pinned tree enumeration: COMPLETE.
+- Humanoit full source/call-graph audit: PARTIAL.
+- Hair/Clothing complete trace: NOT COMPLETE; INITIAL SAMPLE only.
+- MHR/body consumer inventory: PARTIAL; existing N1.1 machine-readable fixtures are specifications, not executable tests.
+- Native raw project / GLB schema: PROPOSED, not frozen.
+- External 7-Zip converter: PROPOSED only; no script, no 7-Zip invocation.
+- Numanoit C/HLSL/build/test implementation: NOT STARTED.
+- No UCRT64 build, unit test, Windows/D3D runtime, PE audit, Blender app test or benchmark was run in this round.
+- No MHR/private model assets or other Humanoit assets were downloaded or modified.

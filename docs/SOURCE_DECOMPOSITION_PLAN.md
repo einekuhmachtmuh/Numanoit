@@ -1,0 +1,169 @@
+# Humanoit 全 repository source decomposition 藍圖
+
+狀態：**AUDIT IN PROGRESS；尚未授權開始 Numanoit production implementation。**
+
+本文件是全 repository 的總體 audit plan 與 coverage register。它要求先追查 Humanoit 的實際功能、資料流、依賴與底層運算，再決定 Numanoit 的 native replacement。各模組詳細 source facts 仍由 SOURCE_LOWER_LAYER_AUDIT.md、MHR_SOURCE_TRACE_PLAN.md、TRANSLATE.md、FILE_FORMAT_DESIGN.md 等 specialist documents 擁有；本文件只追蹤整體覆蓋度、相依順序與實作前 gate。
+
+## 1. 固定 source baseline 與 inventory 範圍
+
+- Humanoit repository：azakhary/humanoit。
+- 本輪 pinned source：Humanoit 1.4.0，commit b802c2a8429c640fa871c23e3491e76a5778f9f4（release commit，2026-12-27）。
+- Recursive tree：3,097 entries，159 directories，2,938 blobs，API 回應 truncated=false。
+- Tree census：src/ 1,453 files；tests/ 743；scripts/ 388；services/ 80；public/ 150；docs/ 39。以上是 tree metadata 統計，不代表每份檔案已閱讀。
+
+所有 3,097 個 tree entries 都必須進行用途分類；所有會影響核准產品功能、資料格式、依賴、security、build 或 redistribution 的 runtime source、scripts、tests、assets manifest 與 service entry points 必須追到實際 producer/consumer。對圖片、模型、字型或其他大型資產不要求逐 byte 逆向，但必須列出 manifest、用途、hash/version、來源與授權狀態；不能因 tree 已枚舉就視為完成。
+
+## 2. 逐功能追溯模型：從 UI 一直追到 scalar / OS boundary
+
+每條必要 workflow 都要建立可驗證路徑：
+
+application entry → UI / command → feature controller → domain orchestration → data/schema owner → algorithm → primitive arithmetic / data movement → library/framework/OS API → worker/service boundary → persistence/export → tests/fixtures
+
+每個 feature 至少回答：
+
+1. 使用者操作從哪個 editor entry point 開始？有哪些 feature flags、engine branches、preset modes 和 failure routes？
+2. 每一層呼叫誰、傳入哪些資料、輸出由誰消費？列出 direct 與 indirect callers，包含 function references、callbacks、worker messages、event bus、dynamic imports 與 generated tables。
+3. 真正 authoritative state 是什麼？哪些只是 preview、render mesh、cache、derived values、temporary workspace 或 export adapter？
+4. 每一個 data field 的 dtype、count、stride、index space、coordinate frame、unit、precision、normalization、sentinel、range 和 version 是什麼？
+5. 演算法每一步如何運算？將高階 API、object method、matrix/vector method、geometry helper、shader function 下沉到可獨立驗證的 scalar formula / array loop / memory operation。
+6. 第三方 library 做了哪些工作？追到實際版本 source，而不是停在 import 名稱或 API 文件；不能移植的部分要標明 replacement 或 exclusion。
+7. Worker/service/process 做什麼？其 input/output protocol、thread ownership、cancellation、cache、error propagation、external executable、license/runtime dependency 是什麼？
+8. 哪些 data 被存檔、壓縮、量化、轉碼或丟棄？writer/reader 是否對稱？是否有 migration 或隱式 fallback？
+9. 哪些 tests 真正覆蓋這條行為？test fixture 是獨立 oracle 還是從被測函式生成？哪些 correctness、error、boundary、regression、visual/performance 情況缺失？
+10. Native replacement 是 REIMPLEMENT / NATIVE REPLACEMENT / OPTIONAL / EXCLUDE / OPEN DECISION 哪一類？理由與不支援時失去的功能是什麼？
+
+只讀入口函式或只看類別名稱不算完成；只看一個 wrapper 的 API 也不算追到底層。
+
+## 3. 去物件化與底層化規則
+
+### 3.1 Class / object / closure
+
+- 將 class instance 狀態攤平成明確 data record、contiguous arrays、index tables 與 caller-owned workspace；method 轉成純函式或明確 state-transition functions。
+- 將 constructor、factory、hidden closure state、implicit lazy initialization、cache ownership 和 dispose lifecycle 拆成明確 init/update/reset/destroy contracts。
+- 將 polymorphism / subclass override 轉成 enum/tag + explicit dispatch table；只有確實需要動態替換時才保留 dispatch。
+- Object graph 轉成 stable integer IDs、parent/index arrays、spans、CSR 或 SoA；不以每個 vertex/joint/particle/pattern point 建立 heap object。
+- 對每個 conversion 說明誰擁有原始資料、轉換何時發生、是否複製、何時可釋放、是否破壞 identity 或精度。
+
+### 3.2 Mathematics / geometry / renderer
+
+- Three.js Vector/Quaternion/Matrix 方法逐個還原成 component scalar operations；必須核實 layout、multiplication order、normalization、zero/NaN policy、coordinate handedness 和 rounding。
+- Catmull-Rom / Bezier / Frenet / parallel-transport frame / closest-point / triangulation / BVH / skinning 等 helper 必須追到公式、資料結構、迴圈順序、termination、epsilon 和 degenerate cases。
+- Three.js BufferGeometry、Material、Mesh、Group、Bone、Skeleton、AnimationClip 等是資料／render adapters；原生設計使用 mesh arrays、material descriptors、draw packets、joint/animation channels，不複製 scene object graph。
+- GLSL shader 將逐 material/pass 追查 vertex attributes、uniforms、textures、blend/depth/raster state、color-space、shadow and post-processing dependencies，再獨立轉成 HLSL contract；不可只翻譯 shader 字串。
+- WebGLRenderer、DOM、OrbitControls、requestAnimationFrame 等 platform wrapper 必須分離成 Win32/D3D11 lifecycle、input state、camera math、render scheduling；不是一比一照搬類別。
+
+### 3.3 Concurrency / persistence / service
+
+- Worker、Promise、message channel、shared buffer、cancel token 和 cache lock 轉成明確 job graph、input/output ownership、completion/error state、join/cancel semantics。
+- IndexedDB/localStorage/File System Access API 追到所有 keys、stores、versions、migration、atomic writes、autosave/recovery，然後才決定 Win32 filesystem replacement。
+- Network/Companion/MCP/NeDO/ML provider 路徑要分清 local algorithm、remote service、optional tool 和 external process；不能把 subprocess 的輸出當作 native algorithm 已移植。
+- Archive/codec 僅作 legacy behavior evidence；Numanoit 不提供 compression/decompression。需要舊檔案轉換時另立 external converter script，見 FILE_FORMAT_DESIGN.md。
+
+## 4. Whole-repository workstreams
+
+| Workstream | Tree scope / key areas | Required trace |
+|---|---|---|
+| A. Entry / UI / application state | src/start.js、src/app/ (284)、src/wizard/ | app entry points、editor routes、commands、panels、gesture/input ownership、dirty state、undo/redo、settings、feature flags |
+| B. Body / character / MHR / Epic / DNA | src/body/ (10)、character/ (53)、epic/ (41)、dna/ (14) | parameter mapping、shape/morph、FK/LBS、correctives、pose/translation、Epic-specific model and controls、DNA import/export、profile data |
+| C. Head / face / portrait / skin | src/head/ (63)、portrait/ (79)、skin/ (28)、lips/ (20) | anatomy/tissue/surface、facial landmarks and handles、eyes/teeth/lips、groom/fibers、skin/material/texture maps、facial animation |
+| D. Hair authoring / groom / render / motion | src/hair-studio/ (132)、portrait/、studio/ | guide/strand schema、preset generation、flow/surface attachment、frame transport、lock grouping、groom editing、mesh import/solver、render fibers/shadows、dynamics、cache/export |
+| E. Clothing / pattern / sewing / cloth | src/clothing/ (173)、wardrobe/ (7)、skirt/ (2)、extremities/ (92) | 2D pattern geometry、panel/seam/tack graph、triangulation/welding、garment construction/fit、fabric fields、contact/BVH、drape/cloth solver、shoes/hosiery/accessories、render/export |
+| F. Rig / pose / IK / animation / motion | src/rig/ (31)、posing/ (21)、motion/ (48)、app pose tools | joint hierarchy、control frames、IK constraints、pose mixing、tracks/interpolation、retargeting、face/body/hair/garment playback、export skeleton |
+| G. Dynamics / biomechanics | src/dynamics/ (44) | independent Humanoit mechanics、contact/support/wrench、tissue/fiber/foot solvers、fixed timestep、stability、bake/caches |
+| H. Conform / fit / scan / auto-align | src/conform/ (50)、src/app/auto-align/ | scan import、landmark projection、surface registration、fit solvers、photo workflows、worker staging、provider/model dependency |
+| I. Renderer / material / precision / shaders | src/studio/ (56)、precision/ (35)、assembly/ | scene/figure assembly、material construction、GLSL programs、geometry attributes、lighting/shadow/SSS/transparency、bake/export pipelines |
+| J. Platform / storage / formats / migration | src/platform/ (39)、src/state/ (11)、src/app/storage.js and project modules | file ownership、IndexedDB/localStorage、project records、legacy migration、binary layouts、GLB/OBJ、writer-reader symmetry、security |
+| K. Automation / services / Companion / MCP | src/automation/ (51)、services/ (80)、companion/ (19)、mcp/ (5) | JSON-RPC/MCP、protocol schema、auth/session、local ports、external executables、remote APIs、Python/Node/CUDA/ML boundaries |
+| L. Build / scripts / tests / assets / rights | scripts/ (388)、tests/ (743)、public/ (150)、skills/ (23)、manifests/docs/config | all generators/packers/migration tools、test linkage/coverage、asset manifests and provenance、licenses/notices、build and release dependency |
+
+Numbers in the table are directory file counts from the pinned tree; overlapping references between workstreams are intentional and are not additive totals.
+
+## 5. 目前 source audit coverage register
+
+Status vocabulary: NOT STARTED / INITIAL SAMPLE / PARTIAL / SOURCE-TRACED / TEST-SPECIFIED / ACCEPTED / EXCLUDED. SOURCE-TRACED means the relevant workflow call graph and lower-level operations are documented; it does not mean Numanoit tests pass.
+
+| Workstream | Current evidence | Status | Main remaining closure |
+|---|---|---|---|
+| Tree census | recursive tree enumerated, 3,097 entries, not truncated | INVENTORY COMPLETE | classify every file by role and connect runtime files to feature/workflow |
+| Body/MHR/Momentum | MHR upstream primitives and selected Humanoit Body/Epic consumers in MHR_SOURCE_TRACE_PLAN / SOURCE_LOWER_LAYER_AUDIT | PARTIAL | all callers, profile branches, shape-finish, tests and data lineage; numeric fixtures still pending |
+| Head/Face/Portrait/Skin | directory census and selected app/portrait integrations | INITIAL SAMPLE | all sculpt/landmark/material/texture/eye/lip/facial animation graph |
+| Hair | sampled curves.js, lock build/frames/runtime/codec, dynamics, import and meshSolve | INITIAL SAMPLE | complete authoring→guide/strand→render/motion→storage/export→test graph and AnyHair boundary |
+| Clothing | sampled pattern, pattern-mesh, weld, cloth-contact, cloth-bending, drape, nedo and backend adapter | INITIAL SAMPLE | full pattern/seam/garment construction, cloth pipeline, all material/shader/wardrobe callers and backend internals |
+| Rig/Pose/Motion | selected Body/Epic translatePose and rig export/animation adapters | PARTIAL | all IK, tracks, retarget, sequence, face/hair/garment motion and export contracts |
+| Dynamics | bodyMomentum and selected hair/cloth/contact paths | INITIAL SAMPLE | all numerical kernels, integration order, solver stability and bake callers |
+| Conform/Scan/Auto-align | selected projection/control consumers | INITIAL SAMPLE | full scans, landmark workers, fitting solvers, external model/provider and UI paths |
+| Studio/Renderer/Shaders | selected stage/figure/fabric and Three.js scene objects | INITIAL SAMPLE | all GLSL programs, passes, materials, texture maps and frame scheduling |
+| Platform/Storage/Formats | project ZIP reader/writer, IndexedDB/file APIs, FRMA/state/HAI representative files | PARTIAL | every schema migration, asset producer/consumer, GLB extension and project recovery route |
+| Automation/Services/Companion/MCP | tree census, manifests/docs and selected dependency/API samples | INITIAL SAMPLE | every tool schema, authentication, service protocol and executable dependency |
+| Scripts/Tests/Assets/Rights | tree counts; representative test/source references | INITIAL SAMPLE | classify all files, map each accepted feature to independent tests and asset/license evidence |
+
+The statuses deliberately distinguish a directory census from source-level understanding. No row becomes SOURCE-TRACED merely because files are listed or a search result matched.
+
+## 6. Work package sequence
+
+| Package | Order / dependency | Output |
+|---|---|---|
+| SD-0 | Start here; fixed source pin | inventory manifest for all repository entries, classification labels, file-to-feature mapping, source/test/assets/rights index |
+| SD-1 | After SD-0 | app entry, commands, UI, settings, preferences, gesture and lifecycle graph |
+| SD-2 | Body/MHR plus Head/Face | lower-level algorithm and data flow; upstream reference differences; self-owned synthetic fixture specifications |
+| SD-3 | Hair authoring/render/motion | guide geometry, frame transport, strand hierarchy, groom state, workers, shaders, solver interfaces, persistence |
+| SD-4 | Clothing pattern/sewing/garment | panel/seam graph, curve sampling, triangulation, weld, fit, drape, contact and backend |
+| SD-5 | Rig/pose/IK/motion/dynamics | joint/control frames, solvers, interpolation, contact, simulation, cache/export |
+| SD-6 | Conform/scan/auto-align | geometry/projection/fitting mathematics, external ML providers and UI |
+| SD-7 | Studio/material/shader/render | stage/figure assembly flattened to draw data, complete shader/pass inventory and HLSL responsibility |
+| SD-8 | Platform/storage/formats/migration | persistence, recovery, binary schemas, native raw format, separate legacy conversion plan |
+| SD-9 | Automation/services/scripts/tests/assets/license | protocol and process graph, test matrix, asset provenance, build/release impact |
+| SD-10 | Cross-feature closure | full indirect call graph, data ownership matrix, duplicated/derived data map, dependency-removal consequences |
+| SD-11 | Readiness review | per-feature source-traced decisions, explicit remaining exclusions and approved native implementation contracts |
+
+Do not skip ahead because one subsystem looks easier. Work packages can run in parallel only when their source dependencies and data contracts are independent; the implementation gate remains global.
+
+## 7. Per-module evidence record
+
+Every source module or indivisible feature slice gets an entry with:
+- source repository, commit, path and exact symbol/range;
+- user-visible workflow and all entry points;
+- caller/callee graph including tests, workers, callbacks and dynamic paths;
+- data schema, dtype, dimensions, stride, index tables, units, coordinate spaces and version;
+- algorithm sequence reduced to scalar operations / array loops / buffer movement;
+- third-party source version, used API subset, hidden allocation/lifecycle and license;
+- state owner, workspace/cache lifetime, thread/process ownership and failure cleanup;
+- persistence/export/cache transformations and exact writer/reader;
+- tests and independent fixture/oracle; untested cases;
+- native decision, excluded behavior, compatibility loss and unresolved evidence.
+
+If a field cannot be established, mark UNKNOWN / PENDING; do not fill it using what would be convenient for the native design.
+
+## 8. Global implementation-readiness gate (hard stop)
+
+**No Numanoit production source implementation may begin before this gate passes.** This includes C11 runtime modules, HLSL, renderer shell, application shell, format parser/writer, solver modules, build integration and executable tests. This hard stop replaces earlier notes that allowed the Win32 shell or static renderer to be developed in parallel with source audit.
+
+Gate requirements:
+1. All 3,097 entries in the pinned Humanoit tree have a role classification (runtime source, build/source generator, test, document, asset/data, license/notice, third-party/vendor, deployment/tool, or obsolete/unknown with explanation).
+2. Every workflow required by approved Option B has mapped entry points, direct/indirect callers, state/data owners, readers/writers, worker/service boundaries, actual third-party consumers, and relevant tests.
+3. All computational stages intended for native replacement have been reduced to inspectable algorithms and primitive data operations, with units, coordinate spaces, ordering, precision, error cases and ownership specified.
+4. All OOP/framework wrappers on those paths have been classified as data model, algorithm, renderer adapter, UI adapter, resource owner or external integration; hidden state and allocation/lifetime requirements are explicit.
+5. Every external dependency has a consumer list and decision; every model/package/asset has a rights/provenance decision or is excluded.
+6. All persistent schemas and format transformations on required workflows have writer/reader/migration coverage; Numanoit compression remains OUT OF SCOPE and external conversion is separately specified.
+7. Test inventory is linked to source behavior; missing independent oracles, fixtures, error/boundary coverage and visual regression requirements are listed.
+8. Each required feature has a signed-off REIMPLEMENT / NATIVE REPLACEMENT / OPTIONAL / EXCLUDE decision and a native acceptance contract; remaining unknowns are either closed or explicitly excluded from the first target.
+
+The gate does not require reproducing every optional marketing, telemetry, commerce, cloud, ML or Companion feature. It does require classifying them and proving that excluding them does not silently remove a feature represented as required. Any unresolved required workflow blocks production implementation. Passing this gate is a planning/evidence milestone, not a claim of runtime parity.
+
+## 9. Relationship to specialist plans
+
+- Body/MHR source facts and numeric differences: MHR_SOURCE_TRACE_PLAN.md.
+- Humanoit downstream callers, body consumers, Three.js adapters and legacy format readers: SOURCE_LOWER_LAYER_AUDIT.md.
+- Whole-repository dependencies, browser/platform and license overview: TRANSLATE.md.
+- Native body flat-data/kernel extraction: NATIVE_REIMPLEMENTATION_PLAN.md.
+- File format and external converter boundary: FILE_FORMAT_DESIGN.md.
+- Product phase/acceptance: IMPLEMENT_PLAN.md. Phase 0 now means this global audit gate; later phases cannot start until it passes.
+
+## 10. Current state
+
+- Humanoit pinned tree census: COMPLETE; source content/call graph audit: PARTIAL.
+- Body/MHR: PARTIAL; detailed upstream source trace does not imply complete downstream body feature coverage.
+- Hair and Clothing: INITIAL SAMPLE; detailed source tracing remains to be done.
+- All other workstreams: INITIAL SAMPLE / PARTIAL as in the coverage register.
+- Numanoit production C/HLSL/build/test/runtime implementation: NOT STARTED.
+- Compression/decompression in Numanoit: EXCLUDED; external archive conversion: PROPOSED, not implemented.

@@ -42,7 +42,7 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 - D3D11.1 renderer、camera、mesh/texture/material、depth/blend/rasterizer states、shader loading。
 - C math、mesh storage、geometry processing、BVH、resource lifetime。
 - QPC timing、CPU job system、logging、error propagation。
-- Safe project file I/O、SHA-256、archive validation、atomic save。
+- Safe raw project file I/O、SHA-256 integrity、raw block/schema validation、atomic save；不含 archive parser 或 compression codec。
 - GLB 2.0／OBJ subset import/export，固定 test fixtures。
 
 ### 3.2 功能分層
@@ -98,21 +98,24 @@ Numanoit 將 Humanoit 1.4.0 的核准功能以純 C 建立為獨立 Windows appl
 
 以下順序是 Option B 的核准執行順序。Phase 1–6 組成第一個 body/editor milestone；Hair grooming 和 Clothing pattern/sewing 在 Phase 8 開始正式 authoring implementation，並且仍是必要交付項。
 
-### Phase 0 — Source behavior extraction and native contract
+### Phase 0 — Whole-repository source decomposition and native contract
 
-Phase 0 是 source evidence 與 native technical contract 的準備階段；MHR-derived body 的詳細工作拆分由 NATIVE_REIMPLEMENTATION_PLAN.md 的 N0/N1 擁有，本文件不複製另一套 consumer table 或數學 gate。
+Phase 0 是**所有 production implementation 的 global hard gate**。先追查 Humanoit 整個 repository，再決定 native feature boundary；不允許在 source audit 尚未收斂時先寫 Win32 shell、renderer、format parser、solver 或 build integration。跨 repository 詳細 coverage 由 SOURCE_DECOMPOSITION_PLAN.md 擁有；本文件不複製另一份 source table。
 
 Deliverables:
-- 完成 Humanoit downstream consumer inventory，明確記錄 entry point、caller/callee、輸入／輸出、功能使用點及 REIMPLEMENT / NATIVE UI REPLACEMENT / OPTIONAL / EXCLUDE 決策；具體證據放 SOURCE_LOWER_LAYER_AUDIT.md。
-- 完成上游 MHR pure-Torch、PyMomentum-backed path、Momentum C++ primitives 與 Humanoit JS 的 operation-level source trace；source facts 和 differences 放 MHR_SOURCE_TRACE_PLAN.md。
-- 依 NATIVE_REIMPLEMENTATION_PLAN.md 建立自有 profile/data/kernel contracts 與 numeric fixtures；model data、license provenance 和 source code 分開管理。
-- 獨立處理 .humanoit compatibility、Epic import、GLB/OBJ subset 等產品／格式決策；不得將它們與 MHR asset acquisition 綁定。
-- Win32 shell、D3D11.1 renderer 和 C mesh foundation 可按 Phase 1–3 的規格平行準備，不等待 MHR assets。
+- 對 pinned Humanoit tree 的全部 entries 建立分類；對所有核准核心 workflow 完成 entry point、direct/indirect callers、data owners、writers/readers、workers/services、third-party consumers、tests 和 license trace。
+- 對 Body/MHR、Head/Face/Portrait/Skin、Hair、Clothing、Rig/Pose/Motion/Dynamics、Conform/Scan、Renderer/Materials/Shaders、Platform/Storage/Formats、Automation/Services/Companion/MCP 完成逐功能拆解；演算法向下追到 scalar operations、array loops、data movement 和 OS/library boundary。
+- 將 class/object/closure/scene graph/worker/cache wrappers 分類並下沉成 plain data、flat arrays、explicit workspace、job graph、draw packets 或 external adapters；不得照搬 Humanoit object model。
+- 對每項 required feature 作 REIMPLEMENT / NATIVE REPLACEMENT / OPTIONAL / EXCLUDE 決策；列出已知不相容、資料缺失、授權限制和尚未解決項目。
+- 完成必要資料格式與 legacy migration writer/reader inventory；Numanoit compression/decompression 完全排除，格式邊界依 FILE_FORMAT_DESIGN.md。
+- 來源差異和數值 contracts 仍由 MHR_SOURCE_TRACE_PLAN.md、NATIVE_REIMPLEMENTATION_PLAN.md 以及 specialist docs 負責；未有 independent fixtures 的行為保持 PENDING。
 
 Gate:
-- NATIVE_REIMPLEMENTATION_PLAN.md N0/N1 gates 通過；若未通過，維持 SOURCE-TRACE-PARTIAL / NUMERIC-TEST-PENDING。
-- 第一 milestone 的資料/API contract 已明示 counts、layout、owner、lifetime、error、cleanup、precision 和 test evidence。
-- 無必要的 Node/Python/JS/WASM/PyTorch/PyMomentum/Triton runtime path；不下載 MHR assets，不建立 FMR1/NPZ/FBX parser 作為 Numanoit target。
+- SOURCE_DECOMPOSITION_PLAN.md §8 所有 global readiness requirements 通過；tree census 不等於 source audit complete。
+- Option B required workflows 的 source/call graph、data ownership、algorithm semantics、tests、format transformations 和 license decisions 均已閉合，或明確排除並記錄功能損失。
+- Native data/API contracts 已定義，未知項目不得影響首發 required features。
+- 使用者確認仍開放的 scope/compatibility decisions；MHR assets 不下載、不引入。
+- 未通過本 gate 前，不建立任何 Numanoit production C11/HLSL/runtime/build/test implementation。僅允許 source inspection、文件規劃和不依賴實作的手算/reference fixture specification。
 
 ### Phase 1 — Win32 shell and diagnostics
 
@@ -147,12 +150,12 @@ Gate:
 Deliverables:
 - Vectors/quaternions/matrices/bounds/finite-safe normalization; mesh positions/normals/UV/index/attribute descriptors.
 - Welded topology ↔ UV-split render topology mapping; weighted normals, bounds, explicit dirty generations.
-- yyjson/zlib/cgltf remain candidates until their source is pinned, licensed, built and tested. Implement only wrappers actually needed.
+- yyjson/cgltf remain candidates until source, license, exact consumers, C11 compatibility and tests are verified. No compression library or archive codec candidate is permitted.
 - 自有 model-profile / project-data readers 應與 project ZIP parser 分開；不實作 MHR NPZ 或 Humanoit FMR1 parser。
 - Ray/triangle reference path; BVH build/refit/query as a later sub-slice if the first editor's selection requires it.
 
 Gate:
-- Deterministic fixtures cover valid/invalid arrays, overflow, alignment, mesh topology, normals, transforms and quantization.
+- Deterministic fixtures cover valid/invalid arrays, overflow, alignment, mesh topology, normals and transforms; no compression or quantization-for-size path.
 - All parser checks run in Debug and Release.
 - No MHR model asset is required for these tests.
 
@@ -171,18 +174,21 @@ Gate:
 - Numeric conventions、precision、influence policy、normal policy 和 geometry invariants 均有 fixtures；沒有測試的 semantics 保持 PENDING。
 - 不依賴 MHR model assets 或 FMR1 input；只能聲稱自有 synthetic/procedural profile correctness，不得聲稱 MHR real-model parity。
 
-### Phase 5 — Project persistence and interchange
+### Phase 5 — Raw project persistence and uncompressed interchange
 
 Deliverables:
-- Versioned Numanoit project model, safe file I/O, SHA-256 via Windows CNG, atomic save/reopen.
-- Strict ZIP32/DEFLATE layer for the selected project subset; .humanoit read-only importer only after the user-approved compatibility contract and fixture inventory.
-- GLB 2.0/OBJ subset import/export. cgltf is import candidate; writer is separately implemented and validated.
+- Versioned Numanoit project model using raw, uncompressed blocks or a directory-based project; final container choice remains subject to FILE_FORMAT_DESIGN.md F0/F1.
+- Safe raw file I/O, SHA-256 integrity via Windows CNG, bounded field/count/offset validation, atomic save/reopen.
+- No ZIP/7z/GZIP/DEFLATE parser, writer, compressor or decompressor in Numanoit runtime.
+- No direct .humanoit importer/exporter. If separately approved, legacy conversion is an offline script that invokes a user-installed 7-Zip for standard archive extraction and then performs independently validated semantic schema conversion.
+- GLB 2.0 core/OBJ subset import/export; no meshopt/Draco/other compressed extensions and no quantization-for-size in the first profile.
 - Content-addressed asset store; Hair/Clothing data schema slots remain versionable even before their authoring UI exists.
 
 Gate:
-- Malformed archive, traversal, duplicate, CRC, decompression ratio/size, hash, schema-version and partial-save tests.
-- GLB independent-validator and round-trip tests for every supported primitive/attribute.
+- Raw block malformed/truncated/duplicate ID/overlapping offset/bad alignment/hash/schema/overflow/partial-save tests.
+- GLB core independent-validator and round-trip tests for every supported primitive/attribute; Blender executable import/readback is required before claiming compatibility.
 - Unsupported fields/extensions return explicit errors; no silent data loss.
+- If external converter is approved, test it separately for archive traversal, size/path limits, external process failures, schema errors, temp cleanup and no source overwrite. These tests do not become Numanoit runtime compression tests.
 
 ### Phase 6 — First Body/Face editor milestone
 
