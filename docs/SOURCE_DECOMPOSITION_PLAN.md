@@ -167,7 +167,7 @@ The gate does not require reproducing every optional marketing, telemetry, comme
 - Body/MHR: PARTIAL; Momentum and Epic engine paths now have additional lower-layer samples, but model-data provenance, all callers and independent fixtures remain open.
 - Rig/Pose/Motion and Dynamics: PARTIAL; scalar/array and numeric solver samples exist, but full workflows are not closed.
 - Hair and Clothing: INITIAL SAMPLE; detailed source tracing remains to be done.
-- Hair and Clothing remain INITIAL SAMPLE; other workstreams remain INITIAL SAMPLE / PARTIAL as in the coverage register.
+- Head/Face/Portrait/Skin, Conform/Scan, Studio/Renderer, Automation/Services and Scripts/Tests/Assets/Rights remain INITIAL SAMPLE as in the coverage register.
 - Numanoit production C/HLSL/build/test/runtime implementation: NOT STARTED.
 - Compression/decompression in Numanoit: EXCLUDED; external archive conversion: PROPOSED, not implemented.
 
