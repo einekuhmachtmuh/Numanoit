@@ -635,3 +635,12 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - 原章節內容搬移時保留原始段落與章節編號；僅修正拆入子目錄後的 root-relative Markdown links。
 - No Numanoit production source/build/test changes; no Humanoit source or asset changes.
 - C/UCRT64 build、numeric test execution、Windows/D3D runtime、PE audit、Blender app test、7-Zip conversion 和 benchmark 均未執行。
+
+
+## 2026-12-29 — Rename working rules to plain text and simplify navigation
+
+- 依序閱讀 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md；本輪基準 main HEAD 為 `970b261fe16dbba7184df7fa13d4bd91d0afa014`。
+- 新增 repository root 的 WORKING_RULES.txt，將強制規則重新編排為快速檢查、硬性技術邊界、研究證據、影響檢查、C/ownership、test/performance、assets/licenses、document ownership。
+- 現行入口及文件路由更新為 WORKING_RULES.txt：README.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/FEATURE_SCOPE_OPTIONS.md、docs/NATIVE_REIMPLEMENTATION_PLAN.md。
+- 舊 WORKING_RULES.md 的歷史名稱保留於本工作紀錄的先前 entries；不回寫過往紀錄。
+- 本輪僅修改文件，沒有 C/HLSL/build/test/runtime/assets 變更；沒有執行 build、tests、Windows/D3D runtime、PE audit 或 benchmark。
