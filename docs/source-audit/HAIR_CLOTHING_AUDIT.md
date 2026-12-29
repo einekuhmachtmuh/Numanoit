@@ -183,3 +183,64 @@ Source links (all Humanoit at b802c2a8429c640fa871c23e3491e76a5778f9f4):
 - [Three.js r181 Vector3](https://github.com/mrdoob/three.js/blob/r181/src/math/Vector3.js)
 - [Three.js r181 CatmullRomCurve3](https://github.com/mrdoob/three.js/blob/r181/src/extras/curves/CatmullRomCurve3.js)
 
+
+
+### 16.4 Live lock ownership、game LOD、portrait pose format 與 player boundary
+
+本輪繼續由 §16.3 的兩個 solver 下沉，並追到 game/portrait export 的資料轉換與接收端。這一節仍是 source-level decomposition，不是 Numanoit hair implementation specification。
+
+#### 16.4.1 Live runtime 與 lock solver 的分工
+
+`src/hair-studio/locks/live.js::createLiveLocks` 是 live adapter，內部建立 `createLockSolver`，但自身另外保存 scalp transform history、filtered linear/angular velocity、contact field revision、carry time 和 prior snapshot。它把每幀 scalp matrix 轉成 head-space pivot/rotation，對 noisy pose 設 still thresholds，將 accepted pose 在 `lockDt=1/60` 時鐘上重取樣；display frame 高於 60 Hz 也不直接以 render delta 解 solver。Catch-up 最多 4 steps；負 elapsed、大於 0.25 s、過大的 translation 或 rotation discontinuity 會 reset，而不是形成瞬間 impulse。這是把任意 render clock 轉成固定 simulation clock 的 adapter，不是 solver 本身。
+
+`src/hair-studio/locks/frames.js::buildFrames` 對每條 reduced lock 使用 24 stations。Frame 是右手座標：T 沿髮絲、N 跨 ribbon、B=T×N 指向 strip face；中心點及 local distance 以 metres 表示。它先依兩段 unit chord 做 tangent bisector，再以 shortest rotation/parallel transport 延續 N/B，並處理 cusp、repeated knots、zero-length path；之後計算 arc length、normalized u、curvature、twist、lock kind（straight/wave/curl/braid/tail/short）、tie point、roll orientation、outer/core envelope radii。這些是明確的數值資料和建置步驟，不是 Three.js Curve object 的等價物。
+
+`createLockSolver` 的 state 以 typed arrays 維持 positions/delta/velocity/spin/contact/support/fan；每個 parent 通常只有一條 dynamic spine，leaf followers 借用 parent motion 但保留自己的 rest curve。若局部 collision 足夠大，leaf 才會 promote 成獨立 state；support 消失後可重新 merge。Solver 另外維護 spring/rest response、wind、linear/angular acceleration、twist、curl-axis、surface friction、sleep/wake、snapshot/restore 和 loop seam smoothing。這些欄位應拆成 rest rig、dynamic state、contact material history、sleep flags、checkpoint，而非複製一個 Lock class。
+
+#### 16.4.2 兩個 hair solver 家族不得合併
+
+| Path | 固定時鐘 | State/constraint | 已知 caller |
+|---|---:|---|---|
+| `hair-studio/dynamics.js::simulate` | 120 Hz（dt=1/120） | dense guide/strand positions；XPBD distance constraints 分成 1/2/4-span，四個 solve passes；rest attraction、pin/hold、wind、linear/angular acceleration、scalp/collider/contact projection | `preview.js` 的 dense branch、`game-clip.js::shakeForce` 作 force source；另有 dense bake path |
+| `hair-studio/locks/motion.js::createLockSolver` | 60 Hz（`lockDt=1/60`） | 每 parent 一條 reduced 24-station spine、followers、coarse node stride、spring/rest、length preservation、twist/spin、contact rails/chords、material friction/fan、sleep/split/merge/checkpoint | `locks/live.js`、`locks/game-clip.js`、preview hybrid branch、`hair-studio/index.js` |
+
+`game-clip.js::gameShake` 是 30 fps、90 frames；每個 output frame 執行兩個 60 Hz lock substeps，並另取 `shakeForce(t)`。不得將它誤報成 dense 120 Hz solver 的 output，亦不能從 `hair-studio/dynamics.js` 的 dt 推導 lock solver dt。Dense solver 和 reduced lock solver 的自由度、constraint、collision probing、state/checkpoint 都不同，必須獨立建模、測試與決策。
+
+#### 16.4.3 Contact、friction 與 scalar surface boundary
+
+- `locks/motion-contact.js::lockContacts` 根據 lock cross-section envelope 做 center/rail/chord probes；對 scalp、ellipsoid colliders、garment contact field 取得 gap 並投影。它會保留 support tangent plane/normal 等暫態資料以減少重算，並產生 twist torque。中心點無接觸不表示 ribbon edge 沒有接觸。
+- `locks/friction.js::lockFriction` 讀 contact material point displacement，在 normal/tangent 分量中分離 slip；記住每個 material point 的 displacement/history，因此 support gap 不變時仍可產生沿表面的 tangential pull。它依 lock kind 分別處理 straight/wave/curl/braid spread，並有 pressure/grip hysteresis、fan accumulation、released state 和 `followCurlAxes` 的 helical basis transport。
+- `hair-studio/contact.js` 是 garment signed-distance field，不是 solver-specific collision class：以約 6 mm cell rasterize mesh triangles 的 front/back depth，再沿 grid 做 signed propagation，CPU `gap/project` 與 shader follower path 共用同一 field contract。原始 surface triangle、voxel field、projection result 和 friction material movement 是不同資料層。
+- `hair-studio/scalp-field.js` 是 160×96 polar scalp radius field，另處理 ear rim concavity、neck extension 和 radial projection；CPU/GLSL 使用相同的 field meaning。它不是 garment contact volume，也不能套用相同 dimensions/indexing。
+- `locks/support.js` 將 support contact 壓成有界 packed field，供 portrait player 的 support atlas/shader 使用。它是 export representation，不是 live contact authority。CPU field、shader lookup、baked support samples 要分別核實 transform、grid origin、quantization 與 out-of-range policy。
+
+#### 16.4.4 Game geometry / LOD / atlas 是離線建置，不是 motion simulation
+
+`locks/game-core.js::gameCores` 以已完成 hair curves 作 density field：依 fiber samples rasterize 3D grid、累積 weighted axes、低通、percentile threshold，再用 surface nets 抽 mesh；對 silhouette 用 deterministic directional samples 保護輪廓，之後交 meshoptimizer simplify 並限制近/中/遠 LOD budget，最後重 fit crown 與 nearest-station mapping。這是幾何抽取/LOD build pipeline，不是 solver。
+
+`locks/cards.js::buildCards` 依 parent hierarchy、fiber lock membership 和 vertex budget 分配 ribbon/card；將 fiber 投影到 local frame、按 arc length 建 cross-section，估計 widths，選兩/三 rail strip 並依 chord error 自適應細分。生成的是 positions/UV/index/lock/station typed arrays。它與 `portrait-strands.js::portraitStrands` 產生的 fine strands 不同：後者按 view exposure、part/temple/cheek silhouette 等 score 排序，分四 pools 配額，按實際 spatial error 做 adaptive station reduction，再建 fine ribbon geometry。
+
+`locks/cards-atlas.js::bakeAtlas` 不是簡單貼圖 bake：按 card strips 安排 tile/gutter，對 fiber 子樣本 rasterize optical mass、seed、variation、direction/flow/depth；建立 coverage + flow RGBA8 planes，複製 mip gutter 並按 integrated opacity downsample。其 opacity 由 `1-exp(-mass)` 類 optical accumulation 決定，flow 用 doubled-angle space 平均方向與 coherence。這些資料供 shader 還原 fiber direction/coverage；不得把其 texture packing 當作物理髮絲 state。
+
+`locks/render-geometry.js` 則建立 Three.js render geometry / DataTexture / InstancedBufferGeometry，維護 detail/card attributes、dye/width updates 和 camera-relative card depth-order。這層是 render-resource adapter；Native 可保留生成的 numeric buffers 和 draw ordering，但不應複製 Three.js object identity/resource lifecycle。
+
+#### 16.4.5 Reduced game rig 與 GLB / UHP1 data conversion
+
+- `locks/game-rig.js::gameRig` 以 path-weighted k-means 在有限 station 上決定 reduced skeleton chain；對每 clip frame 求 weighted lock centres/twist，限制 bone translation/swing，再以 spatial lookup quantize 到每 vertex top-four joint weights。它不等於原始 guide rig。
+- `locks/game-glb.js::gameGlb` 把 card/detail geometry、joints/weights、animation、PNG atlas、glTF buffers/accessors/skins/animations 組成 GLB；此路徑依賴 Three.js 與 `fflate`。PNG zlib、GLB writer、ZIP/archive 均是 Humanoit export machinery，不可搬入 Numanoit 的 runtime 或 archive codec。
+- `locks/game-portrait.js` 產生 portable close-up portrait GLB，仍消費已建好的 card/detail/optics/rig output；它不自行執行 physics。
+- `locks/portrait-pose.js::bakePortraitPose` 將 24-station pose keys 轉為 fixed + moving sample palette。Fixed stations 只存一個 sample；移動 stations 以 key-major order 存位置與 unit quaternion，index 指向 sample row。Position 依 axis bounds 做 16-bit quantization、quaternion 各分量編碼成 16-bit、fan/slip 另存 packed scalar；reader 需 shortest-sign quaternion interpolation。它是有尺寸上限的 specialised size codec，明確屬 Numanoit 不實作的 data-compression/quantization-for-size 範圍。
+- `locks/portrait-bake.js` 將 UHP1 magic + JSON metadata/layout + aligned typed-array payload 串成最多 64 MiB 的 packet，另包 pose index/data、card positions/UV/path/direction/width/dye、fine detail paths、flags、view-cell table、exposure masks、atlas mip planes 與 optional support/scalp arrays。它還會呼叫 fflate 做 portrait archive。Numanoit 不提供 UHP1 writer、reader、archive 或同類 specialised packed runtime format。
+- `locks/portrait-player.js::readPortrait` 將 UHP1 視為不可信輸入：先檢查 packet size/header/version/layout、typed-array offsets/counts、indices/ranges/pose references/texture limits，再分配 GPU resources。Player 將 actor-independent pose/map/support textures shared；每 actor 有自己的 draw list/represented/support tile/light/time state，最後依 view cell 選 draw set 並由 portrait GLSL/HLSL programs 取樣。這是另一個 player protocol/render adapter，不是可無條件移植的 generic hair API。
+
+#### 16.4.6 已讀 test sources 與 remaining closure
+
+本輪完整讀取但未執行：
+- `tests/hair-studio/lock-motion.test.mjs`：parent follower coupling、sleep/wake、contact split/merge、edge/chord probes、pins/ties、snapshot continuation、scalp/ear bounds、ringlet chord-length invariants、loop seam.
+- `tests/hair-studio/lock-friction.test.mjs`：tangential drag、no-contact/no-material-history cases、substep displacement partition、sleeping wake/release、kind-specific fan、edge-only contact、curl helical offsets、checkpoint continuation.
+- `tests/hair-studio/portrait-pose.test.mjs`：independent test decoder、quaternion sign shortest interpolation、fixed/moving sample layout、quantized bounds、malformed/oversized buffer rejection。
+- `tests/hair-studio/portrait-player.test.mjs`：archive manifest and GLB levels、shared immutable texture ownership、per-actor playback/render state、GPU resource disposal、view-dependent draw capacity、support atlas layer boundaries、corrupt index/layout rejection.
+
+這些 test bodies 提供可參照的 assertions，但尚未執行；portrait-player tests 還依賴 `fflate` archive fixtures / Three.js resources。不能把 read 當 pass。
+
+Hair 全 workflow 仍未閉合：`locks/session.js`、`cache.js`、`worker.js`、build/trim/import/brush/authoring UI、all guide/follower data producer、all shader variants、portrait manifest/schema consumers、export/reader/migration、AnyHair WASM、third-party meshoptimizer/Three.js/fflate internals、private assets/rights、error/cancel/late results 和 independent numerical oracle matrix 仍須繼續追查。因此 Hair 仍是 PARTIAL，不得因兩類 solver 和 game player 已深入就提升為 SOURCE-TRACED。
