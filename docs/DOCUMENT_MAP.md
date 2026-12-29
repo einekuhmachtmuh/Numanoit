@@ -4,7 +4,7 @@
 
 ## 1. 每次工作固定啟動程序
 
-1. 依序讀 repository root 的 `WORKING_RULES.md`、`docs/WORK_PROMPT.txt`、本文件、`docs/WORK_STATUS.md`。
+1. 依序讀 repository root 的 `WORKING_RULES.txt`、`docs/WORK_PROMPT.txt`、本文件、`docs/WORK_STATUS.md`。
 2. 即時確認目前 branch、HEAD、repository tree；文件中的 SHA 只描述歷史查核基準。
 3. 先依本文件找出主題 owner，再閱讀對應完整章節和 pinned source。不要無差別閱讀所有文件。
 4. 只有需要歷史決策或上一輪交接時才讀 `WORK_LOG.md`、`LAST_WORK_REPORT.md`；歷史紀錄不能覆蓋目前 source/test evidence。
@@ -17,7 +17,7 @@
 | 文件 | 唯一主要職責 |
 |---|---|
 | `README.md` | 專案定位、固定技術目標與最短入口 |
-| `WORKING_RULES.md` | 強制工程限制、證據、資源管理、資產／授權與文件維護規則 |
+| `WORKING_RULES.txt` | 強制工程限制、證據、資源管理、資產／授權與文件維護規則 |
 | `docs/WORK_PROMPT.txt` | 每輪啟動、先查既有分析、工作切片、驗證與收尾程序 |
 | `docs/DOCUMENT_MAP.md` | 文件 owner、權威邊界與任務路由 |
 | `docs/WORK_STATUS.md` | 最新可核實狀態、blockers 和下一步；不保存歷史 |
@@ -87,7 +87,7 @@
 - Native C/API/resource contract：NATIVE_REIMPLEMENTATION_PLAN 與 IMPLEMENT_DETAIL；無 source 項目標 proposed。
 - Whole-repository audit readiness：SOURCE_DECOMPOSITION_PLAN；不得由 tree census 或文件數量推論通過。
 - Native format proposal：FILE_FORMAT_DESIGN；Humanoit historical reader/writer samples：FORMAT_STORAGE_CONSUMERS。
-- 工程限制：WORKING_RULES；當前狀態：WORK_STATUS；歷史：WORK_LOG；最近交接：LAST_WORK_REPORT。
+- 工程限制：WORKING_RULES.txt；當前狀態：WORK_STATUS；歷史：WORK_LOG；最近交接：LAST_WORK_REPORT。
 - Silk 僅是工程參考，不代表 Numanoit 有相同 source。
 - MHR source analysis 不授權下載 MHR model assets；synthetic fixtures 不代表 real-model parity。
 
