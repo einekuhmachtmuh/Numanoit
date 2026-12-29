@@ -1554,3 +1554,44 @@ Continue SD-0 bounded batches and verify all remaining 2,575 Humanoit blobs; pri
 ## Limits and next work
 - 17 new test cases were read but not executed. No CMake/UCRT/Metal/Warp build, runtime parity, visual comparison, benchmark or native compilation was run. No Numanoit production code was written.
 - Continue SD-0 bounded inventory batches (2,567 blobs remain). For SD-4, next close the separate tailored solve.py → NedoSolver route, remaining pattern/fitted variants, cache/schema readers-writers, all preview/editor callers and cancellation/error/late-result branches; then map independent numeric oracles and rights. Continue the other SD packages in plan order; do not start production implementation before §8 passes.
+
+
+# 2026-12-29 — Momentum Body pose-data / evaluator lifetime / package IO trace
+
+本輪依 `WORKING_RULES.txt`、`DOCUMENT_MAP.md`、`WORK_PROMPT.txt` 及 `SOURCE_DECOMPOSITION_PLAN.md` 執行 source-only research。Numanoit live `main` 的本輪起始 HEAD 為 `8621148dd4b434522295a9f7c0e544e420472a64`；Humanoit 仍固定於 1.4.0 `b802c2a8429c640fa871c23e3491e76a5778f9f4`，本輪重新查詢沒有 upstream drift。
+
+## Full source reads and inventory verification
+
+本輪完整讀取並核對 pinned blob SHA/size，將 17 個原先 `NOT_READ_IN_CENSUS` blobs 升級為 `CONTENT_VERIFIED`：
+
+- Momentum Body：`src/body/archive.js`、`src/body/pose-data.js`、`src/body/rig-controls.js`、`src/body/parameters.js`、`scripts/body/poses.py`、`tests/body/engine.test.mjs`。
+- App / package IO：`src/app/models.js`、`src/platform/pack-reader.js`、`src/platform/packages.js`、`src/platform/web/page-pack.js`、`src/platform/web/pack.js`、`src/platform/web/pack-control.js`、`src/platform/web/start.js`。
+- Package/content metadata and tests：`services/package-catalog.mjs`、`services/content-catalog.mjs`、`services/pack-files.json`、`tests/platform/page-pack.test.mjs`。
+
+精確 SHA、size、role 與範圍摘要在 `SOURCE_FILE_INVENTORY.csv`。Inventory：388/2,938 blobs CONTENT_VERIFIED；2,550 remain NOT_READ_IN_CENSUS；159/159 tree objects remain TREE_TYPE_VERIFIED。
+
+## Lower-layer findings
+
+- `getEngine()` 是 app-level engine facade：每個 key 快取 Promise，Momentum 動態載入 `loadBody())，Epic 走獨立 `loadEpic()`；共用 `calculate()` 不代表共用 solver。Momentum project-state adapter 將 targets、角度轉 radians、translations 和 contact options 傳入 `body.evaluate()`。
+- `parameters.js` 定義 29 個 controls，正規化後映射到 204 個 rig channels 和 45 個 identity coefficients。姿勢資料 `pose-data.js` 有 13 組靜態方向向量；`scripts/body/poses.py` 依賴外部 `MHR_ASSETS_DEST/assets/rig.npz`、NumPy FK 和 SciPy bounded `least_squares` 生成它。這是 MHR-derived data，不是可直接當作 Numanoit 自有 profile 的演算法常數。
+- `rig-controls.js` 依 sparse parameter rows 產生 frozen parameter-to-joint descriptors，是 metadata view，不是 FK／skinning kernel。Repository code search 找到 `rigControls` 生產端只有 `body/index.js`，直接讀取出現在 body engine test；尚無足夠證據說它是使用者可見 controls。
+- `archive.js` 的 legacy FMR1 reader 會接收 bytes 或從 `packFetch` 取得 gzip bytes，解壓後 parse magic/header/JSON descriptors，再建立 typed-array views。它只做固定 schema 與部分 topology dimension checks；不能將其描述成完整 hostile-input validator。FMR1/GZIP 路徑與 MHR asset 不納入 Numanoit runtime。
+- `createBody()` 與 `createRig()` 透過 closures 持有 solver scratch、cache 和大量 typed arrays。尤其 `evaluate()` 每次覆寫並回傳同一個 `m` buffer record；下一次 evaluate/evaluateRaw 會使上一幀的 array contents 失效。Native workspaces 必須明訂 borrowed-buffer lifetime、copy/transfer 和 generation fence。
+- FMR archive 與 package transport 是兩個層級：`packFetch`、package catalog、web package `checked()` 的 expected-size/SHA gate、worker 的 one-shot MessageChannel read bridge 分工不同。Momentum FMR manifest record 為 42,592,437 bytes、SHA-256 `b584baefddb3e20e293329398f0d48749d9733900e2080cacdb0b72e6a4e5336`；這是 manifest metadata，不是下載或檢查 payload。Embedded `pagePack` 的 production caller 本輪未確認，故維持 open question。
+
+## Documents updated
+
+- `BODY_RIG_POSE_DYNAMICS.md`：補強 §2.1 facade/caller、§3.1 FMR reader checks、§3.3 parameter/pose generator/metadata、§3.6 closure buffer lifetime，並修正舊文把結果 buffer 稱為 immutable 的不精確表述。
+- `FORMAT_STORAGE_CONSUMERS.md`：增加 §15.1，區分 archive decoder、package transport、integrity gate、worker bridge 與 package status adapter。
+- `SOURCE_FILE_INVENTORY.csv`：17 rows promoted only after full source reads and SHA/size reconciliation.
+- `SOURCE_DECOMPOSITION_PLAN.md`：更新 Body / Platform coverage、SD-0 counts 與 current-state note。
+- `WORK_LOG.md`：本節。
+- `LAST_WORK_REPORT.md` 與 `WORK_STATUS.md`：本輪結束交接與 current state 同步。
+
+## Limits
+
+`tests/body/engine.test.mjs`、`tests/platform/page-pack.test.mjs` 及其他 test sources 僅閱讀，沒有執行。沒有下載 MHR model assets 或 42 MB FMR payload；沒有 build、runtime、benchmark、parity 或 D3D/Win32 test。沒有修改 Numanoit production source。SOURCE_DECOMPOSITION_PLAN.md §8 仍 CLOSED，故 production C11/HLSL/Win32/D3D/runtime/build/test implementation 仍 NOT STARTED。
+
+## Next
+
+繼續 SD-0 bounded source batches，2,550 blobs 尚未完成內容分類。依 work package 順序續追 required App/Body/Storage workflows 的 indirect callers、worker/service error/cancel/late-result、所有 producer/consumer 和 tests；Body 另需核實 shape/crease/forefoot 剩餘分支、profile/data provenance 與自有 synthetic oracle。保持既有 Hair/Clothing workstream 狀態，不以這批局部深入提升其成熟度。
