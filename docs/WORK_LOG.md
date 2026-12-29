@@ -406,7 +406,7 @@
 1. `translatePose` 實際是獨立 additive pose-edit kernel：offset 先按 `scale` 換算，再以 control-frame world quaternion 旋轉；每 joint delta 再繼承 control-frame 的既有 delta；接著更新 joint positions、optional skin-palette 3×4 translation columns，並按 skin influence rows 把 delta 加到已 skinned vertex positions。它不執行 FK，也不重算完整 LBS。
 2. `controlFrame(data,i)` 的規則為 `segmentDrivers[i] ?? parents[i]`。FK `parents[]` 與 pose-edit `controlFrame[]` 不是同義資料；procedural body-tree 可令兩者不同。Numanoit 要將它們存為兩個明確 index arrays，並在 profile validation 階段建立 control-frame mapping。
 3. `translatePose` 在有 `skin.offsets` 時走 CSR rows；沒有 offsets 時才使用 fixed-eight fallback 並於 `weight <= 1e-5` 停止。CSR path 本身不使用此 early-break threshold。這和 Humanoit Body CPU LBS 的 fixed-eight contract 是兩件事。
-4. Three.js r181 `Quaternion.normalize()` 對 zero quaternion 指派 identity；`Vector3.applyQuaternion()` 的最低層是 (t=2(q_{xyz}\times v))、(v'=v+q_wt+q_{xyz}\times t)。此處可以直接 scalarize，無須 C++/JS-style Quaternion 或 Vector3 objects。zero/non-finite policy 仍由 Q-NORM-03 定義。
+4. Three.js r181 `Quaternion.normalize()` 對 zero quaternion 指派 identity；`Vector3.applyQuaternion()` 的最低層是 \(t=2(q_{xyz}\times v)\)、\(v'=v+q_wt+q_{xyz}\times t\)。此處可以直接 scalarize，無須 C++/JS-style Quaternion 或 Vector3 objects。zero/non-finite policy 仍由 Q-NORM-03 定義。
 5. 確認兩個 direct runtime call sites：`src/body/index.js` 和 `src/epic/stance.js`；`tests/rig/body-tracks.test.mjs` 是 test consumer。Epic stance 的 factory 有其他上層 consumer，但不因此把 Epic solver 混入 Momentum body path。
 6. `src/rig/body-tracks.js` 的 `setBodyPose/trackTable/resetAssembly` 與 `src/studio/rig-export.js` 的 `posedRig/skinSurface` 屬 animation/GLTF adapter：會建立 Three Bone/Skeleton/AnimationClip object graph；其輸入主要已是 flat joint/rotation/scale/skin arrays。這些 class graph 不屬 CPU body solver，未來 native animation/export 應另以 flat node/track/accessor arrays 表示。
 
@@ -414,7 +414,7 @@
 
 - `docs/SOURCE_LOWER_LAYER_AUDIT.md` commit `bbed3b9a80bc409ccc41a1f26bc1343c80134099`：新增 §14.3 `translatePose` scalar operation trace、control-frame distinction、Three.js primitive equations、runtime/test caller separation；新增 §14.4 將 animation/rig export object graph 標為 adapter/deferred feature；原 incomplete inventory section 移為 §14.5。
 - `docs/N1_CORE_FIXTURES.json` commit `78dddfa7524d6c3036509d5ca82a764dcc2704c8`：新增 `POSE-TRANSLATE-15`。Fixture 使用三個 joints，令 joint 2 的 FK parent 為 0、control frame 為 1；用 joint 1 的 +90° Z rotation 測量 manual offset；加上 scale conversion、CSR vertex propagation 和 optional palette translation synchronization。N1 machine-readable starter vectors 由 6 項增至 7 項。
-- `POSE-TRANSLATE-15` 的 expected deltas 為 joint 1=(0.5,0,0)、joint 2=(0.25,0,0)，weighted vertex delta=(0.35,0,0)，output position=(1.35,2,3)。以上以獨立 scalar quaternion-vector formula 和加權和 cross-check；float round-off 約為 (10^{-17}) 級，JSON oracle 使用精確簡化值。
+- `POSE-TRANSLATE-15` 的 expected deltas 為 joint 1=(0.5,0,0)、joint 2=(0.25,0,0)，weighted vertex delta=(0.35,0,0)，output position=(1.35,2,3)。以上以獨立 scalar quaternion-vector formula 和加權和 cross-check；float round-off 約為 \(10^{-17}\) 級，JSON oracle 使用精確簡化值。
 - `docs/NATIVE_REIMPLEMENTATION_PLAN.md` commit `477389fccca59d243c3692f9a3ee824b9ed95263`：新增 §4.4 proposed pose-translation kernel data contract、兩張 parent/control-frame maps、CSR-only native policy、validation 和 non-frozen API boundary；N1.1 加入 POSE-TRANSLATE-15。
 
 ### 驗證界線
