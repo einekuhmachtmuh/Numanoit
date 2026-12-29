@@ -2,117 +2,92 @@
 
 ## 結論
 
-本輪依指定順序重新閱讀 `WORKING_RULES.md`、`docs/WORK_PROMPT.txt`、`docs/DOCUMENT_MAP.md`、`docs/WORK_STATUS.md)，再核對 live `main` branch、HEAD 和 recursive tree。沿既定計畫追查 Humanoit 下游 consumer，並把共享 pose translation helper 拆到 Three.js scalar primitives。
+本輪完成 Humanoit archive/binary/compression 的一組 lower-layer source trace，並新增 Numanoit native project + Blender GLB interchange 的專用格式規劃。**Humanoit 全 repo audit 仍 PARTIAL；Numanoit implementation 尚未開始。**
 
-本輪深化的核心結果：
+最重要的結論：
 
-1. `translatePose` 不只是呼叫 Three.js `Quaternion`/`Vector3` 的包裝：它是一個獨立 additive pose-edit kernel，精確順序為 local offset scale conversion → control-frame quaternion rotation → control-frame delta inheritance → joint/palette translation update → CSR/fixed-slot influence-weighted vertex delta。
-2. `controlFrame = segmentDrivers[i] ?? parents[i]`，不等同 FK `parents[])。Native profile 必須分開保存/precompute 兩張 index arrays；把它們混成一張會讓 procedural anatomical segment 的 manual translation 使用錯誤 rotation frame 和 inherited delta。
-3. Three.js r181 的 quaternion normalization 和 vector rotation 已追到 scalar equations；這個 kernel 不需要任何 Quaternion/Vector3 object。
-4. Animation/GLTF rig export 中的 Three.js `Group/Bone/Skeleton/AnimationClip` object graph 已分類為 adapter/後續 feature，不是 CPU body solver 核心。
-5. 新增 machine-readable `POSE-TRANSLATE-15`；N1 starter vectors 由六項增至七項。此 fixture 仍是 specification，並沒有對 Numanoit C implementation 執行。
+1. ZIP、gzip、DEFLATE、binary serialization、quantization 和專用 codec 是不同層次。Humanoit project ZIP 的主要作用是 project/sidecar/assets 封裝與 portability；它不證明數值資料本身的格式設計已最佳化。
+2. 已追到 FRMA、FMR1、state binary、HAI、hair L1、dynamics frame cache、pose solver payload 等代表性 reader/writer。當中只有部分使用真正 compression；其餘是 typed-array serialization 或 cache-specific lossy encoding。
+3. Blender-facing interchange 應採 glTF 2.0 GLB；Numanoit 原生 `.numanoit` project 另保存完整 authoring state。GLB 不能取代原生 project，也不應將 Numanoit 的必要編輯語意只藏在 extras。
+4. Blender 5.3 官方 importer 明列 `KHR_mesh_quantization`、`EXT_meshopt_compression`、`KHR_meshopt_compression`。但 meshopt 的 Numanoit implementation 必須符合 pure C11 runtime 限制；沒有合規 encoder/decoder 時，先輸出 core GLB，不引入 C++/WASM runtime。
+5. 格式優化先處理 schema redundancy（JSON numeric arrays、Base64 payload、重複 assets、可重建 derived data），再評估 typed-array blocks、SoA/CSR、index width、quantization 和 per-block compression。solver authoritative state 不應為檔案縮小而量化。
 
-沒有新增 Numanoit C/HLSL/build/test source。N0 inventory 仍 PARTIAL，N1 executable gate 尚未通過；本輪只完成 source inspection、規劃和 fixture specification。
+本輪沒有任何壓縮率、速度、記憶體或 Blender round-trip 的實測結果。
 
 ## 查核基準
 
 - Repository: https://github.com/einekuhmachtmuh/Numanoit
-- Branch: `main`。
-- 本輪開始時 live HEAD：`516f5d7fa145bd6a0a2a676223bd6d82680480b8`（2026-12-28 22:10:26 UTC）。此前 WORK_STATUS 記載的 `d354874...` 已落後於 live branch。
-- 最新 live HEAD（本報告更新前）：`7aa1e4506eabab25ee3f603111565464c559f03a`；包含本輪 source audit、fixture、native plan、work log 和文件數學分隔符修正。本報告與 WORK_STATUS 更新後的最終 HEAD 以最後一次 GitHub ref read-back 為準。
-- Humanoit 1.4.0: `azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4`。
-- Three.js r181: `mrdoob/three.js@f265b19cceb299184bcc26653ad53452c4349e70`。
-- Meta MHR 1.2.2: `facebookresearch/MHR@137525d1f27011afe65e475b9b3071518d43f954`。
-- Meta Momentum/PyMomentum 0.1.114: `facebookresearch/momentum@d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
-- 這些是本輪讀取 source 的 pinned snapshots，不宣稱為 upstream 最新版。
+- Branch: `main`
+- 本輪開始 live HEAD: `b662644830900a8b16d6e6e1c20a4884e3a81fe5`
+- 本輪開始 tree SHA: `6354e006a17d0d2c3b5f5a14c545afcf911b93b8`
+- Humanoit 1.4.0: `azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4`
+- Humanoit recursive tree: 3,097 entries, API not truncated; only relevant representative files were read, not all entries.
+- Blender official reference checked 2026-12-29: Blender 5.3.0 (released 2026-11-10); Blender 5.2 LTS remains available.
+- No MHR model assets, FMR1 data, private model package or new runtime dependency was downloaded or added.
 
-## Source findings
+## Humanoit source findings
 
-### 1. 主 body evaluator 已大量使用 plain arrays
+### Project archive
 
-Humanoit Momentum body path 的 `src/body/rig.js` 使用 Float64/Float32 typed arrays、scalar quaternion multiplication、sparse row accumulation、parent-before-child loops、3×4 palette construction、fixed-eight-influence loops。其 `createRig()` closure 隱藏的主要是 reusable workspace/cache（local channels、palette、features、hidden activations、corrected mesh、rest/posed state 和 identity cache）；不應把它重建成 C object-per-joint/object-per-vertex graph。Native 方向是將這些既有 arrays/scratch ownership 顯式化為 caller-owned `NmBodyWorkspace`。
+- `src/app/storage.js::projectFiles` generates `project.json` and optional sidecar JSON; immutable attachments use `assets/<sha256>`.
+- `bundle` uses `zipSync(files,{level:1})`; when Worker is available, `src/app/project-zip-worker.js` moves synchronous archive work off the UI thread.
+- `src/platform/project-file.js` validates allowed project/asset names, entry count, expanded-size limits, JSON/sidecar hashes and attachment digests. Source limits include 256 MB input, 350 MB aggregate expanded payload and 256 entries.
+- Meaning: ZIP is valuable as a portable multi-file project container. It is not itself a poor numeric representation and should not be removed just because a compression utility exists.
 
-`src/body/index.js` 的 `createBody/evaluate` 負責輸入檢查、shape/sculpt/forefoot/lip、rest/posed evaluation、balance、translation 和 finish；不應將所有選項與 geometry finish 塞回單一巨大 C function。
+### Binary data and actual compression
 
-### 2. translatePose scalar decomposition
+- FRMA v1: `services/character-body/archive.mjs::encodeBody` writes an 8-byte header, JSON descriptor and aligned little-endian typed-array slices, then gzip level 5; `src/epic/archive.js` reads it. This is a meaningful typed-array data layout wrapped in gzip, but the payload is not a Numanoit target asset.
+- FMR1: `scripts/body/pack.py` and `src/body/archive.js` represent the historical private Momentum model package. It remains excluded by project rules.
+- `src/state/binary.js`: magic/version + little-endian numeric fields, no generic compression.
+- `src/hair-studio/import.js`: HAI1–HAI5 typed-array binary layout, no generic compression.
+- `src/hair-studio/locks/codec.js`: L1 random-access hair motion cache; sparse active mask, parent-row reuse, Int16 quantization and Float32 escape. Its source says not to feed quantized cache state back into physics and documents positional error below 0.015 mm.
+- `src/dynamics/cache.js`: root-relative Int16 position quantization + Float32 joints/rotations + optional mask, with each frame independently DEFLATE-compressed for playback.
+- `src/posing/decode-solver.js`: Base64 text to gzip to Uint16/Float32 arrays; possible improvement is direct binary resource packaging, but generator/callgraph remains open.
+- `src/clothing/stocking-pack.js`: skip/count/data sparse spans; writer and distribution remain to be traced.
 
-Pinned source:
-- https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/posing/translate.js
-- https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/character/body-tree.js
-- https://github.com/mrdoob/three.js/blob/r181/src/math/Quaternion.js
-- https://github.com/mrdoob/three.js/blob/r181/src/math/Vector3.js
+## Format recommendation
 
-Source behavior:
+### Native editable project
 
-- Manual move offset 以 metres 表示，先除以 evaluator `scale`。
-- 使用 `controlFrame(data,i)` 選擇 parent/control frame；有 frame 時取其 world quaternion normalize，將 offset 旋轉到 world axes。
-- 對非 root joint，當次 delta 還要加上 control-frame 已累積的 delta。
-- 更新 joint positions；若有 optional `skinMatrices`，更新每個 row-major 3×4 palette translation column（element 3、7、11）。
-- 最後依 skin row 的 joint indices/weights，將 joint deltas 加到已 skinned vertex positions；它不重做 FK 或 LBS。
+Provisional `.numanoit` project:
+- structured manifest for IDs, schema/version, asset references, units, coordinates, migrations and block directory;
+- bulk numeric data in explicit typed blocks, not JSON number arrays/Base64;
+- SoA/CSR for kernel-facing geometry, skin influence, morph and hair/cloth data;
+- deduplicate immutable blocks by content hash and do not store cheap derived data without a reason;
+- per-entry STORE/DEFLATE policy; store already compressed assets without a second compression pass;
+- separate authoritative state from preview/bake caches; lossy cache codecs never feed back into solver;
+- keep a bounded archive reader and atomic write contract. Replace ZIP with a custom 64-bit chunk container only if profiling demonstrates a real random-access/size/latency reason.
 
-Three.js r181 lowest operations:
+### Blender interchange
 
-- Quaternion components are `xyzw`。
-- `Quaternion.normalize()` 以四分量 Euclidean norm 正規化；zero quaternion 變 identity。
-- `Vector3.applyQuaternion()` 假設 unit quaternion，計算 \(t=2(q_{xyz}\times v)\)、\(v'=v+q_wt+q_{xyz}\times t\)。
+- Export standard glTF 2.0 GLB core as the compatibility baseline: scene/node/mesh/material/texture/skin/morph/animation in standard accessors/bufferViews.
+- Keep custom Numanoit annotations optional in `extras`; required scene semantics remain in standard glTF fields.
+- Blender 5.3 supports mesh quantization and meshopt extensions according to its importer documentation. Quantization needs per-attribute error budgets and visual/numeric fixtures.
+- Do not require Draco for Blender-first export until importer support is proven; it is not listed in the Blender 5.3 importer extension list.
+- Meshopt codec integration has an additional pure-C11 gate. The Blender importer supporting a codec does not permit Numanoit to add a C++ or WebAssembly runtime dependency.
+- Initial exporter may safely produce uncompressed core GLB if no compliant C11 meshopt encoder is ready.
 
-重要 source boundary：
+## Documentation commits
 
-- `body-tree.js::controlFrame` 回傳 `segmentDrivers[i] ?? parents[i]`；FK parent 與 authored control frame 可不同。
-- `translatePose` 有 `skin.offsets` 時使用 CSR；無 offsets 才 fallback fixed-eight，且該 fallback 遇 `weight <= 1e-5` 即停止。CSR branch 沒有同一 early-break。
-- 這與 `body/rig.js::skin()` 的 fixed-eight LBS、以及 `math/mesh.js::applySkin4` 的 export CSR-to-four-slot conversion，三者不可混為同一 skin kernel。
-- Direct runtime call sites 至少包括 `body/index.js` 和 `epic/stance.js`；`tests/rig/body-tracks.test.mjs` 是 test consumer。Epic stance 保留獨立 backend 身分。
-- Three.js zero quaternion fallback 不是 `body/rig.js::mulQ` 的行為；Numanoit Q-NORM-03 尚待決定 zero/non-finite policy。
+- `docs/FILE_FORMAT_DESIGN.md` — `a021fabaf1fc9107cd5c7599be726e5e9d47f658`
+- `docs/DOCUMENT_MAP.md` — `8e2774126b4648d24b1f17e7168c65d37ac868ba`, with authority-row correction `2098a284152dc9fa2db0225929ff309fdcf50d2a`
+- `docs/IMPLEMENT_DETAIL.md` — `4e250ac882da7cfe8f5a605696fc71b369f3f1e9`
+- `docs/TRANSLATE.md` — `e054d36b39c0f03e705af5d8d220299d1e6fad91`
+- `docs/SOURCE_LOWER_LAYER_AUDIT.md` — `45b4d6f7303292fbf0eacec61b07c514a23165fd`
+- `docs/WORK_LOG.md` — updated this round; see its latest 2026-12-29 entry.
+- `docs/WORK_STATUS.md` — synchronized after the report.
 
-### 3. Animation / rig export object graph
+## Evidence boundary / not done
 
-- `src/rig/body-tracks.js::setBodyPose` 將 world joint arrays 轉成 Three Bone local TRS。
-- `trackTable/resetAssembly` 管理 Bone properties、Three animation tracks 和 bind-pose reset。
-- `src/studio/rig-export.js::posedRig` 由 flat pose arrays 建立 Group/Bone/Skeleton/Matrix4 tree。
-- `skinSurface/applySkin4` 只負責 GLTF/Three skin attributes 的四-slot export。
-- 這些屬 animation/export adapter；Numanoit 若進入 Rig/Animation phase，應用 flat node-parent arrays、local TRS arrays、track descriptors、timestamps/value arrays 與 format-specific writer，不能把 Three.js scene/animation class graph 搬進 solver。
+- This was documentation and source inspection only. No C11 source/header, HLSL, build script, test source, executable or native model profile was created.
+- No Blender executable was run. Manual importer support is documentation evidence, not demonstrated import success for Numanoit files.
+- No size/time/peak-memory benchmark, compression ratio, codec selection benchmark, or visual regression was run.
+- Humanoit audit is still PARTIAL. The 3,097-entry tree was enumerated, but not every source file/caller; remaining areas include complete hair/cloth, DNA/Epic/IK/conform branches, project migration and all built-in GLB extensions/assets.
+- No UCRT64 build, Windows/D3D11.1 runtime, PE import audit, unit test or MHR parity test was run.
 
-## Fixture update
+## Next actions
 
-新增 `docs/N1_CORE_FIXTURES.json` vector:
-
-| Fixture | 檢查 |
-|---|---|
-| POSE-TRANSLATE-15 | 3-joint case；FK parents=[-1,0,0]，control frames=[-1,0,1]；joint 1 的 world rotation 是 +90° Z；scale=2；兩個 manual moves 經縮放和旋轉後沿 control frame 累積；CSR skin influence 將 delta 傳到 vertex；optional palette translation 同步 |
-
-Expected values:
-
-- joint 1 delta = (0.5, 0, 0)
-- joint 2 delta = (0.25, 0, 0)
-- vertex delta = (0.35, 0, 0)
-- updated vertex = (1.35, 2, 3)
-- palette translation columns for joints 1/2 分別增加 (0.5,0,0)/(0.25,0,0)。
-
-Expected values 以 Three.js scalar quaternion-vector formula 和獨立加權和核對。這只確認 fixture oracle specification；不是 C test pass。
-
-## 文件與 commits
-
-- `docs/SOURCE_LOWER_LAYER_AUDIT.md` — 最終內容 commit `a4efc63ba058d0d0d84f806f25d7ab4663a415ff`（初始 source-audit commit `bbed3b9a80bc409ccc41a1f26bc1343c80134099`）：新增 §14.3 scalar pose translation/control-frame trace、§14.4 animation/export adapter classification；既有 PARTIAL section 移至 §14.5，read-back 後修正公式分隔符。
-- `docs/N1_CORE_FIXTURES.json` — `78dddfa7524d6c3036509d5ca82a764dcc2704c8`：新增 POSE-TRANSLATE-15；machine-readable starter set 共七項。
-- `docs/NATIVE_REIMPLEMENTATION_PLAN.md` — 最終內容 commit `8a016627497a51d8922d2e90bd4bd7d84e98d634`（初始功能 commit `477389fccca59d243c3692f9a3ee824b9ed95263`）：新增 §4.4 pose-edit kernel contract 與 N1.1 fixture row，並修正 inline-math delimiters。
-- `docs/WORK_LOG.md` — 最新 append commit `7aa1e4506eabab25ee3f603111565464c559f03a`：記錄 scalar trace、fixture、read-back 及公式分隔符修正。
-- `WORK_STATUS.md` 將在本報告更新後同步；最終 branch ref/tree 另做 read-back 核對。
-
-## Repository state and limitations
-
-本輪 live tree 只有 README、規則與 docs/規劃研究檔；沒有 Numanoit C source/header、HLSL、build script、test source、runtime executable 或 native model profile。因此：
-
-- Source inspection / scalar formula cross-check 不等於 Numanoit implementation。
-- `N1_CORE_FIXTURES.json` 是 machine-readable specification，不是 executable test harness。
-- N0 downstream consumer inventory 仍 PARTIAL；尚未閉合所有 editor entry points、Epic/DNA/IK/conform、auto-align、garment/hair、animation/export 和 project persistence indirect callers。
-- N1 其餘 machine-readable fixtures、executable scalar oracle、test runner 與 precision tolerance calibration 未完成。
-- 沒有執行 UCRT64 build、C unit tests、Windows/D3D11.1 runtime、PE import audit、benchmark 或 MHR real-model parity。
-- 沒有下載 MHR NPZ/FBX/FMR1/private model assets，沒有新增 runtime dependency。
-
-## 下一步
-
-1. Read-back 本輪所有文件和 fixture JSON，確認最新 main HEAD/tree、文件 links 和 fixture parse。
-2. 補齊 Q-NORM-03、FK-05、FK-INVALID-06、CSR-ORDER-08、MORPH-09、LBS-EDGE-11、SPACE-13、PREC-14 的 machine-readable vectors。
-3. N0 持續逐條追查 Epic/DNA/IK/conform、auto-align、animation/export、garment/hair、project persistence 的 entry/caller/data ownership/feature mapping；不得因搜索結果而宣稱 call graph 完整。
-4. 建立獨立 scalar executable oracle/test harness；N1 通過前不凍結 C ABI/profile contract，也不宣稱進入 native implementation。
-5. 待 N1 gate 完成後才進 N2 C scalar/math kernels；compute shader 和 D3D GPU skinning 仍由 profiling 決定，非先行需求。
+1. Continue N0 downstream consumer inventory and N1 executable scalar oracle/fixtures; do not bypass existing gates.
+2. Complete FILE_FORMAT_DESIGN.md F0: trace every relevant writer/reader, indirect consumer, GLB extension, migration, asset manifest and license.
+3. Only after F0, freeze the F1 native project and GLB schemas.
+4. Implement/test core GLB and bounded C11 reader/writer first; add quantization and meshopt only after precision and pure-C codec gates pass.
