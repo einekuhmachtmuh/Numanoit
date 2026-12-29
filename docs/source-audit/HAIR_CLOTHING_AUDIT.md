@@ -91,6 +91,67 @@ Source links (Humanoit pin b802c2a8429c640fa871c23e3491e76a5778f9f4):
 - [Fitted grip regression fixtures](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/clothing/fitted-grip.test.mjs)
 - [NeDO backend adapter](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/nedo.js)
 
+
+### 16.2.1 Couture generator、sheet solvers 與 lower-level contact kernels
+
+查核基準為 Humanoit 1.4.0，commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`。本批完整讀取並核對下列 pinned blobs；此為 selected Couture path，不代表整個 Clothing workflow 已完成。
+
+**Wardrobe dispatch 與 runtime owner。**
+
+- `definitions.js` 定義 built-in templates、fabric/surface/contact/tool metadata。`surfaceFamily(item)` 讀取 template surface；有 `item.pattern` 且 family 不是 `couture` 時改派至 `loose`。這是 dispatch policy，不是 solver。
+- `layers.js::createLayer` 依 `surfaceFamily` 分別呼叫 jewelry/couture/loose/tailored/fitted factories；同一 constructor boundary 供 live editing 與 Dynamic worker 共用。Couture 只是其中一種 surface family。
+- pinned code search 定位 `createLayer` references 至 `clothing/workspace.js`、`motion/preview-section.js`、`motion/sitting-section.js`、`automation/review-outfit.js` 和 `hair-studio/outfit.js`（最後者將它作為 `fittedOutfit` 預設 factory）。這是 direct-reference evidence，不等於 indirect UI/worker/cancel/late-result edges 已閉合。
+- `couture.js::createCouture` 是 render/resource owner：持有 Three.js Group/Mesh/BufferGeometry/Materials、rest-pose anchors、surface-clearance workspace、pins/drag、pose snapshot cache 與 dispose lifecycle。build 呼叫 `cutCouture)，為每張 sheet 建 solver closure；update 重建姿態位置、執行各 solver、處理 wrap support/pin/drag 與 clearance projection，再更新 normals/bounding sphere。回傳 object API 是 scene/resource/UI adapter，不是 physics kernel。
+- `poseCache` 對 positions/normals/joints/rotations 做 exact element comparison，只有 load/half 一致才 restore positions；這是 performance cache，與 persisted state、各 solver reset state 不同。
+
+**Geometry generation 與 fitted coordinate mapping。**
+
+- `jacket-builder.js::jacketBuilder` 是 append-only geometry writer：flat positions/uv/regions arrays、Map face groups、tri/quad index append，finish 壓成 Float32Array/Uint32Array 並檢查 positions/UV finite。face group 依第一個 vertex 的 region，該 invariant 由 generator 保證。
+- `couture-cut.js::cutCouture` 是 procedural generator，不積分物理 state。它將 sunveil/suntunic panel、cord、ornament、sheet ranges、bindings、occlusion、dye channels 寫入 builder；cord 以 transported local normal/binormal 建 round thread cross-section。sunveil 有 open rectangular scarf grid、wrap mobility、dye/brocade/underturn，train/chiffon 共用 suspended grid；suntunic 以 rest-body triangle clipping 建 torso/sleeve skin binding，再生成 belt/overskirt/pleat。
+- `pattern-fit.js` 提供 `waistHeight`、`sections`、`arrangement`、`attachAnchors`、`updateAnchors`。sections 建 posed-body 水平切面兩側 monotone envelopes 並按 arc length resample；arrangement 將 2D pattern coordinates 透過 body sections、piecewise width、ease/length/offset 映至 3D；anchors 以 body BVH closest triangle、barycentric weights 和 local triangle basis 追蹤 animated skin。它是 pattern placement/attachment，不是 cloth integration。袖片、trouser、seated-pleat helpers 尚未在本批讀完。
+
+**三種 sheet algorithm 不可合併。**
+
+| Path | State / discretization | Primitive operations | Boundary still open |
+|---|---|---|---|
+| regular `clothSheet` | coarse grid `(closed?cols:cols+1) × (rows+1)`；Float32 p/prev/base/target/delta；source-index/corner-weight transfer | structural/shear/diagonal/two-edge links；guided Verlet-like integration；3 次 alternating constraint sweep；gravity、spring-to-target、allowance clamp、body closest-contact；bilinear displacement transfer | remaining garment variants, parameter provenance, stability/precision oracle and render/material effects |
+| `suspendedSheet` | independent per-sheet Float32 state；seam row fixed；grid interpolation plus trim residual | Verlet-like motion、structural/tension-only spans、material-frame bending、vertex-face and edge-edge self-contact、body/layer frictional collision、patch-grip transfer、sleep hysteresis | degenerate topology/hash capacity bounds, self-contact oracle, layer ordering and cancellation lifecycle |
+| `shawlSolve` | 64 sectors × 48 rows cylindrical `(angle, y-slope·r, r)` field；14 mm cell step；shared slide state | flat-UV rest links; body/underlayer support; tension-only forces; gravity projected along slide direction; friction/damping; constrained slide; separate wrap inertia | numerical conditioning/seam continuity, support cache invalidation, independent wrap oracle |
+
+1. `clothSheet` 依 `s.wrap` 分流至 `shawlSolve`；否則建立 coarse particle net、source mapping、link types/rest lengths 和 four-corner weights。hanging/train/chiffon 再進 `suspendedSheet`；一般 sheet 使用 local closure 的 p/prev/base/target/delta。普通 path 在未 ready 或 `dt` 不在 `(0,0.15]` 時 reset，使用 20 個 1/60 s substeps；一般步數為 `ceil(dt*60)`，每步三次 alternating constraint sweep。cut source coordinates 建 rest lengths 時乘 `0.001*scale` 轉為 metres；scale 是 avatar size ratio。它不是 finite-element continuum solver。
+2. `suspendedSheet` 額外建跨多個 grid cells 的 material bending arcs、長跨度 tension links、patch-grab 和 fold crossing。固定 seam row 不參與 movable update；loaded 狀態增加 constraint passes。outward panel 可使用 `supportField`，否則對 outward layers 建 `layerTree`。其 `foldContact` 同時處理 vertex-to-triangle 與 edge-to-edge segment crossing，並依 previous positions 判斷 original contact side。
+3. `supportField(direction)` 將 body/layers 投影到 local support frame 的 176×200 grid，pitch=0.008 m；以 6×6 footprint maximum depth 合成 unilateral support surface，再施加 open-edge slope limit。`fit` 依 pose/buffer snapshots exact-change reuse；`resolve` bilinear 取樣高度、centered finite differences 算 normal，做 unilateral separation 並修正 previous-position 的 tangential friction。這與 `cloth-contact.js` BVH closest-triangle projection 不同。
+4. `clothBending` 從 rest source samples 擬合 overlapping patch 的 rotating material frame，將 local samples 轉入 frame coordinates；projection 時依當前 patch frame 重建位置，重疊區以 count 平均後乘 strength 回寫。這是 material-frame curvature preservation，不是 world-space smoothing。
+5. `foldContact` 使用固定大小 hash arrays (`first[8192]`、edge bucket `heads[16384]`) 建 candidate lists。face test 計算 triangle normal、barycentric coordinates、original-side sign；optional edgePairs 用 segment closest points 處理 vertex 未穿面的 edge crossing。固定容量、hash collision 密度、degenerate triangles/segments 和 worst-case candidate count 均須先建立 native bounds。
+6. `shawlSolve` 的 tension-link rest length 取 flat UV distance，不是初始 draped 3D distance；shared grid 使相鄰 folds 沿共同方向移動，以 body/underlayers 建 cylindrical support/contact maps，算內側接觸限制，再將 gravity、link tension、friction/damping 投影至 slide DOF。之後呼叫 `wrapInertia`，其 state 使用約 33 mm spatial cells、每點八個 cell corners 的 interpolation weights、neighbor connections、damped dynamics 與 patch-distributed grip/pins。這是另一層三維 displacement field，不能與 radial slide field 合併成單一 scalar。
+7. `cloth-contact.js::layerTree/bodyColliders` 是外部 shared triangle BVH；ordinary sheet 用 body closest query，suspended sheet 可透過 layerTree 查 underlayers；該 BVH data structure/closest/sweep semantics 已在本節前面的 Clothing owner 記錄，不重複。Toe contact/refinement 也引用 layerTree，故它是 Clothing/Extremities 共用 geometry primitive。
+
+**Test-source evidence。** 本批完整讀取三個 pinned test files，共 10 tests：`cloth-sheet.test.mjs` 的 5 tests 涵蓋 gravity/marker transfer、seek reset、grip/pin/release、supportField snapshot、in-place BVH refit；`couture.test.mjs` 的 4 tests 涵蓋 scarf grid topology/UV、preview continuous color、wrap support response、train/chiffon shared sewn edge；`panel-seams.test.mjs` 的 1 test 涵蓋 seam settlement、independent region UVs 和 geometry group/index。它們是 synthetic regression contracts；本輪未執行，不能標示 PASS，也不是完整 numerical oracle。
+
+**Pinned source reads / blob SHA。**
+
+| Source | Blob SHA | Lines |
+|---|---|---:|
+| `src/clothing/definitions.js` | `09ceaa1d341e31bc54d2882825b30c502e21364b` | 137 |
+| `src/clothing/couture.js` | `5a2e83c82e1cf66f8fce2b30475ae423e31539a2` | 311 |
+| `src/clothing/jacket-builder.js` | `f64b8544aa32e3034d4b9c4f320d64561e67c22d` | 60 |
+| `src/clothing/cloth-sheet.js` | `09b2b08a9dc9c372b3e3e9fc02785563f10c9c49` | 147 |
+| `src/clothing/couture-cut.js` | `254f40bd6b55928d73afff763a5af33fd437dd01` | 505 |
+| `src/clothing/suspended-sheet.js` | `0a750d6d73102d15aea529fae8e85d9ba3ace0f4` | 245 |
+| `src/clothing/shawl-solve.js` | `c2c75b36ed96120d94ec4e622ba381aa60ababd8` | 259 |
+| `src/clothing/support-field.js` | `e66c83d457df84391161de6ad1dc5fe454ea0d57` | 113 |
+| `src/clothing/pattern-fit.js` | `64fa20275ca744a1adece22d96a8c7824196a431` | 267 |
+| `src/clothing/cloth-bending.js` | `2aa94a0c0f1977f620d6de78eff91632e0350c3f` | 60 |
+| `src/clothing/fold-contact.js` | `e556752418660172d181f9861d4b29d05a7798ef` | 128 |
+| `src/clothing/wrap-inertia.js` | `ec0102a94a71b9c10589a473d11c0d67bc2c790d` | 166 |
+| `tests/clothing/cloth-sheet.test.mjs` | `3719148f20d20c1975f6690b1feaf6d610df8fa1` | 125 |
+| `tests/clothing/couture.test.mjs` | `826baaff9d078c68c884278c8c6ef2bffd30b160` | 156 |
+| `tests/clothing/panel-seams.test.mjs` | `ec75ac59cdafc89985853c6163b1f2ed14470f5b` | 27 |
+
+[definitions](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/definitions.js) · [couture](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/couture.js) · [jacket-builder](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/jacket-builder.js) · [cloth-sheet](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/cloth-sheet.js) · [couture-cut](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/couture-cut.js) · [suspended-sheet](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/suspended-sheet.js) · [shawl-solve](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/shawl-solve.js) · [support-field](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/support-field.js) · [pattern-fit](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/pattern-fit.js) · [cloth-bending](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/cloth-bending.js) · [fold-contact](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/fold-contact.js) · [wrap-inertia](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/clothing/wrap-inertia.js) · [cloth-sheet tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/clothing/cloth-sheet.test.mjs) · [couture tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/clothing/couture.test.mjs) · [panel seam tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/clothing/panel-seams.test.mjs).
+
+**本批結論仍為 selected source trace。** Couture generator/runtime ownership 與三種 sheet solvers 已拆到 local state/data fields/numerical operations；skirt/tailored/loose/fitted/NeDO workflows、material/shader/renderer pass、wardrobe serialization and library readers/writers、workspace worker cancellation、pattern sleeve/trouser/seated dependencies、physical edge oracles、precision stability and independent references remain open。Clothing stays **INITIAL SAMPLE**; global §8 remains **CLOSED**.
+
 ### 16.3 Lower-layer trace: frame transport, two motion solvers and contact primitives
 
 查核 pin：Humanoit 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4。本節只表示指定 source paths / symbols 已向下追查，不代表全 Hair workflow 完成。
