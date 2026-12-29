@@ -23,7 +23,7 @@ Humanoit 不是單純 Three.js viewer。其主要功能包括角色建立與編�
 | Build host | MSYS2 UCRT64 GCC／GNU Make；MSYS2 只作編譯環境，不是執行環境。 |
 | Delivery | Windows PE executable + 明確列出的資產；禁止依賴 MSYS2／Cygwin runtime DLL。 |
 | Rendering ownership | 單一 renderer owner thread 操作 immediate context；worker 僅做 CPU 工作。 |
-| Data compatibility | 對 .humanoit、GLB 2.0、OBJ、現有 JSON/archive 與已核實的 asset metadata 定義明確讀寫契約。 |
+| Data compatibility | 對 GLB 2.0（JSON 僅限標準 boundary）、OBJ 與已核實的 asset metadata 定義明確契約；`.humanoit` 僅是 legacy evidence，除非另行核准 offline converter，否則不讀寫。 |
 | Scope control | 雲端、MCP、AI detection、髮型／布料外部 solver、publisher packages 分階段處理，不假裝是 D3D11 renderer 的一部分。 |
 
 **D3D11.1 只替代圖形 API，不會替代 JavaScript engine、React、DOM、filesystem、ZIP、ML inference、HTTP、MCP、Node.js、Python 或外部工具。** 每一項都要分別處理。
@@ -98,7 +98,7 @@ References: [README](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa
 | rollup@4.70.2 | Web bundling | 不進 native runtime |
 | esbuild@0.28.2 | JS/TSX build／bundle | 不進 native runtime |
 | playwright-core@1.66.0 | Browser QA automation | Native acceptance 改 Win32 test harness／實機 test，不納入 EXE |
-| @modelcontextprotocol/sdk@1.32.2 | Node MCP server／stdio protocol | 若要保留 MCP，須自行實作 JSON-RPC/MCP subset、stdio transport 與 command authorization；可延後 |
+| @modelcontextprotocol/sdk@1.32.2 | Node MCP server／stdio protocol | MCP 為不在 initial product scope 的 optional integration；不移植 SDK 或 C JSON-RPC/MCP subset。日後若另行核准，只能是外部 protocol adapter，不得把 JSON 引入 native storage/internal messages。 |
 | ws@8.23.2 | Node WebSocket bridge | 若保留 paired editor bridge，改 Winsock WebSocket client/server 或另定 local IPC；不能假設純 Win32 有 WebSocket high-level API |
 | aws4fetch@1.0.20 | deploy/bucket.mjs release object-store request signing | deployment-only，排除 native app |
 
@@ -231,7 +231,7 @@ Numanoit policy:
 | fetch | package/model/provider/local service requests | WinHTTP；TLS、host allow-list、timeouts、redirect policy、content-length/stream limit、hash verification。 |
 | Node http/net | Companion server/ports | 初期不需要；若保留 local service，用 Win32 HTTP Server API 或 Winsock，並限制 loopback、origin/token/authentication。 |
 | ws | paired editor↔MCP WebSocket | Winsock WebSocket framing/protocol implementation；若只本機使用，可先考慮 named pipes/stdio 的較小 protocol。 |
-| MCP SDK + zod | stdio MCP tools/resources、schema validation | optional feature；C JSON-RPC/MCP subset、UTF-8 framing、input/output limits、command permissions。先定義要保留的 tool subset。 |
+| MCP SDK + zod | stdio MCP tools/resources、schema validation | initial scope excluded；native core 不加入 MCP/JSON-RPC 或 JSON schema runtime。若日後另行核准，維持獨立 external adapter，native messages 仍 binary-only。 |
 | crypto.subtle／Node crypto | SHA-256、random IDs、auth/signing | BCrypt CNG；安全 random 使用 BCryptGenRandom；不得以弱 PRNG 替代 credentials。 |
 | Node child_process | NeDO、Python、speech/hair tools | CreateProcessW 只能是明確 optional interop。離線 7-Zip converter 是獨立工具，不是 Numanoit runtime feature，也不代表 core pure C port 已完成。 |
 
@@ -467,7 +467,7 @@ Humanoit README 明確列出 Body/Face、Hair、Clothing 三種創作工作流�
 - lucide-react 是 Wizard JSX icon set；lucide 用於 src/app/ui.js、src/clothing/draft.js 等 native-style UI 需重寫的圖標呈現。可換成合法 SVG/native drawing，不需要 port React icon runtime。
 - clsx/tailwind-merge consumer 已確認於 src/app/nixie/vfx-editor/lib/utils.ts；若不移植 NixieFX React picker，這兩個包可一起排除。
 - pako 的已確認 source use 是 services/character-tools/archive.mjs，屬 Companion archive path；不保留 Companion 就不需要 app runtime replacement。
-- acorn 的 app use 是 src/platform/table.js：以 parser 將受限制的 generated JS literal tables 轉成資料。可將 table source format 改為 JSON/explicit binary data，不需要在 native runtime 內帶 JS parser。
+- acorn 的 app use 是 src/platform/table.js：以 parser 將受限制的 generated JS literal tables 轉成資料。保留必要且不可推導的 table 時，改成 fixed/versioned binary records；可推導資料直接生成或移除，不引入 JSON/JS parser。
 - zod 除 MCP/protocol 外，也用於 src/content/accessories.js。移除 MCP 不代表可無條件刪除所有 validation；若支援 accessory imports，需有 C schema validator。
 - fflate 在 src/app/storage.js、src/platform/project-file.js 用於 .humanoit project archive。移除 browser IndexedDB 不會消除 ZIP project compatibility 的需要。
 
@@ -510,7 +510,7 @@ Pinned source refs：
 
 Current source has two project storage levels:
 1. IndexedDB forma.library stores browser projects/assets records; IndexedDB humanoit.folders stores browser directory handles.
-2. User-selected Projects folder stores .humanoit files. The ZIP contains project.json and optional faces.json, lips.json, wardrobe.json, thumbnail.jpg and assets/<sha256>. Legacy validation includes archive/entry/expanded-size/hash constraints.
+2. Humanoit legacy Projects folder stores `.humanoit` ZIP files containing `project.json`, optional JSON sidecars, thumbnail and assets. These are source evidence only; Numanoit has no native ZIP/JSON reader. If project import is separately approved, a one-way offline converter must enforce archive/entry/expanded-size/hash limits before mapping indispensable data to native binary records.
 
 Native does not need to mimic IndexedDB/folder handles. Numanoit native project storage is raw and uncompressed; app runtime does not include ZIP/gzip/DEFLATE or direct .humanoit reader. If legacy compatibility is later approved, a separate offline converter script uses an external 7-Zip installation for standard archive extraction and a second semantic converter for project schema migration. It must preserve the original file and write only to a new destination after validation. This is not part of the core editor.
 
@@ -549,7 +549,7 @@ stage.js 使用 WebGLRenderer、OrbitControls 和 requestAnimationFrame；figure
 ### 15.2 Data representation vs compression
 
 - `src/app/storage.js`：`projectFiles()` 產生 `project.json` 和可選 sidecar JSON，attachment 以 `assets/<sha256>` 保存；`bundle()` 以 `zipSync(files,{level:1})` 封裝，必要時在 Worker 執行。這是 project packaging/portability；Worker 主要避免同步封裝占用 UI thread。
-- `src/platform/project-file.js`：project ZIP reader 驗證 entry path/數目/expanded size、JSON、attachment hashes；目前 wrapper 可見的限制包括 compressed file 上限 256 MB、expanded aggregate 上限 350 MB、最多 256 entries。Numanoit reader 必須自己實作並測試相應安全 contract。
+- `src/platform/project-file.js`：legacy project ZIP reader 驗證 entry path/數目/expanded size、JSON、attachment hashes；可見限制包括 compressed file 上限 256 MB、expanded aggregate 上限 350 MB、最多 256 entries。Numanoit 不實作此 native reader；若 `.humanoit` converter 獲獨立核准，converter 必須自行驗證 archive limits、path、hash 與 schema。
 - `services/character-body/archive.mjs` 的 FRMA v1 是 8-byte magic/JSON-size header、JSON descriptor 和 4-byte aligned little-endian typed-array slices，最後 gzip level 5；`src/epic/archive.js` 反向 gunzip、讀 descriptor 並建立 typed views。這是 binary layout + compression 的實例，不是 Numanoit 可直接採用的 model payload。
 - `src/body/archive.js` + `scripts/body/pack.py` 是舊 FMR1 body package reader/writer，屬既有規則排除的 private model path；只作歷史格式研究，不是 Numanoit target。
 - `src/state/binary.js` 是有 magic/version 和 little-endian typed numeric fields 的 binary serialization，不使用通用 compression；`src/hair-studio/import.js` 的 HAI1–HAI5 亦是 arrays/layout serialization。
