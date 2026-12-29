@@ -1495,3 +1495,34 @@ The source-derived independent fixture backlog now includes: exhaustive triangle
 3. Define independent CurveRefiner and support-query oracles for degeneracy, duplicate/near-zero stations, sheet multiplicity, part seams, hooks, ribbon, control-cap saturation and line-search fallback; then map tests to those invariants.
 4. Continue SD-0 bounded batches to content-verify the remaining 2,590 Humanoit blobs; close Humanoit callers and writers/readers/migrations across required workstreams. Do not begin production implementation until global §8 passes.
 
+# 2026-12-29 — Clothing Couture / sheet solver lower-layer trace
+
+本輪依 WORKING_RULES.txt 與 SOURCE_DECOMPOSITION_PLAN.md §6/§8 進行 source-only research；Numanoit task-start live main HEAD 為 `cfe3028a11b63a52135cda2cdbc25a696c29c682`。Humanoit main pin 經再次查詢仍為 1.4.0 `b802c2a8429c640fa871c23e3491e76a5778f9f4`。
+
+## 完整 source reads
+在 Humanoit pinned tree 逐檔 fetch 完整內容並比對 inventory blob SHA：
+- definitions.js、couture.js、jacket-builder.js、cloth-sheet.js、couture-cut.js
+- suspended-sheet.js、shawl-solve.js、support-field.js、pattern-fit.js
+- cloth-bending.js、fold-contact.js、wrap-inertia.js
+- tests/clothing/cloth-sheet.test.mjs、tests/clothing/couture.test.mjs、tests/clothing/panel-seams.test.mjs
+
+## 新增理解
+- template/surface-family dispatch → createLayer → createCouture 的責任邊界已釐清；createCouture 持有 render-resource、pose cache、pin/drag/dispose 與 frame orchestration，不是物理 kernel。
+- cutCouture 是 procedural mesh generator；jacketBuilder 是 array-backed region/index writer；pattern-fit 負責 2D-to-3D body mapping 與 barycentric skin anchors。
+- clothSheet 有 regular / suspended / wrap 三條不同 solver path，state、constraint graph、contact path 和 reset policy 各不相同。
+- 向下讀到 material-frame bending、vertex/triangle plus segment/segment fold self-contact、176×200 one-sided support grid、wrap shared displacement/inertia lattice。
+- pinned code search 找到 createLayer 在 workspace、motion preview/sitting、outfit review 和 hair-studio outfit factory 的 references；這只是 direct-reference evidence，完整 indirect caller/cancel/error closure 仍 pending。
+- 三個 test files 共 10 個 source-level regressions，已讀但未執行。
+
+## Inventory and documents
+- SOURCE_FILE_INVENTORY.csv：12 runtime + 3 test blobs 經完整讀取和 exact SHA/size check 後升級為 CONTENT_VERIFIED。總計 363/2,938 blobs verified；2,575 unread；159/159 directory types verified。
+- HAIR_CLOTHING_AUDIT.md：在既有 Clothing owner 加入 §16.2.1，無新增重複報告。
+- SOURCE_DECOMPOSITION_PLAN.md：更新 Clothing coverage、SD-4 output、inventory counts；Clothing remains INITIAL SAMPLE。
+- SOURCE_LOWER_LAYER_AUDIT.md：更新 §16 route 和 Clothing status wording。
+- WORK_STATUS.md：更新 task-start baseline、inventory counters、remaining Clothing scope。
+
+## Limits
+No Humanoit tests executed. No C11/HLSL/Win32/D3D/native code written. No build, runtime, benchmark or parity run. Global §8 implementation gate remains CLOSED.
+
+## Next work
+Continue SD-0 bounded batches and verify all remaining 2,575 Humanoit blobs; prioritize required Option B source dependencies and owners/callers before optional integrations. For SD-4 continue remaining Clothing patterns, tailored/loose/fitted/NeDO paths, wardrobe persistence and material/shader/render stages; then resume outstanding Hair branches and independent numerical oracles per global work package order.
