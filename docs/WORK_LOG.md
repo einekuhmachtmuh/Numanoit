@@ -694,3 +694,27 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - This is root/control-plane inventory work, not a complete application call graph or a lower-level algorithm audit. The source callers of each entry and all remaining feature/module files still need review.
 - No Humanoit tests/build were run; this work only inspected their definitions. No Numanoit build/tests, Windows/D3D runtime, PE audit, benchmark, asset conversion or implementation was performed.
 - The global implementation gate in SOURCE_DECOMPOSITION_PLAN.md §8 remains closed. Hair remains INITIAL SAMPLE; App/Workspace remains PARTIAL; SD-0 remains IN PROGRESS.
+
+## 2026-12-29 — Companion source-boundary, duplicate-function and SD-0 verification pass
+
+### Baselines and reading route
+- 本輪 Numanoit live main 起始 HEAD：`6a9a65103f376a09b0276d14827bbb410544a723`；Humanoit source pin：1.4.0 `b802c2a8429c640fa871c23e3491e76a5778f9f4`。
+- 依序重讀 `WORKING_RULES.txt`、`docs/WORK_PROMPT.txt`、`docs/DOCUMENT_MAP.md`、`docs/WORK_STATUS.md`，並先查既有 TRANSLATE 與 APP_WORKSPACE_PERSISTENCE 專題內容，避免重複建立 Companion 文件。
+
+### Rule and inventory
+- 在 `WORKING_RULES.txt` 的 SOURCE READING AND REUSE 加入跨 Humanoit／dependency 的 semantic-overlap 判斷：必須沿 exact callers 比對 inputs/outputs、units、coordinate spaces、precision、state/lifetimes、failure behavior，再判定 consolidated kernel、separate module/backend 或 exclude。規則 commit：`65df621c1e6ad0ee6882c0e83f903bbc9ccc93ad`。
+- 完整讀取並分類 19 個 Companion source/launcher/build files，以及 community README 和四個 zero-byte .gitkeep；`SOURCE_FILE_INVENTORY.csv` 新增 24 個 CONTENT_VERIFIED，commit：`3935b6f09c84904cd64df6781ad7b2b1160864c9`。
+- SD-0 內容已驗證總數從 23 增至 47/2,938 blobs；2,891 blobs 仍為 NOT_READ_IN_CENSUS，159 directories 仍為 TREE_TYPE_VERIFIED。SD-0 並未完成。
+
+### Companion source decomposition and overlap decisions
+- HTTP service：`companion/main.mjs` composition；`companion/server.mjs` route/Host/Origin/grant/request lifecycle；`companion/pairing.mjs` one-use approval and bearer-token session lifecycle；`companion/native.mjs` optional NeDO/speech subprocess commands and capability probes。
+- Browser boundary：`src/platform/web/companion.js` is the editor-side approval/client/capability/update/request lifecycle; `companion-projects.js` is a ProjectStore adapter. Actual filesystem permissions/path validation/revision conflict/temporary-write/atomic-publish live in `services/projects.mjs`. Do not merge the adapter with the file service or browser directory backend.
+- MCP boundary：`mcp/bridge.mjs` uses WebSocket nonce/challenge/proof, correlation IDs, schema validation, cancellation and no replay of sent commands. It is not the same protocol as Companion HTTP bearer pairing; do not unify them based on localhost or superficial token similarity.
+- Release boundary：`companion/build.mjs`, `cli-build.mjs`, `runtimes.mjs`, platform builders/launchers/setup are build/install tools; `update.mjs` and `unpack.mjs` handle Companion release activation. Their ZIP/fflate uses do not justify a Numanoit compression library.
+- `tests/companion` selected server/reconnect/native/projects/self-update/package/Windows/macOS/ports test declarations were inspected as test-source evidence only. Tests were not executed; test names or assertions do not prove passing behavior.
+
+### Consequences and limits
+- Companion/MCP stays optional and out of the first Numanoit executable. The native service bridge, browser grant store, MCP control plane, release packaging and local Python/NeDO/speech jobs are independent integration concerns. If later approved, define separate protocol/security/job-lifetime gates first.
+- Hair's Hybrid lock and dense guide solvers remain distinct algorithms; shared frame/vector scalar primitives are candidates for separately verified common kernels, not a reason to merge solver state/integrators/contact pipelines.
+- No Humanoit/Numanoit tests or builds were run; no model/private assets downloaded; no production C11/HLSL/Win32/D3D/runtime/build/test implementation started. SOURCE_DECOMPOSITION_PLAN.md §8 remains closed.
+- Next work remains SD-0 content census, then SD-1 caller/event/command closure and SD-8 format/storage producer-consumer closure. Further lower-layer tracing must follow those dependencies and update existing owner documents only.
