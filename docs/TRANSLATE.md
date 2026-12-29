@@ -477,6 +477,35 @@ Humanoit README 明確列出 Body/Face、Hair、Clothing 三種創作工作流�
 - Clothing cloth backend：src/clothing/cloth-host.js 透過 Companion backend selection 管理 metal/cuda/cpu backend；src/clothing/nedo.js 呼叫 bake request；docs/companion.md 指出 Windows x64 可使用 Warp CUDA 或 Warp CPU，並有可選 CUDA graph/PyTorch learned update。若 Numanoit 堅持完整純 C runtime，不能把 Python/NeDO subprocess 當成已完成 native port。可先保留 pattern/garment data、static geometry 與 sew workflow，將 native C cloth solver 獨立成後續演算法工作。
 - Advanced cloth/hair solvers 不是 Direct3D renderer 的必要組件；compute shader 是否加速，須等 CPU reference 和數值測試先完成。
 
+#### 13.4.1 NeDO dependency／backend decomposition（Humanoit 1.4.0 pinned source）
+
+Humanoit 的 cloth service 不是直接呼叫一個「NeDO solver」：
+
+- `services/cloth-bake.mjs` 透過 `companion/native.mjs::bakeCommand` 啟動獨立 Python job。Tailored cloth 進 `scripts/cloth-bake/solve.py`；pattern garment 進 `scripts/cloth-bake/garment.py`。兩條 workflow 的 time-step、material mapping、contact scene 和 post-process 不同。
+- Tailored path 的 `TailoredSolver(NedoSolver)` 沿用 NeDO-Blender general solver，另加 rest-target spring 與 neckline stitch gradient；Humanoit 設定為 1/120 s、每步 6 次 learned updates。可選 `AppleOptimizer` 以 NeDO-Metal MLX network 取代 native network call，但透過 delegate 保留 NeDO-Blender native contact/elasticity methods。這是 backend adapter，不是另一套完整物理 solver。
+- Pattern path 固定 1/300 s、5 次 learned updates。Metal backend 使用 NeDO-Metal 的 MLX optimizer、Warp/Metal two-layer `MetalSolver`、body/contact search 和 resident DAT；portable path 的 `garment_portable.py` 則混合 NeDO-Metal 的 Warp `broadphase/forces/truncate/scene` 與 NeDO-Blender 的 `LearnedOptimizer/MeshGraph/weights/native_bridge`。可選 `garment_cuda.py::DeviceNetwork` 再將同一 learned optimizer 手工複製到 PyTorch CUDA＋Warp graph。不能把這些組合只標成「CPU/GPU backend」而忽略各自 solver contract。
+
+**功能重疊判斷：**
+
+| 功能 | 原始／衍生實作 | 分類與 Numanoit 決策 |
+|---|---|---|
+| Learned optimizer | upstream PyTorch `zhojyu/nedo::nedo/nn/network.py`；NeDO-Blender NumPy `network.py`、C99 `nedo_network_forward_d1/dn`；NeDO-Metal MLX `network.py`／FP16 `GarmentOptimizer`；Humanoit optional PyTorch CUDA `DeviceNetwork` | 同一 9-feature、graph block、direction head、global scale head 的數值演算法家族；C99／NumPy 有 source parity tests，Metal FP16 fused path 有與 MLX reference 的 exact-array tests。Numanoit 應先只定義一份 optimizer contract 與 C11 reference；未來 GPU backend 必須對同一 contract 做 parity，不複製多份 solver policy。浮點 reduction／dtype／graph ordering 仍須逐項驗證，不能把「同一架構」宣稱成所有輸入 bit-identical。 |
+| Cloth／tet elasticity、vertex gradient | NeDO-Blender `energies.py` 對應 `nedo_core.c` kernel；NeDO-Metal Warp `forces.py`／`elastic_geometry.metal`；Humanoit tailored／pattern material remapping | NeDO-Blender 的 C99／NumPy 對應 kernel 是同功能 backend；其 tests 對 cloth gradient 設 max diff < 1e-4、tet < 1e-3。NeDO-Metal 的部分公式相近，但參數化、timestep、gradient assembly 與 garment-only terms 不同；只可抽象經核實的數學 primitive，不合併整個 force pipeline。 |
+| Self-contact／broadphase／DAT | NeDO-Blender NumPy spatial hash、C99 Morton/BVH、DAT；NeDO-Metal Warp BVH／MetalPairs／body query／resident DAT；Humanoit portable hybrid | 目的與 VT/EE pair、continuous projection 相似，但候選生成、buffer growth、body query、ordering、refresh 和 precision contract 不同。分類為可替換但需獨立驗證的 collision backends；不得僅按函式名稱合併。 |
+| Solver orchestration | NeDO-Blender general cloth/tet solver；Humanoit tailored 1/120 path；pattern 1/300 two-layer path | 不同 simulation policy 與 state transitions。保留分立 solver modules；共用範圍限於已證明等價的 math/data primitives。 |
+
+**向下拆到 primitive：** NeDO-Blender `nedo_core.c` 已直接包含 scalar `cross3/dot3/normal_deriv`、thread dispatch、per-vertex inertial/gravity/body-contact gradient、per-face Neo-Hookean gradient、four-vertex dihedral bending、tet elasticity、Morton/BVH build/query、VT/EE closest-point、DAT separation/truncation、CSR mean、SiLU/GELU/LayerNorm、tiled SGEMM 與 AVX2/FMA path。Windows 使用 Thread Pool，macOS 使用 GCD，Linux 使用 pthread；這是 OS worker／SIMD primitive，不是 Numanoit 必須照搬的 object/class architecture。NeDO-Metal 相應的 Warp kernels、Metal shader 和 CPU↔GPU buffer transfers 則須另外追查其 synchronization、rounding、memory lifetime 和 fallback。
+ 
+**Source tests（只讀，未執行）：** NeDO-Blender `test_core_parity.py` 規定 selected cloth/tet/network C99-vs-NumPy tolerances；`test_physics_regressions.py` 涵蓋 contact gradient、DAT 和 collision cases。NeDO-Metal tests 包括 network fused-vs-reference、neighbor sum、body query-vs-Warp、DAT fractions、resident projection 和 two-layer contact tests。這些測試定義可作為移植時的 test matrix，並不代表本輪已執行或通過。
+
+**License/source boundary：** 原始 `zhojyu/nedo` pinned source 為 Apache-2.0；`NeDO-Metal` repository 為 Apache-2.0，並有 Newton/Warp/Apple source notices；`nedo-blender` 整體為 GPL-3.0-or-later，其 C99 implementation 位於該 GPL project。Numanoit 未完成自身 license compatibility review 前，不複製 NeDO-Blender GPL implementation；應優先從 Apache-2.0 upstream／適用 notices 的來源獨立實作數學規格，且不要將 GPL C99 optimizations 當作可直接搬入的 backend。
+
+Pinned source refs：
+- Humanoit：`azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4`
+- Original NeDO：`zhojyu/nedo@ef77a7c9738d705e24c7d5644e4ef968ea6f485a`
+- NeDO-Blender：`Ni-zav/nedo-blender@50feb2ca5fa6e9c20010ca0a78c32f7b3c757720`
+- NeDO-Metal：`eDeveloperOZ/NeDO-Metal@6322482fb651c9f0c5016c982587b8d3acc442a2`
+
 ### 13.5 Project compatibility boundary
 
 Current source has two project storage levels:
