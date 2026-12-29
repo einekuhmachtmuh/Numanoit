@@ -88,6 +88,39 @@ BUILD AND DISTRIBUTION
   Verify actual imports and run in a clean Windows environment.
 
 ======================================================================
+JSON AND STRUCTURED-DATA POLICY
+======================================================================
+
+- Audit every JSON file, payload and message through its producer, writer,
+  reader and actual consumers. Classify it as persistent state, model/asset
+  metadata, interchange, IPC, service protocol, build input, test data or
+  documentation; an extension or API name alone does not establish need.
+- Retain only authoritative information required by an approved feature
+  that cannot be deterministically derived from other retained data.
+  Remove redundant/derivable information and JSON-dependent workflows
+  outside the approved product scope.
+- Numanoit native projects, settings, indexes, caches and internal messages
+  must not use JSON. Retained non-derivable data must use a versioned,
+  explicitly bounded binary schema or raw typed-data blocks; remove
+  redundant wrappers/fields and choose the narrowest safe field widths.
+  This is data-layout optimization, not compression.
+- Do not add JSON serializers/parsers or JSON-based IPC to the native
+  runtime. Do not replace required external protocols with an incompatible
+  private binary protocol merely for format preference; exclude optional
+  protocols unless separately approved.
+- External standards that mandate JSON (notably the GLB 2.0 JSON chunk)
+  may use JSON only at the import/export boundary. Validate it there,
+  map required fields into native data, and do not retain it as an
+  internal schema or native persistent representation.
+- Legacy JSON files (including Humanoit project documents) may be read
+  only by a separately approved offline converter; convert necessary
+  state to the native binary schema. Do not add a legacy JSON writer or
+  archive codec to the Numanoit runtime.
+- All binary choices remain subject to the NO COMPRESSION rules above:
+  no codec, entropy compression, lossy quantization or size-only
+  bit-packing.
+
+======================================================================
 2. EVIDENCE AND RESEARCH
 ======================================================================
 
