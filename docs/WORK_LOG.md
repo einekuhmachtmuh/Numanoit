@@ -572,3 +572,40 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - Candidate counts: DIRECTORY 159; SOURCE_CANDIDATE 1,449; TEST_SOURCE_OR_FIXTURE 743; SCRIPT_OR_TOOL 389; DOCUMENTATION_OR_LEGAL 96; ASSET_OR_DATA 136; UI_ENTRY_OR_STYLESHEET 75; BUILD_DEPLOYMENT_OR_MANIFEST 21; STRUCTURED_DATA_OR_MANIFEST_PENDING 25; EMPTY_DIRECTORY_MARKER 4; UNKNOWN_PENDING 0.
 - Updated SOURCE_DECOMPOSITION_PLAN.md, DOCUMENT_MAP.md and WORK_STATUS.md. SD-0 remains in progress until content verification and file-to-feature mapping are complete.
 - No production code, tests, builds, archive conversion, or 7-Zip invocation performed.
+
+
+## 2026-12-29 — Editor / Workspace / Persistence lower-layer trace
+
+### Baseline and source pins
+- Numanoit main baseline before this documentation round: 0846f387dd8ed758ef46d2030ed3136b5be4d1f7; tree bc018491a5e84e545bf87845bfdce4467d68b308.
+- Humanoit source remained pinned to azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4; its main branch still resolved to this commit at the time of verification.
+- The pinned commit is titled "Release Humanoit 1.4.0" (2026-12-27); GitHub's release-by-tag endpoint for 1.4.0 returned NOT_FOUND, so only the commit identity is claimed, not a GitHub Releases entry.
+
+### Source trace
+- Read the four required Numanoit startup documents in mandated order, then followed DOCUMENT_MAP routing to SOURCE_DECOMPOSITION_PLAN, SOURCE_LOWER_LAYER_AUDIT, MHR_SOURCE_TRACE_PLAN, NATIVE_REIMPLEMENTATION_PLAN, TRANSLATE, FILE_FORMAT_DESIGN, IMPLEMENT_PLAN and IMPLEMENT_DETAIL.
+- Traced Humanoit entry dispatch in src/start.js: editor/body/lab/face are separate dynamic entry routes; body/main.js, lab.js and precision/studio.js are not the same Editor lifecycle.
+- Inspected app/editor.js ctx aggregation, bindRuntime/projectWorkspace/editorSession factories, edit checkpoint/drag/commit/abort, frozen snapshots, undo/redo, setup and project save paths.
+- Inspected snapshots.js structural sharing/typed-array equality, reset.js tab-specific restore projection, runtime.js engine/asset cache, models.js engine split, projects.js workspace state, project-autosave.js ticket scheduler, project-recovery.js user-selected legacy recovery and assistant-recovery.js per-tab recovery.
+- Traced persistence layers: storage.js JSON/attachment/archive functions; project-library.js IndexedDB stores; project-file.js validation; project-zip-worker.js worker ZIP operation; legacy-project.js schema normalization; source.js gzip/fingerprint source record; state/binary.js Creator body/face binary cursor.
+- Compared three project backends: browser File System Access + navigator.locks, Companion request adapter, local Vite service at services/projects.mjs. Verified local service path/origin validation, revision/conflict checks, temporary file + lock + rename/link write paths and bounded Windows rename retries.
+- Inspected automation/session.js and automation/files.js boundaries to confirm file operations depend on projectStore and assistant permission/command dispatch.
+
+### Findings
+- Editor is not one class hierarchy: it is a large mutable ctx record with closure-bound controller factories and explicit resource references.
+- Gestures use transaction-like pending checkpoints; drag previews do not each create undo records; commit records only changed snapshots; abort restores the checkpoint. Undo history is capped at 90 and a new edit clears redo.
+- freeze/sameValue implements structural sharing and typed-array-aware comparison; reset operations are projections over selected state domains.
+- Workspace parking preserves document/history/origin/selection context, but does not prove every parked workspace owns a separate renderer or GPU resources.
+- Autosave is a ticket state machine coupled to assistant pairing/link/control/files authorization; timing policy is minimum 3 s, 10 s completion cooldown, 20 s maximum delay, and 500 ms busy retry. This must not be copied as generic autosave semantics without a decision about the Assistant feature.
+- .humanoit uses a ZIP container with project JSON, optional JSON documents, SHA-256-addressed assets and thumbnail. Creator body/face state binary, preset gzip source, skin table and HAI/FRMA/FMR formats are separate data paths.
+- Browser, Companion and local development project stores share an interface but have different permission, identity, locking, version and atomic-write semantics.
+- Added SOURCE_LOWER_LAYER_AUDIT.md §18; registered Application/Editor/Workspace and richer Platform/Storage coverage in SOURCE_DECOMPOSITION_PLAN.md.
+
+### Planning correction
+- MHR_SOURCE_TRACE_PLAN.md previously implied that C kernels could begin after N0/N1 once no MHR download was required. This conflicted with the higher-level global readiness hard gate.
+- Corrected the wording: MHR weights are not a prerequisite for source-independent research, but no production C11/HLSL/Win32/D3D/runtime/build/test implementation may begin before SOURCE_DECOMPOSITION_PLAN.md §8 passes.
+
+### Test/source inspection and limitations
+- Inspected selected tests: app projects/autosave/legacy-project/project-size; platform project-store/web/start-editor; Companion projects; state binary; character-runtime project migration. Tests were not executed.
+- Some tests require local/private Epic character assets. No Humanoit model data, MHR/FMR1 package or private asset was downloaded.
+- Only selected files and ranges were read; no claim of full 3,097-blob content verification or complete caller closure. Hair/Clothing remain INITIAL SAMPLE; App and Platform remain PARTIAL.
+- No Numanoit implementation source, test, build integration, runtime, 7-Zip converter or benchmark was created or run. The global implementation gate remains closed.
