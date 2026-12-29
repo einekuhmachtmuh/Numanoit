@@ -63,6 +63,9 @@ contactLayer(id) 是給 Dynamics contact builder 的窄介面，不等同取得�
 
 committed(fn) 對 save/review/export 類操作會暫時 detach live garment instances，使用 committedBody(ctx) 重建 authored/committed body frame 和 garment layers，無論同步成功或 exception/Promise settle 都 restore 原始 runtime records；這保留 live pins、draft damage、solver buffers。workspace.js 也把 movingDepth、previewSurface、animateGrip、onFrame 分開處理：純 garment pull 可只更新 garment mesh；具 pressure/contact 的活動層會強制完整 stack/body pressure update。這些是 state ownership / scheduling predicates，不是 mesh solver 的幾何數學。
 
+ 
+Motion controller 是另一個由 Editor runtime 持有、但不應併入 garment workspace 的 state domain。已讀取 src/app/editor.js 的初始化片段顯示，active editor 依序建立 clothingWorkspace、dynamics，再建立 motionPlayback(ctx) 並將結果掛到 ctx.motion；project replace/open、tab switch 的已讀片段操作既有 ctx.motion，依條件 stop、projectClip、resume startRoutine，而非把 player/worker runtime 寫入 project snapshot。這些是目前已讀範圍能支持的生命週期結論；editor.js 全檔及全部 async caller 尚未完整讀取，也未升級 inventory。Motion 的 clip source branches、playback task token、preview job、contact analysis、review 與 still/export transaction 詳見 [BODY_RIG_POSE_DYNAMICS.md §17.8.11](BODY_RIG_POSE_DYNAMICS.md)；此處不重複其 solver 和 preview-cache 細節。
+
 ### 18.4 Autosave / recovery 是獨立的狀態機，而且與 Assistant 權限耦合
 
 project-autosave.js 的 queueSave() 只接受具備 .humanoit file、version、folderId，且 active origin 未變、store connected、assistant paired/linked/control/files 權限成立的 ticket。它會先 fingerprint 當前 state 並要求 recovery.ensure(signature)，再排入 pending ticket。schedule/run 管理 deadline、cancel、snapshot、pack、commit 和 failure state。
