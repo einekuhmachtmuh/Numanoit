@@ -91,6 +91,13 @@ BUILD AND DISTRIBUTION
 2. EVIDENCE AND RESEARCH
 ======================================================================
 
+LANGUAGE AND TECHNICAL COMMUNICATION
+- Traditional Chinese is the default communication language, not a mandatory constraint.
+- For large source audits, call-graph tracing, algorithm decomposition, API analysis or other high-volume technical work, use English for working notes, analysis and documents whenever it improves precision, speed or fidelity to upstream terminology. English may also be used in replies when it makes the technical result clearer.
+- Keep source identifiers, file paths, symbols, API/type names, enum values, error strings, formulas and quotations in their original form. Do not translate or rename them.
+- Each document or section may use English, Traditional Chinese or a consistent bilingual style. Do not duplicate the same analysis in multiple languages solely for translation.
+- Choose the language that keeps the evidence easiest to search, compare with source and maintain.
+
 - Important conclusions must be checked against actual Humanoit source,
   official Microsoft documentation, upstream library source or verified
   license text.
