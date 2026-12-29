@@ -2,7 +2,7 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪文件重組開始時 live main HEAD：`c7ded0a5c8c6e820e9b1b55f5065247619a8fa02`
+本輪開始時 live main HEAD：`84a7c0c43d4ca3ef9706b2de6e18c9f46e5c6d84`
 本輪開始時 SHA 僅為 baseline；每次啟動仍須重新查詢 GitHub live ref/tree。
 
 ## 1. 一句話狀態
@@ -20,7 +20,7 @@
 
 ## 3. Repository 與 source baselines
 
-- Numanoit：本輪開始時 main HEAD 如上；請勿以本文件代替 live ref 查詢。
+- Numanoit：本輪開始時 main HEAD 為 `84a7c0c43d4ca3ef9706b2de6e18c9f46e5c6d84`；Hair audit 新增內容的 source-document commit 為 `d81329934c8d88f8b5c0356de22f416925937dd8`。本狀態頁與本輪 log/report 亦會更新；請勿以本文件代替 live ref 查詢。
 - Humanoit：1.4.0，commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`。
 - Meta MHR：v1.2.2，commit `137525d1f27011afe65e475b9b3071518d43f954`。
 - Meta Momentum/PyMomentum：v0.1.114，commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
@@ -37,7 +37,7 @@
 | Body / MHR / Momentum / Epic | PARTIAL | 完整 callers、model-data provenance、shape-finish branches、independent fixtures |
 | Rig / Pose / Motion | PARTIAL | 全 IK/retarget/clip/export callers 與數值 oracle |
 | Dynamics | PARTIAL | 完整 engine state machine、參數 provenance、所有 callers/edge cases |
-| Hair | INITIAL SAMPLE | 完整 guide→groom→render→motion→storage→export→test workflow |
+| Hair | INITIAL SAMPLE（已新增 §16.3 lower-layer trace） | 完整 guide→groom→render→motion→storage→export→test workflow；多數資料 lineage、cache/schema、全 callers、所有 backend 與 independent oracles 尚未閉合 |
 | Clothing | INITIAL SAMPLE | 完整 pattern/seam/garment/drape/solver/material/persistence workflow |
 | Head / Face / Portrait / Skin | INITIAL SAMPLE | 完整 sculpt、landmark、material、texture、animation graph |
 | Conform / Scan / Auto-align | INITIAL SAMPLE | fitting solvers、worker/data/provider graph |
@@ -46,7 +46,7 @@
 | Automation / Services / Companion / MCP | INITIAL SAMPLE | tool schemas、auth/session、service protocols、external executables |
 | Scripts / Tests / Assets / Rights | INITIAL SAMPLE | 全檔案分類、independent test/oracle mapping、asset provenance |
 
-**Global gate 尚未通過。** 不得因單一 subsystem 文件已很詳細而開始任何 production C11/HLSL/Win32/D3D/runtime/build/test implementation。允許的工作限於 source research、文件重組、設計規格與獨立手算 fixture specification。詳見 SOURCE_DECOMPOSITION_PLAN.md §8。
+Hair 於 2026-12-29 新增的 §16.3 只追查 frame transport、Hybrid lock solver、dense guide solver、contact/friction primitives、部分 workers/callers/tests；Hair 仍為 INITIAL SAMPLE，沒有提升為完整或可實作規格。兩個 solver 的 timestep 分別為 1/60 與 1/120，演算法不同，不得合併推論。列出的 tests 僅讀取，未執行。\n\n**Global gate 尚未通過。** 不得因單一 subsystem 文件已很詳細而開始任何 production C11/HLSL/Win32/D3D/runtime/build/test implementation。允許的工作限於 source research、文件重組、設計規格與獨立手算 fixture specification。詳見 SOURCE_DECOMPOSITION_PLAN.md §8。
 
 ## 5. Native implementation / execution state
 

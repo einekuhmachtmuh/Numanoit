@@ -644,3 +644,28 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - 現行入口及文件路由更新為 WORKING_RULES.txt：README.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/FEATURE_SCOPE_OPTIONS.md、docs/NATIVE_REIMPLEMENTATION_PLAN.md。
 - 舊 WORKING_RULES.md 的歷史名稱保留於本工作紀錄的先前 entries；不回寫過往紀錄。
 - 本輪僅修改文件，沒有 C/HLSL/build/test/runtime/assets 變更；沒有執行 build、tests、Windows/D3D runtime、PE audit 或 benchmark。
+
+## 2026-12-29 — Hair frame transport and motion lower-layer trace
+
+### Baselines and source ownership
+- 本輪開始時 Numanoit main HEAD：84a7c0c43d4ca3ef9706b2de6e18c9f46e5c6d84；Humanoit 1.4.0 main 仍指向 pinned commit b802c2a8429c640fa871c23e3491e76a5778f9f4。
+- 依 WORKING_RULES.txt、WORK_PROMPT.txt、DOCUMENT_MAP.md、WORK_STATUS.md 的強制順序啟動；先閱讀 SOURCE_DECOMPOSITION_PLAN、SOURCE_LOWER_LAYER_AUDIT 和 HAIR_CLOTHING_AUDIT 的既有章節，沒有新增重複 specialist file。
+- Humanoit pin 的 release commit message 為 Release Humanoit 1.4.0 (#175)，日期 2026-12-27；live main 與原 pin 相同。
+
+### Source evidence added
+- 更新 docs/source-audit/HAIR_CLOTHING_AUDIT.md §16.3，新增 frame transport scalar/data flow、Hybrid lock solver、dense strand/guide dynamics、contact/friction primitives、caller/lifecycle branches 與 test evidence。
+- 查閱 locks/frames.js、locks/motion.js、locks/motion-contact.js、locks/friction.js、locks/field.js、locks/build.js、locks/live.js、locks/game-clip.js、locks/worker.js、locks/render.js、anime-motion.js、anime-locks.js、hair-studio/index.js、preview.js、dynamics.js、strand-worker.js、strand-preview-worker.js、scalp-field.js、contact.js 等指定 source files。
+- 查閱 lock-frames、lock-motion、lock-friction、strand-only、lock-shape、scalp-field tests；僅讀取，沒有執行。
+- 比對 Three.js r181 Vector3 的 primitive operations；該 source 只用於確認 wrapper 可被攤平為 XYZ scalar data and operations，沒有把 framework source 誤稱為 Numanoit code。
+
+### Findings
+- Hair Hybrid lock path 與 dense guide/strand path 是兩套獨立 solver。Hybrid lock solver lockDt=1/60，使用 parent/leaf sharing、dynamic nodes、torsion/bend/rest-length correction、surface contact/friction、sleep/wake 與 full-state snapshot/restore；dense solver dt=1/120，使用 guide inverse weights、span 1/2/4 distance constraints、four-pass XPBD、scalp/contact projections 與 ellipsoid colliders。
+- previewHair 根據是否有 rig 選擇不同 solver；index.js 也按 Hybrid mode 選擇 solver。Worker/local fallback 對 dense path 共用 simulate，但不能推論 Hybrid 与 dense 數值等價。
+- Frame basis、local/world coordinate transform、arc length/curvature/envelope、roll transport 多數已降到 typed-array loops 和 scalar arithmetic。Three.js Vector3 只在部分 orientation/classification helper 用作 mutable XYZ scratch container。
+- Contact 不只有 centerline test；Hybrid 有 center/rail/chord probes 和 material friction，dense path 有 polar scalp map、3D contact volume、bilinear/trilinear sampling 與 finite-difference projection。
+
+### Limits and work order
+- Hair audit 仍為 INITIAL SAMPLE。尚未閉合全曲線/preset/groom callers、guide/follower/import/author/trim lineage、cluster determinism、cache/session/storage schemas、all worker lifecycles、moving contact provenance、game/portrait/HAI/GLB reader-writer chains、AnyHair WASM and service/license decisions、完整 test matrix 與 independent oracles。
+- 沒有執行任何 test；沒有執行 build、Windows/D3D runtime、PE import audit 或 benchmark。沒有修改 Numanoit production source、HLSL、build、test code 或 assets。
+- 本輪的 Hair evidence expansion 不改變 SD-0 → SD-1 → SD-8 → remaining work packages 的既定順序，也不改變 SOURCE_DECOMPOSITION_PLAN.md §8 global hard gate。SD-0 的 3,097-entry content-verified classification 仍未完成。
+
