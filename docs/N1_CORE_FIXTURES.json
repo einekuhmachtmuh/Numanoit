@@ -351,13 +351,194 @@
         "cross_product_operand_reversal",
         "normalization_by_zero"
       ]
+    },
+    {
+      "id": "POSE-TRANSLATE-15",
+      "operation": "control_frame_joint_translation_with_csr_vertex_delta_and_optional_palette_sync",
+      "inputs": {
+        "parents": [
+          -1,
+          0,
+          0
+        ],
+        "control_frame_indices": [
+          -1,
+          0,
+          1
+        ],
+        "joint_world_rotations_xyzw": [
+          [
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0.7071067811865476,
+            0.7071067811865476
+          ],
+          [
+            0,
+            0,
+            0,
+            1
+          ]
+        ],
+        "initial_joint_positions_xyz": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0
+          ]
+        ],
+        "coordinate_scale": 2,
+        "move_offsets_meters_by_joint": [
+          null,
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0.5,
+            0
+          ]
+        ],
+        "skin_csr": {
+          "row_offsets": [
+            0,
+            2
+          ],
+          "joint_indices": [
+            1,
+            2
+          ],
+          "weights": [
+            0.4,
+            0.6
+          ]
+        },
+        "initial_vertex_positions_xyz": [
+          [
+            1,
+            2,
+            3
+          ]
+        ],
+        "initial_skin_matrix_translation_columns_xyz": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            10,
+            20,
+            30
+          ],
+          [
+            40,
+            50,
+            60
+          ]
+        ]
+      },
+      "expected": {
+        "joint_deltas_xyz": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0.5,
+            0,
+            0
+          ],
+          [
+            0.25,
+            0,
+            0
+          ]
+        ],
+        "updated_joint_positions_xyz": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            1.5,
+            0,
+            0
+          ],
+          [
+            1.25,
+            1,
+            0
+          ]
+        ],
+        "vertex_deltas_xyz": [
+          [
+            0.35,
+            0,
+            0
+          ]
+        ],
+        "updated_vertex_positions_xyz": [
+          [
+            1.35,
+            2,
+            3
+          ]
+        ],
+        "updated_skin_matrix_translation_columns_xyz": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            10.5,
+            20,
+            30
+          ],
+          [
+            40.25,
+            50,
+            60
+          ]
+        ]
+      },
+      "rejects_or_detects": [
+        "using_fk_parent_instead_of_distinct_control_frame",
+        "omitting_inherited_control_frame_delta",
+        "rotating_manual_offset_with_wrong_joint_quaternion",
+        "forgetting_to_divide_meter_offset_by_coordinate_scale",
+        "incorrect_csr_row_weight_or_joint_index",
+        "updating_joints_without_synchronizing_optional_skin_palette_translation"
+      ]
     }
   ],
   "provenance": {
     "source_baselines": {
       "MHR": "facebookresearch/MHR@137525d1f27011afe65e475b9b3071518d43f954",
       "Momentum": "facebookresearch/momentum@d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6",
-      "Humanoit": "azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4"
+      "Humanoit": "azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4",
+      "Three.js": "mrdoob/three.js@r181 (f265b19cceb299184bcc26653ad53452c4349e70)"
     },
     "note": "These are Numanoit-owned arithmetic fixtures. They do not encode MHR model assets and do not claim parity with any trained model."
   }
