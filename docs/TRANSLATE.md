@@ -479,3 +479,29 @@ stage.js 使用 WebGLRenderer、OrbitControls 和 requestAnimationFrame；figure
 外部 C library candidates 的 source pin、license、C language compatibility 與 adoption gates 只在 native implementation plan 的 dependency/source audit 維護；本文件的 package/dependency overview 不把候選項視為已 vendor、build、link 或核准 dependency。
 
 本輪 source inspection 不能替代完整 consumer call graph、C implementation、build/test 或 Windows runtime evidence。沒有已取得且可用的 model data 時，Numanoit 仍只對自有 procedural/synthetic profile 驗證通用算法，不宣稱 MHR real-model parity。
+
+## 15. Humanoit archive / binary payload / compression audit (2026-12-29)
+
+本節紀錄本輪新增的 format-source evidence；schema、compression 結論與 Numanoit proposal 的權威文件為 [FILE_FORMAT_DESIGN.md](FILE_FORMAT_DESIGN.md)。
+
+### 15.1 Tree scope and audit boundary
+
+- Humanoit pinned tree：`b802c2a8429c640fa871c23e3491e76a5778f9f4`；recursive tree 回傳 3,097 entries，未被 API 截斷。代表性目錄包括 `src/app`、`src/clothing`、`src/hair-studio`、`src/motion`、`src/dynamics`、`src/epic`、`src/posing`、`src/rig`、`src/state`、`services`、`scripts`、`tests` 和 `companion`。
+- 本輪完整枚舉 tree 並以 source search 找出 ZIP/gzip/DEFLATE、format/codec 路徑，但只逐檔閱讀任務相關代表性 writer/reader/consumer。這不是逐檔 3,097-entry source audit，也不是完整 call graph。
+- `vite.config.js` 出現 DRACOLoader 和 meshopt decoder prebundle 不能證明 built-in model 或 runtime GLB 實際啟用了該 extension；每個 GLB 的 extension manifest 與真正 consumer 仍待查。
+
+### 15.2 Data representation vs compression
+
+- `src/app/storage.js`：`projectFiles()` 產生 `project.json` 和可選 sidecar JSON，attachment 以 `assets/<sha256>` 保存；`bundle()` 以 `zipSync(files,{level:1})` 封裝，必要時在 Worker 執行。這是 project packaging/portability；Worker 主要避免同步封裝占用 UI thread。
+- `src/platform/project-file.js`：project ZIP reader 驗證 entry path/數目/expanded size、JSON、attachment hashes；目前 wrapper 可見的限制包括 compressed file 上限 256 MB、expanded aggregate 上限 350 MB、最多 256 entries。Numanoit reader 必須自己實作並測試相應安全 contract。
+- `services/character-body/archive.mjs` 的 FRMA v1 是 8-byte magic/JSON-size header、JSON descriptor 和 4-byte aligned little-endian typed-array slices，最後 gzip level 5；`src/epic/archive.js` 反向 gunzip、讀 descriptor 並建立 typed views。這是 binary layout + compression 的實例，不是 Numanoit 可直接採用的 model payload。
+- `src/body/archive.js` + `scripts/body/pack.py` 是舊 FMR1 body package reader/writer，屬既有規則排除的 private model path；只作歷史格式研究，不是 Numanoit target。
+- `src/state/binary.js` 是有 magic/version 和 little-endian typed numeric fields 的 binary serialization，不使用通用 compression；`src/hair-studio/import.js` 的 HAI1–HAI5 亦是 arrays/layout serialization。
+- `src/hair-studio/locks/codec.js` 的 L1 是帶 stationary/alias/active-mask 的 per-key Int16 codec，source 明確說不得把 quantized cache state 回饋 physics；其 source 註記 position error < 0.015 mm。
+- `src/dynamics/cache.js` 對每個 frame 使用 Int16 root-relative position quantization、Float32 joints/rotations、optional Uint8 refinement mask，再以獨立 DEFLATE block 保存。這是 bake/cache path，不是 authoritative solver-state format。
+- `src/posing/decode-solver.js` 將 Base64 text 還原為 gzip payload 再讀 Uint16/Float32 arrays；是否應直接換成 binary resource，仍待找完整 generator/consumer。
+- `src/clothing/stocking-pack.js` 讀取 skip/count/data spans；writer 和 run distribution 尚未完整 trace。
+
+### 15.3 Native migration consequence
+
+格式優化應先刪除 schema redundancy：避免 JSON number arrays/Base64 包裝 large numeric data、deduplicate immutable assets、採明確 typed arrays/SoA/CSR、選擇足夠的 index widths、分開 authoritative state 與 derived cache，最後才對仍有 byte-level redundancy 的 blocks 做 compression。已壓縮 image/model/archive entries 預設不再壓縮。完整設計與 Blender-facing GLB profile 見 [FILE_FORMAT_DESIGN.md](FILE_FORMAT_DESIGN.md)。
