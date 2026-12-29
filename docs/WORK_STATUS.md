@@ -2,8 +2,8 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 main HEAD：c180c504ee817b201ecaa042c71c2f32d104e4db；本狀態更新前 main HEAD：d35487444c38cde4282f08fc0a274b0696425c7a。本檔更新後仍須以 GitHub 實際 branch ref 為準。
-目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 已確立；上游 primitive trace 已深入至資料表示與實際 loop；N1.1 manifest 已規格化，Q-ABI/Q-ROT/TRS/CSR/LBS/NRM 六項 machine-readable vectors 已寫入且獨立核算，但尚未對 Numanoit implementation 執行；其餘 fixture 與 tolerance calibration 待完成；Humanoit consumer inventory 仍 PARTIAL；native plan 已加入 wrapper-to-data/kernel decomposition；Numanoit C/HLSL/native implementation 尚未開始。**
+本輪開始時 live main HEAD：516f5d7fa145bd6a0a2a676223bd6d82680480b8；本狀態更新前 main HEAD：85d25e621672d47e4c186d861ff56c9001db6c12。本檔更新後仍以 GitHub 實際 branch ref/read-back 為準。
+目前狀態：**Option B 已核准；no-MHR-asset source algorithm reimplementation 已確立；MHR/Momentum/Humanoit source 已追至主要資料表示與 primitive loop；Humanoit shared translatePose 已拆成 scalar operations，並確認 controlFrame 與 FK parents 必須分開；N1.1 已有七項 machine-readable vectors（新增 POSE-TRANSLATE-15），expected values 已獨立核算但尚未對 Numanoit implementation 執行；其餘 fixtures、executable oracle/test harness 與 tolerance calibration 待完成；Humanoit consumer inventory 仍 PARTIAL；animation/GLTF object graph 已分類為後續 adapter；Numanoit C/HLSL/native implementation 尚未開始。**
 
 ## 1. Repository baseline
 
@@ -28,6 +28,7 @@
 - Meta MHR v1.2.2：137525d1f27011afe65e475b9b3071518d43f954。
 - Meta Momentum/PyMomentum v0.1.114：d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6。
 - Humanoit 1.4.0：b802c2a8429c640fa871c23e3491e76a5778f9f4。
+- Three.js r181：f265b19cceb299184bcc26653ad53452c4349e70（本輪用於追查 Quaternion/Vector3 scalar primitives）。
 - 以上只代表本輪已讀 source 的固定查核點，不宣稱為最新 upstream；下一輪 source investigation 應重新核對版本。
 
 ## 4. 已查證的 source paths（仍非完整 audit）
@@ -50,7 +51,8 @@
 - FMR1 archive.js / scripts/body/pack.py 是 Humanoit legacy package loader/converter，只作歷史資料 layout evidence；不屬 Numanoit target。
 - Pose/translation：src/body/pose-data.js、scripts/body/poses.py、src/posing/translate.js。
 - Additional consumers：src/app/auto-align/features.js（joint/landmark mapping）、src/app/overlay.js（skeleton overlay）、src/app/control-regions.js（region controls）、src/studio/fabric.js / figure.js（surface/material data）、src/dynamics/body-momentum.js（Humanoit body-link force/moment/work calculation）。
-- src/posing/translate.js 是 parent-frame delta propagation 的獨立 kernel，由 src/body/index.js 與 src/epic/stance.js 呼叫；optional skin.offsets 是此 helper 的 interface，不代表 body/rig.js LBS 使用 CSR。src/app/measurement-report.js 消費 landmarks/keypoints；src/studio/rig-export.js::skinSurface 的 4-weight arrays 是 GLTF/export only；src/dynamics/body-momentum.js 是 Humanoit 自己的 body-link mechanics，不是 Meta Momentum solver。
+- src/posing/translate.js 是獨立 additive pose-edit kernel，由 src/body/index.js 與 src/epic/stance.js 直接呼叫；Three.js r181 Quaternion/Vector3 可攤成 scalar norm、cross product 與 vector rotation。controlFrame(data,i)=segmentDrivers[i]??parents[i]，所以 native profile 必須將 FK parents[] 和 control_frame_indices[] 分開保存；optional skin.offsets 是此 helper 的 CSR interface，不代表 body/rig.js LBS 使用 CSR。它只更新 joints、optional palette translation columns 和已 skinned positions，不重做 FK/LBS。
+- src/rig/body-tracks.js 的 setBodyPose/trackTable/resetAssembly 與 src/studio/rig-export.js 的 posedRig/skinSurface 屬 animation/GLTF adapters；其 Three Bone/Skeleton/AnimationClip object graph 不屬 CPU body solver。src/app/measurement-report.js 消費 landmarks/keypoints；src/dynamics/body-momentum.js 是 Humanoit 自己的 body-link mechanics，不是 Meta Momentum solver。
 - scripts/body/poses.py 是離線 SciPy least-squares pose fitting，不是 runtime dependency。
 - services/character-head、character-dna、character-body 和 Epic engine 是獨立 data/engine paths；不能依 virtualenv 名稱或 Momentum 字串將它們歸類成 MHR solver。
 
@@ -64,9 +66,9 @@
 
 **P0 — N0/N1：finish consumer inventory and executable convention fixtures**
 
-1. 依 NATIVE_REIMPLEMENTATION_PLAN.md §7 N1.1，六項 starter vectors Q-ABI/Q-ROT/TRS/CSR/LBS/NRM 已寫入 docs/N1_CORE_FIXTURES.json 並獨立核算；接著補齊 Q-NORM、FK、CSR-ORDER、MORPH、LBS-EDGE、SPACE、PREC vectors，再建立 executable tests。
+1. 依 NATIVE_REIMPLEMENTATION_PLAN.md §7 N1.1，七項 starter vectors Q-ABI/Q-ROT/TRS/CSR/LBS/NRM/POSE-TRANSLATE 已寫入 docs/N1_CORE_FIXTURES.json 並獨立核算；接著補齊 Q-NORM、FK、CSR-ORDER、MORPH、LBS-EDGE、SPACE、PREC vectors，再建立 executable scalar oracle/tests。
 2. 為 root、multiple roots、parent index permutations、topological and level-wise FK schedules、invalid parent/cycle 建立小 skeleton fixtures。
-3. 分別測試 MHR Torch、Momentum applySSD、Humanoit fixed-8 body LBS、Humanoit translatePose optional CSR helper：active rows、zero gaps、threshold boundary、non-normalized weights、out-of-range joint index、ragged rows。Ragged LBS 是 Numanoit native core contract，不可誤稱 Humanoit body rig 已支援；machine-readable starter vectors 不是 executable tests。
+3. 分別測試 MHR Torch、Momentum applySSD、Humanoit fixed-8 body LBS、Humanoit translatePose 的 CSR/fixed-8 兩條分支：active rows、zero gaps、threshold boundary、non-normalized weights、out-of-range joint index、ragged rows；pose translation 另測 FK parent 與 control frame 不同、nested delta、scale conversion 和 optional palette synchronization。Ragged LBS 是 Numanoit native core contract，不可誤稱 Humanoit body rig 已支援；machine-readable starter vectors 不是 executable tests。
 4. 補上 precision/accumulation order、inverse-bind palette、normal transformation 和 coordinate/unit fixtures；source comments 與程式不一致之處不得以註解作為唯一依據。
 5. 持續沿所有 downstream consumers 補全 entry points、indirect callers、UI feature mapping、engine branches、inputs/outputs 和 REIMPLEMENT / NATIVE UI REPLACEMENT / OPTIONAL / EXCLUDE classification。
 6. 完成後才凍結 native joint/FK API 和 profile data contract，進入 N2 scalar/math kernels。Win32 shell、D3D11.1 static renderer 與 C mesh foundation 可按獨立依賴平行準備。
@@ -75,8 +77,8 @@
 
 - Option B：已核准並記錄。
 - No-MHR-asset native direction：已固定；MHR assets、NPZ/FBX/FMR1 parser/packer 不是 implementation gate。
-- MHR/Momentum upstream source inspection：PARTIAL；已直接讀 primitive headers/implementation，精確定位 joint_state.cpp inline comment error；已分開 Humanoit fixed-8 body LBS、translatePose optional CSR helper 和 4-weight export adapter。N1.1 六項 machine-readable starter vectors 已寫入並核算，但尚未對實作執行。
-- Humanoit downstream consumer inventory：PARTIAL；已確認 Body 與 Epic 共用 translatePose helper，仍未閉合全 repository call graph、所有 feature/UI consumers、garment/hair bridges、Epic/DNA branches 和 project persistence dependencies。
+- MHR/Momentum upstream source inspection：PARTIAL；已直接讀 primitive headers/implementation，精確定位 joint_state.cpp inline comment error；已分開 Humanoit fixed-8 body LBS、translatePose optional CSR helper 和 4-weight export adapter。Three.js r181 quaternion normalization/vector rotation 已下沉到 scalar equations；control-frame mapping 與 FK parent 已明確分開。N1.1 七項 machine-readable vectors（含 POSE-TRANSLATE-15）已寫入並核算，但尚未對實作執行。
+- Humanoit downstream consumer inventory：PARTIAL；已確認 Body 與 Epic 共用 translatePose helper，補查 controlFrame consumers、animation/GLTF adapter boundary；仍未閉合全 repository call graph、所有 feature/UI consumers、garment/hair bridges、Epic/DNA/IK/conform branches 和 project persistence dependencies。
 - Numanoit C/HLSL/build/test implementation：NOT STARTED；NATIVE_REIMPLEMENTATION_PLAN.md §4.3 是 source wrapper 拆解規劃，不是實作；N1_CORE_FIXTURES.json 是 machine-readable specification，不是 executable test source。
 - MHR real-model vertex/visual parity：在 no-asset route 下 OUT OF SCOPE。
 - 本輪沒有執行 UCRT64 build、C tests、Windows/D3D11 runtime、PE audit 或 benchmark；沒有下載 MHR bundles、加入 model assets 或新增 runtime dependency。
