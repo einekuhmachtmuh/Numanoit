@@ -395,16 +395,16 @@ bodyMomentum.js 是 Humanoit 的獨立 whole-body mechanics implementation；它
 - `skin.offsets` 若存在，為 variable-length CSR row offsets；若不存在，source fallback 到 fixed 8 slots，遇 `weight <= 1e-5` 即停止。CSR branch 不使用這個 threshold。
 - `skinMatrices` 是 optional input/output；沒有提供時只更新 joints 與 positions。
 
-令 (c_i) 為 control-frame index，(o_i) 為 joint i 的 optional manual offset，(q_{c_i}) 為 control frame 的 world quaternion。忽略 source 的浮點 round-off 後，source operation 可拆成：
+令 \(c_i\) 為 control-frame index，\(o_i\) 為 joint i 的 optional manual offset，\(q_{c_i}\) 為 control frame 的 world quaternion。忽略 source 的浮點 round-off 後，source operation 可拆成：
 
-1. (u_i := o_i / scale)；未提供 offset 時 (u_i := (0,0,0))。
-2. 若 (c_i \ge 0) 且 (c_i \ne i)，以 normalized (q_{c_i}) 將 (u_i) 做 active quaternion vector rotation；否則不做這次 rotation。
-3. (d_i := u_i + d_{c_i})（(c_i \ge 0) 時）；root/control-frame sentinel 時 (d_i := u_i)。
-4. (joint_i := joint_i + d_i)。
-5. 若 skin palette 存在，對 3×4 row-major matrix 的 translation column 加上 (d_i)：array index 為 (12i+3)、(12i+7)、(12i+11)。
-6. 每個 vertex v 的 displacement 為其 influence row 的 (sum_k weight_k d_{jointIndex_k})，再加到既有 skinned position。這不是重新執行 (sum w_k(M_k p)) 的 LBS。
+1. \(u_i := o_i / scale\)；未提供 offset 時 \(u_i := (0,0,0)\)。
+2. 若 \(c_i \ge 0\) 且 \(c_i \ne i\)，以 normalized \(q_{c_i}\) 將 \(u_i\) 做 active quaternion vector rotation；否則不做這次 rotation。
+3. \(d_i := u_i + d_{c_i}\)（(c_i \ge 0) 時）；root/control-frame sentinel 時 \(d_i := u_i\)。
+4. \(joint_i := joint_i + d_i\)。
+5. 若 skin palette 存在，對 3×4 row-major matrix 的 translation column 加上 \(d_i\)：array index 為 \(12i+3\)、\(12i+7\)、\(12i+11\)。
+6. 每個 vertex v 的 displacement 為其 influence row 的 \(\sum_k weight_k d_{jointIndex_k}\)，再加到既有 skinned position。這不是重新執行 \(\sum w_k(M_k p)\) 的 LBS。
 
-這裡的 Three.js class operation 可直接攤平。r181 的 `Quaternion.normalize()` 計算四分量 Euclidean norm；norm 為零時將 quaternion 設成 identity，否則除以 norm。其 `Vector3.applyQuaternion(q)` 假設 q 是 unit quaternion，先算 (t=2(q_{xyz}\times v))，再算 (v' = v + q_w t + q_{xyz}\times t)。因此 `translatePose` 不需要 C 中的 Quaternion/Vector3 object、method dispatch 或 heap allocation；只需固定 xyzw scalar expressions 和三個暫存 scalar。注意：Humanoit `body/rig.js::mulQ` 對 zero-norm product 沒有相同的 identity fallback；該行為不得跨 kernel 混同。Numanoit 的 zero/non-finite quaternion policy 仍由 Q-NORM-03 決定。
+這裡的 Three.js class operation 可直接攤平。r181 的 `Quaternion.normalize()` 計算四分量 Euclidean norm；norm 為零時將 quaternion 設成 identity，否則除以 norm。其 `Vector3.applyQuaternion(q)` 假設 q 是 unit quaternion，先算 \(t=2(q_{xyz}\times v)\)，再算 \(v' = v + q_w t + q_{xyz}\times t\)。因此 `translatePose` 不需要 C 中的 Quaternion/Vector3 object、method dispatch 或 heap allocation；只需固定 xyzw scalar expressions 和三個暫存 scalar。注意：Humanoit `body/rig.js::mulQ` 對 zero-norm product 沒有相同的 identity fallback；該行為不得跨 kernel 混同。Numanoit 的 zero/non-finite quaternion policy 仍由 Q-NORM-03 決定。
 
 可驗證的 direct runtime call sites：
 - `src/body/index.js` 在 pose skinning 和 floor/bounds 計算後呼叫 `translatePose`，再進入 `finish()`；因此手動 translation 不是 FK 或 LBS 的輸入階段。
