@@ -1680,3 +1680,83 @@ Continue SD-0 bounded batches and verify all remaining 2,575 Humanoit blobs; pri
 ### Next
 
 依 SOURCE_DECOMPOSITION_PLAN.md §6，不跳過 SD-0：續作 bounded inventory batches，逐檔 full read / SHA-size reconciliation / semantic role / producer-caller-consumer-test-rights mapping。其後閉合 SD-1 event/callback/async races，再完成 SD-8 schema writer/reader/migration；進入 SD-3 後，先續追 AnyHair precision_edits.cpp / precision_postpass.cpp remaining branches，再依 Hair graph 完成剩餘 Humanoit callers/shaders/persistence、tests 和 independent oracles。只有 §8 全部條件通過後才能開始 production implementation。
+
+
+
+# 2026-12-29 — AnyHair precision edits、RootedRefinement 與 D3D11/HLSL 下層追蹤
+
+## 起始狀態與 pinned sources
+
+- 本次續查開始時 Numanoit `main` HEAD：`c8ce4fd2969c8a33e9e1bb7f46faa9dd7f35e871`；此 SHA 與前一批次的 task-start baseline `e526c4ecb3e7b7925aeedf3675e13ab1c8d8a90d` 不同。續查開始時 main 已前進 9 commits；比較結果為 ahead 9 / behind 0，差異均為文件。
+- 依 `WORKING_RULES.txt`、`docs/WORK_PROMPT.txt`、`docs/DOCUMENT_MAP.md`、`docs/WORK_STATUS.md` 的既定順序重新啟動；先搜尋既有 Hair specialist audit，將新發現寫回 `docs/source-audit/HAIR_CLOTHING_AUDIT.md`，沒有新增重複的 specialist 文件。
+- Humanoit 仍固定於 `azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4`；本次新增的 upstream native research 固定於 `baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f`。AnyHair upstream source 不計入 Humanoit inventory。
+
+## Source trace completed
+
+### RootedRefinement and postpass
+
+完整讀取 pinned `native/src/precision_postpass.cpp`（2,996 lines / 162,194 bytes），補足先前 selected-range coverage。由 `c_api.cpp::refine_draft()` 核對 stage caller 和順序：
+
+```text
+synthesize_clumps
+  -> open_ahoge_tips
+  -> snap_bang_rim
+  -> bridge_crown_gaps
+  -> root_groom
+  -> shaft radius ceiling
+  -> refine_rooted_curves
+       -> fit_and_comb
+       -> recover_siblings
+       -> refine_silhouettes
+       -> resolve_sampling
+       -> reseat_and_pack
+       -> clear_and_compact
+```
+
+另確認 strips branch 不走普通 mesh 的整套 postpass：`refine_rooted_curves()` 在 `a.strips` 非空時只執行 `clear_and_compact()` 後返回。
+
+逐 stage 拆出 RootedRefinement data ownership、192-curve fitting batches、guide reference/CrownFlow、四輪 coupled comb、same-lock/component sibling recovery、silhouette/tube constraints、sampling fault repair 和 donor index 的動態更新、rear/crown seam reseat、point arena repack、explicit scalp/head launch validation、blocked row rejection，以及 guide/lock/point-offset remapping。
+
+### Precision edits
+
+完整讀取 pinned `native/src/precision_edits.cpp`（2,139 lines / 108,769 bytes），對所有 in-file function bodies 作語義檢查。覆蓋 bang rim PCHIP-like Hermite spline / trim-extend search、ahoge return opening、CrownContinuations spatial hash/top-8 graft handoff、crown gap triangle-area/occupancy weighting 與 flow-guided generation，以及 unsupported return、folded tip、distal hook/retrace、sparse peer return、crest rounding/fairing 等 terminal repairs。把 `CrownContinuations` class 內部狀態拆成 cell buckets、downstream entries、candidate score、handoff controls 和 per-segment validation，而不是照搬 class。
+
+### D3D11 / HLSL backend
+
+完整讀取 pinned `gpu_surface_accel.hpp`（80 lines）與 `gpu_surface_accel_d3d11.cpp`（1,549 lines / 58,387 bytes），包括 embedded HLSL 和 host path：
+
+- BVH4 immutable SRV upload、exterior/cavity triangle buffers、constant-buffer packing、structured input/output buffers、UAV 與 staging buffers。
+- `CS_NearestExteriorBatch` BVH4 query traversal；`CS_FitEnvelopeResident` 每 curve 一個 32-thread group、shared-memory controls、surface correction、tangent projection、chord clamps、cavity/part tests、geometry result flags。
+- D3D11 device / immediate context creation、dynamic DLL loading、HLSL CS 5.0 runtime compile、FNV-1a source/entry/flags DXBC cache、Dispatch、Map/Unmap、staging readback、SRV/UAV/shader unbind、COM Release ownership 與 CPU fallback。
+- `needs_cpu` / `valid_geom` 等 flags 的含義，以及 shader 要求 CPU double-ray test 時回退至 `fit_envelope`。GPU path 與 CPU path 操作順序不同；相同閾值不能當作 numerical parity 證明。
+- AnyHair backend 自行建立 D3D11 device/immediate context，並以 process-wide mutex 序列化；Numanoit 規則要求 immediate-context 由 renderer owner thread 操作，因此這個 host ownership model 不可直接移植。
+
+### Test evidence and limits
+
+- 讀取 `tests/test_v010_unified_cpp.py`、`tests/test_front_auto_bvh4.py`、`tests/test_groom_contracts.py` 的代表性 ranges，核對 output-level scalp pin/contact/sampling/BVH4/ABI contracts。
+- 在已檢查的 test ranges 中沒有找到專用 CPU-vs-D3D11 envelope parity test 或 HLSL intermediate-state readback oracle。這不代表全 upstream test tree 已全部審查。
+- 所有 test source 僅閱讀，沒有執行任何 tests；沒有 build、runtime、GPU readback、benchmark 或 parity run。
+- 沒有讀取新的 Humanoit blobs，沒有更動 `SOURCE_FILE_INVENTORY.csv`；其狀態維持 427/2,938 CONTENT_VERIFIED、2,511 NOT_READ_IN_CENSUS、159/159 directories TREE_TYPE_VERIFIED。
+
+## Documents updated
+
+- `docs/source-audit/HAIR_CLOTHING_AUDIT.md`：新增 §16.5.9.9（RootedRefinement all stages / D3D11 backend）及 §16.5.10.7（precision edits full function semantics）；同步修正相關 source semantic coverage 說明。Commit：`11b1a7efbcc475a7c1dc7d8e7556192cb7f1bc7f`。
+- `docs/SOURCE_DECOMPOSITION_PLAN.md`：同步 427/2,938、2,511 uninspected，更新 Hair coverage 和 remaining closure。Commit：`121f4fae294d77ef6eac139088e82388b3a2233b`。
+- `docs/SOURCE_LOWER_LAYER_AUDIT.md`：更新 §16 route 與 Hair status。Commit：`4846c7904cceaf69604e2bfd6b86191375dc78f0`。
+- `docs/WORK_STATUS.md`：記錄本次續查 live HEAD、source coverage、remaining work 和 gate；Commit：`d5f00f1c045891829d753f6834eb70131644beda`。
+- `docs/WORK_LOG.md`：記錄本批 pinned source、semantic coverage、test limits 和後續工作。
+- `docs/LAST_WORK_REPORT.md`：更新為本批交接報告。
+
+## Remaining work / gate
+
+- Humanoit SD-0 仍有 2,511/2,938 blobs 未完成內容核查；本批 AnyHair upstream research 不計入 Humanoit inventory，不能減少此缺口。
+- Hair remains PARTIAL：`precision_edits.cpp` 和 `precision_postpass.cpp` 的 in-file bodies 已逐項語義檢查，但外部 helper/caller、`geodesic_and_clumps.cpp`、`strand_rooting.cpp`、`strand_root_fitting.cpp`、`facial_hair.cpp`、C/WASM/Cards consumers、SIMD/scalar parity、thread/allocation/error/overflow/resource lifetime 仍未閉合。
+- Humanoit Hair 的所有 panels/edit operations、portrait/game/export、persistent schema readers/writers/migrations、shader/material/pass/D3D transfer、worker/session failure/late-result 和獨立幾何/外觀/GPU oracles 仍待研究。
+- 沒有修改 Humanoit source，沒有建立 Numanoit production C11/HLSL/Win32/D3D/runtime/build/test code；`SOURCE_DECOMPOSITION_PLAN.md §8` global gate 仍 CLOSED。
+
+## Next order
+
+1. 依 `SOURCE_DECOMPOSITION_PLAN.md §6` 優先繼續 SD-0 bounded batches，完成 Humanoit 剩餘 2,511 blobs 的實際內容、semantic role、feature/caller/test/asset/license mapping。
+2. 依序完成 SD-1 async/event/callback and failure paths，以及 SD-8 format writers/readers/migrations。
+3. 後續 Hair work 先依 upstream call graph 閉合 `geodesic_and_clumps.cpp`、`strand_rooting.cpp`、`strand_root_fitting.cpp`、`facial_hair.cpp` 和所有 direct/indirect API consumers；再補獨立 numeric/GPU oracles。
+4. 只有 SD-0～SD-11 及 §8 的 readiness evidence 全部通過後，才開始 Numanoit production implementation。
