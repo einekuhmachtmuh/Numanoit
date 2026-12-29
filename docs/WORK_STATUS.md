@@ -100,7 +100,7 @@ NeDO／cloth 已確認是兩條 backend：/api/clothing/nedo/garment 的 sewn-pa
 
 - 本次續查起點 Numanoit main：`c8ce4fd2969c8a33e9e1bb7f46faa9dd7f35e871`；Humanoit source pin 未變；AnyHair native source 固定於 `baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f`。
 - 已完成 `precision_edits.cpp` 全部 in-file function bodies 與 `precision_postpass.cpp` 六個 RootedRefinement stages 的 source-level semantic review；新增 §16.5.10.7、§16.5.9.9。另完整讀取 `gpu_surface_accel.hpp` / `gpu_surface_accel_d3d11.cpp`，追到 HLSL、BVH4 upload、D3D11 resources、dispatch/readback、fallback 與 COM ownership。
-- 測試 source 僅讀取，未執行；沒有執行 build、runtime、GPU readback、benchmark 或 CPU/GPU parity。沒有新增 Humanoit inventory rows，故仍為 446/2,938 verified、2,492 uninspected、159/159 directories verified。
+- 測試 source 僅讀取，未執行；沒有執行 build、runtime、GPU readback、benchmark 或 CPU/GPU parity。沒有新增 Humanoit inventory rows，故當時仍為 427/2,938 verified、2,511 uninspected、159/159 directories verified。
 - 沒有修改 Humanoit source，沒有建立 Numanoit production C11/HLSL/Win32/D3D/runtime/build/test implementation；SOURCE_DECOMPOSITION_PLAN.md §8 仍 CLOSED。AnyHair D3D11 backend 自行建立 immediate context 並以 mutex 保護，與 Numanoit renderer-owner-thread 規則不同，不得直接照搬。
 
 
