@@ -1470,7 +1470,7 @@ locks/render.js::hybridHair 是 Three adapter/resource owner：建立 Group、�
 
 #### 16.5.11.10 Exact pinned source and test blobs
 
-以下每個瀏覽連結都固定到同一個 Humanoit 1.4.0 commit；SHA 欄是本輪 fetch_file 回傳並與 Numanoit inventory 核對的 Git blob SHA。已讀 source 不等於整個 repository 已完成 inventory。
+以下每個瀏覽連結都固定到同一個 Humanoit 1.4.0 commit；SHA 欄為該 commit 下的 Git blob identity，與 source fetch 結果及 Numanoit inventory 對照。這些列中部分在先前批次已完成內容驗證，本輪只把仍未驗證的 18 列提升為 CONTENT_VERIFIED。已讀 source 不等於整個 repository 已完成 inventory。
 
 | Pinned source path | Git blob SHA | Source |
 |---|---|---|
