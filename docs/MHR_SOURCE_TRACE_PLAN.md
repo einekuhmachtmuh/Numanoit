@@ -10,7 +10,7 @@
 - 下載 MHR common / LOD bundles、raw assets.zip、FBX 或其他模型資料。
 - 在 Numanoit 內建立 MHR archive、NPZ 或 FMR1 loader/packer。
 - 將 MHR real-asset parity 設成 native solver contract freeze 前提。
-- 因缺少 MHR model weights 而延後不依賴它們的 C/Win32/D3D implementation。
+- 把 MHR model weights 設為 source-independent C/Win32/D3D 工作的前置條件。MHR assets 本身不應阻止日後不依賴該資料的工作；但 Numanoit 另受全 repository global gate 約束：Humanoit 全 repository audit 通過前，任何 production C11/HLSL/Win32/D3D/runtime/build/test implementation 均不得開始，詳見 SOURCE_DECOMPOSITION_PLAN.md §8。
 
 這些資料可說明原模型的具體數值，但本專案目前採用「source algorithm reimplementation + self-owned model profile」路線。
 
@@ -200,4 +200,4 @@ Synthetic tests 只能證明 kernel contract 和內部 consistency，不是 MHR 
 | FMR1 parser/packer | NOT PART OF PLAN |
 | MHR real-asset numerical/visual parity | OUT OF SCOPE under current no-asset direction |
 
-下一步按 N0/N1 執行：完成 consumers inventory、逐函式核對 source operation semantics，建立 rotation/FK/skin hand-calculated fixtures；之後依 NATIVE_REIMPLEMENTATION_PLAN.md 開始 C kernels，不等待任何 MHR download。
+下一步按 N0/N1 執行：完成 consumers inventory、逐函式核對 source operation semantics，建立 rotation/FK/skin hand-calculated fixtures。只有在 SOURCE_DECOMPOSITION_PLAN.md §8 global gate 通過後，才依 NATIVE_REIMPLEMENTATION_PLAN.md 的 N0–N8 gate 開始 C kernels；不等待任何 MHR download。
