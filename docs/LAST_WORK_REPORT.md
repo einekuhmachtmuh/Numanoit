@@ -99,7 +99,7 @@ All test files were read but not executed. No passing test result is claimed.
 
 ## Documentation and inventory updates
 
-- Inventory update: 29 rows promoted overall this round (26 source blobs and five tests across the main and follow-up reads; the preview outfit/store pair was added after the first count), ending at 210/2,938 CONTENT_VERIFIED; 2,728 remain NOT_READ_IN_CENSUS.
+- Inventory update: 31 rows promoted overall this round (26 source blobs and five tests across the main and follow-up reads; the preview outfit/store pair was added after the first count), ending at 210/2,938 CONTENT_VERIFIED; 2,728 remain NOT_READ_IN_CENSUS.
 - BODY_RIG_POSE_DYNAMICS.md §§17.8.9–17.8.10 now contains pressure/local-load kernels, caller/workflow modes and preview input/cache boundary.
 - APP_WORKSPACE_PERSISTENCE.md §§18.3 and 18.8 now records live garment runtime ownership, contactLayer gating, committed detach/restore and related test-source evidence.
 - HAIR_CLOTHING_AUDIT.md §16.2 now records prepareContacts descriptors, direct consumers, live versus committed sources and the Body specialist cross-reference.
