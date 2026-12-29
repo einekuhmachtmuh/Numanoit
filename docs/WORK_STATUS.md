@@ -20,7 +20,7 @@
 
 ## 3. Repository 與 source baselines
 
-- Numanoit：本輪開始時 main HEAD 為 `5d41d5e1ebb99c93054655fb21461284bf3e75ac`。本輪已提交 inventory `d8a9041170bc0c3b50bdc36e1ccf1fe0dc1eb573`、Body/Rig audit `a4020ff745f94cbf5069a69b183538e4e7c75e3a`、Hair/Clothing BVH+grip audit `b327af12cfea3e3d44efab308b2b80b038a2f7fd`、格式修正 `807d13d59eee9f9d91571f11ceaaa2277ba127d2` 與 SD-0 plan `9ebabfc3f6cb9cd4734649a2b2d667249e402ca6`。本狀態頁、log、handoff 會接續更新；啟動時和更新後均須以 live ref 為準。
+- Numanoit：本輪開始時 main HEAD 為 `5d41d5e1ebb99c93054655fb21461284bf3e75ac`。本輪已提交 inventory `d8a9041170bc0c3b50bdc36e1ccf1fe0dc1eb573`、Body/Rig audit `a4020ff745f94cbf5069a69b183538e4e7c75e3a`、Hair/Clothing BVH+grip audit `b327af12cfea3e3d44efab308b2b80b038a2f7fd`、格式修正 `807d13d59eee9f9d91571f11ceaaa2277ba127d2`、SD-0 plan `9ebabfc3f6cb9cd4734649a2b2d667249e402ca6`、Work log `df5a96544346933c20130541db89962944f41e7c` 與 handoff `362d58808bf5de6fafcdf9ce761bb5cfedad08f0`。本狀態頁亦已同步；啟動時和更新後均須以 live ref 為準。
 - Humanoit：1.4.0，commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`；本輪重新查詢 live main，仍指向同一 commit，未發生 source-pin drift。
 - Original NeDO：`zhojyu/nedo@ef77a7c9738d705e24c7d5644e4ef968ea6f485a`；NeDO-Blender：`Ni-zav/nedo-blender@50feb2ca5fa6e9c20010ca0a78c32f7b3c757720`；NeDO-Metal：`eDeveloperOZ/NeDO-Metal@6322482fb651c9f0c5016c982587b8d3acc442a2`（Humanoit setup pins）。
 - Meta MHR：v1.2.2，commit `137525d1f27011afe65e475b9b3071518d43f954`。
