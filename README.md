@@ -8,7 +8,7 @@ Numanoit 是將 [Humanoit](https://github.com/azakhary/humanoit) 的核准功能
 
 每次工作依序讀取：
 
-1. [WORKING_RULES.md](WORKING_RULES.md) — 強制工程與證據規則。
+1. [WORKING_RULES.txt](WORKING_RULES.txt) — 強制工程與證據規則。
 2. [WORK_PROMPT.txt](docs/WORK_PROMPT.txt) — 工作啟動、查找既有分析、執行和驗證程序。
 3. [DOCUMENT_MAP.md](docs/DOCUMENT_MAP.md) — 文件 owner、權威邊界與任務選讀路由。
 4. [WORK_STATUS.md](docs/WORK_STATUS.md) — 最新可核實狀態和下一步。
