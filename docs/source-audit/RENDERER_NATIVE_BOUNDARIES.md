@@ -132,7 +132,7 @@ No golden output, timing or performance number is asserted until tests are creat
 - Whether Option B's first Body/Face milestone uses Momentum as the only initial engine or must also load Epic-format projects remains a separate scope/compatibility decision. This audit recommends Momentum as the first algorithm source, not a claim of Epic parity.
 - Numanoit does not directly import/export .humanoit. If legacy conversion is later explicitly approved, it will be a separate offline script using user-installed 7-Zip for standard ZIP extraction and a separate schema converter; no direct ZIP reader belongs in the editor.
 - Legacy converter coverage (supported .humanoit schema versions, sidecars, attachments and migration) remains an optional, separate decision; it is not a Numanoit ZIP/DEFLATE implementation requirement.
-- yyjson/cgltf are inspected, unapproved candidates; zlib was considered historically but is now explicitly rejected by the no-compression policy.
+- yyjson is rejected by the native JSON prohibition; cgltf remains an unapproved candidate for the GLB interoperability boundary only; zlib is explicitly rejected by the no-compression policy.
 - Three.js GLSL pass inventory is incomplete; the composite fabric shader and feature materials require separate passes and ABI review.
 - No native implementation, build script, C/HLSL source, fixture, build, unit test, Windows runtime test, PE audit or performance benchmark was executed in this task.
 
