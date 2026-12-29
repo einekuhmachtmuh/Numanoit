@@ -54,7 +54,7 @@ LANGUAGE AND RUNTIME
   local core logic remains in Numanoit.
 
 GRAPHICS
-- Graphics API: Direct3D 11.1; minimum feature level: 11_1.
+- Graphics API: Direct3D 11.1; minimum requirement: Feature Level 11_1.
 - Shader target: Shader Model 5.0.
 - Do not silently fall back to D3D11.0, SM5.1, SM6, D3D12 or Vulkan.
 - Only the renderer owner thread may use the D3D11 immediate context.
