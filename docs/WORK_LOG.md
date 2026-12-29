@@ -391,3 +391,43 @@
 - Q-ROT-02 的 Hamilton products 與 ez basis rotations 另以獨立 scalar quaternion arithmetic 核算；TRS-04、CSR-07、LBS-10、NRM-12 的預期結果亦逐項手算。JSON 可被 parse；expected values 只屬 fixture specification。
 - 更新 NATIVE_REIMPLEMENTATION_PLAN.md（commit d654ddef9610a58955b0155a34cfe0c926004318），在 N1.1 manifest 連結 JSON，標示已涵蓋的六項 starter vectors、其餘待轉換 fixture IDs，以及 tolerance 尚未 calibration。
 - 尚無 C test source／fixture runner，沒有把 vectors 對任何 Numanoit implementation 執行；Float32/Float64 tolerances 只是初始 proposal。N1 gate 未完成。
+
+## 2026-12-29 — Pose translation scalar trace and control-frame fixture
+
+### 查核基準
+
+- Numanoit branch：main；本輪開始時 live HEAD 為 `516f5d7fa145bd6a0a2a676223bd6d82680480b8`。本輪開始時狀態文件記載的 `d354874...` 已不是 live HEAD。
+- Humanoit 1.4.0：`b802c2a8429c640fa871c23e3491e76a5778f9f4`；直接讀取 `src/posing/translate.js`、`src/character/body-tree.js`、`src/body/rig.js`、`src/body/index.js`、`src/epic/stance.js`、`src/math/mesh.js`、`src/rig/body-tracks.js`、`src/studio/rig-export.js`。
+- Three.js r181：`f265b19cceb299184bcc26653ad53452c4349e70`；直接讀取 `src/math/Quaternion.js` 和 `src/math/Vector3.js`。
+- 本輪仍沿用 MHR 1.2.2 與 Momentum 0.1.114 的既定 pins；本次未把新查核範圍擴大到 MHR model assets。
+
+### 新的 source-level findings
+
+1. `translatePose` 實際是獨立 additive pose-edit kernel：offset 先按 `scale` 換算，再以 control-frame world quaternion 旋轉；每 joint delta 再繼承 control-frame 的既有 delta；接著更新 joint positions、optional skin-palette 3×4 translation columns，並按 skin influence rows 把 delta 加到已 skinned vertex positions。它不執行 FK，也不重算完整 LBS。
+2. `controlFrame(data,i)` 的規則為 `segmentDrivers[i] ?? parents[i]`。FK `parents[]` 與 pose-edit `controlFrame[]` 不是同義資料；procedural body-tree 可令兩者不同。Numanoit 要將它們存為兩個明確 index arrays，並在 profile validation 階段建立 control-frame mapping。
+3. `translatePose` 在有 `skin.offsets` 時走 CSR rows；沒有 offsets 時才使用 fixed-eight fallback 並於 `weight <= 1e-5` 停止。CSR path 本身不使用此 early-break threshold。這和 Humanoit Body CPU LBS 的 fixed-eight contract 是兩件事。
+4. Three.js r181 `Quaternion.normalize()` 對 zero quaternion 指派 identity；`Vector3.applyQuaternion()` 的最低層是 (t=2(q_{xyz}\times v))、(v'=v+q_wt+q_{xyz}\times t)。此處可以直接 scalarize，無須 C++/JS-style Quaternion 或 Vector3 objects。zero/non-finite policy 仍由 Q-NORM-03 定義。
+5. 確認兩個 direct runtime call sites：`src/body/index.js` 和 `src/epic/stance.js`；`tests/rig/body-tracks.test.mjs` 是 test consumer。Epic stance 的 factory 有其他上層 consumer，但不因此把 Epic solver 混入 Momentum body path。
+6. `src/rig/body-tracks.js` 的 `setBodyPose/trackTable/resetAssembly` 與 `src/studio/rig-export.js` 的 `posedRig/skinSurface` 屬 animation/GLTF adapter：會建立 Three Bone/Skeleton/AnimationClip object graph；其輸入主要已是 flat joint/rotation/scale/skin arrays。這些 class graph 不屬 CPU body solver，未來 native animation/export 應另以 flat node/track/accessor arrays 表示。
+
+### Fixture 與文件變更
+
+- `docs/SOURCE_LOWER_LAYER_AUDIT.md` commit `bbed3b9a80bc409ccc41a1f26bc1343c80134099`：新增 §14.3 `translatePose` scalar operation trace、control-frame distinction、Three.js primitive equations、runtime/test caller separation；新增 §14.4 將 animation/rig export object graph 標為 adapter/deferred feature；原 incomplete inventory section 移為 §14.5。
+- `docs/N1_CORE_FIXTURES.json` commit `78dddfa7524d6c3036509d5ca82a764dcc2704c8`：新增 `POSE-TRANSLATE-15`。Fixture 使用三個 joints，令 joint 2 的 FK parent 為 0、control frame 為 1；用 joint 1 的 +90° Z rotation 測量 manual offset；加上 scale conversion、CSR vertex propagation 和 optional palette translation synchronization。N1 machine-readable starter vectors 由 6 項增至 7 項。
+- `POSE-TRANSLATE-15` 的 expected deltas 為 joint 1=(0.5,0,0)、joint 2=(0.25,0,0)，weighted vertex delta=(0.35,0,0)，output position=(1.35,2,3)。以上以獨立 scalar quaternion-vector formula 和加權和 cross-check；float round-off 約為 (10^{-17}) 級，JSON oracle 使用精確簡化值。
+- `docs/NATIVE_REIMPLEMENTATION_PLAN.md` commit `477389fccca59d243c3692f9a3ee824b9ed95263`：新增 §4.4 proposed pose-translation kernel data contract、兩張 parent/control-frame maps、CSR-only native policy、validation 和 non-frozen API boundary；N1.1 加入 POSE-TRANSLATE-15。
+
+### 驗證界線
+
+- 已直接讀取並對照上述 pinned source；JSON fixture 已構造並 parse，數值由獨立 scalar formula 核對。
+- 這不是 Numanoit C implementation test。Repository 目前仍沒有 C/HLSL/build/test source，故 fixture execution 仍 `NOT_RUN`。
+- 未執行 UCRT64 build、Windows/D3D11 runtime、PE import audit、performance benchmark 或真實 MHR parity；未下載任何 MHR/FMR1 model asset，未新增 runtime dependency。
+- N0 consumer inventory 仍 `PARTIAL`；本輪只將已找到的 runtime/test/export call boundaries 分類，不宣稱全 repo call graph 已閉合。
+
+### 下一步
+
+1. 先 read-back 核對三份剛更新的文件與 JSON，再更新 WORK_STATUS/LAST_WORK_REPORT。
+2. 將 Q-NORM-03、FK-05、FK-INVALID-06、CSR-ORDER-08、MORPH-09、LBS-EDGE-11、SPACE-13、PREC-14 補成 machine-readable vectors。
+3. 繼續 N0，逐項追完 Epic/DNA/IK/conform、auto-align、animation/export、garment/hair、project persistence 的 indirect callers 和資料邊界。
+4. N1 executable scalar oracle 和 tests 通過前，不凍結 C signature/profile ABI、不開始聲稱已實作。
+
