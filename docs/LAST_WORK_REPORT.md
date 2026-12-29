@@ -19,7 +19,7 @@
 - Repository: https://github.com/einekuhmachtmuh/Numanoit
 - Branch: `main`。
 - 本輪開始時 live HEAD：`516f5d7fa145bd6a0a2a676223bd6d82680480b8`（2026-12-28 22:10:26 UTC）。此前 WORK_STATUS 記載的 `d354874...` 已落後於 live branch。
-- 最新 live HEAD（本報告更新前）：`9557777e6536a24600a4468e296b242e75481fe8`；包含本輪先行提交的 source audit、fixture、native plan 和 work log 變更。本報告及 WORK_STATUS 更新後的最終 HEAD 仍以最後一次 GitHub ref read-back 為準。
+- 最新 live HEAD（本報告更新前）：`7aa1e4506eabab25ee3f603111565464c559f03a`；包含本輪 source audit、fixture、native plan、work log 和文件數學分隔符修正。本報告與 WORK_STATUS 更新後的最終 HEAD 以最後一次 GitHub ref read-back 為準。
 - Humanoit 1.4.0: `azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4`。
 - Three.js r181: `mrdoob/three.js@f265b19cceb299184bcc26653ad53452c4349e70`。
 - Meta MHR 1.2.2: `facebookresearch/MHR@137525d1f27011afe65e475b9b3071518d43f954`。
@@ -92,11 +92,11 @@ Expected values 以 Three.js scalar quaternion-vector formula 和獨立加權和
 
 ## 文件與 commits
 
-- `docs/SOURCE_LOWER_LAYER_AUDIT.md` — `bbed3b9a80bc409ccc41a1f26bc1343c80134099`：新增 §14.3 scalar pose translation/control-frame trace、§14.4 animation/export adapter classification；既有 PARTIAL section 移至 §14.5。
+- `docs/SOURCE_LOWER_LAYER_AUDIT.md` — 最終內容 commit `a4efc63ba058d0d0d84f806f25d7ab4663a415ff`（初始 source-audit commit `bbed3b9a80bc409ccc41a1f26bc1343c80134099`）：新增 §14.3 scalar pose translation/control-frame trace、§14.4 animation/export adapter classification；既有 PARTIAL section 移至 §14.5，read-back 後修正公式分隔符。
 - `docs/N1_CORE_FIXTURES.json` — `78dddfa7524d6c3036509d5ca82a764dcc2704c8`：新增 POSE-TRANSLATE-15；machine-readable starter set 共七項。
-- `docs/NATIVE_REIMPLEMENTATION_PLAN.md` — `477389fccca59d243c3692f9a3ee824b9ed95263`：新增 §4.4 pose-edit kernel contract 與 N1.1 fixture row。
-- `docs/WORK_LOG.md` — `9557777e6536a24600a4468e296b242e75481fe8`：append 本輪研究紀錄。
-- 本報告與 `WORK_STATUS.md` 依後續 commits 同步。
+- `docs/NATIVE_REIMPLEMENTATION_PLAN.md` — 最終內容 commit `8a016627497a51d8922d2e90bd4bd7d84e98d634`（初始功能 commit `477389fccca59d243c3692f9a3ee824b9ed95263`）：新增 §4.4 pose-edit kernel contract 與 N1.1 fixture row，並修正 inline-math delimiters。
+- `docs/WORK_LOG.md` — 最新 append commit `7aa1e4506eabab25ee3f603111565464c559f03a`：記錄 scalar trace、fixture、read-back 及公式分隔符修正。
+- `WORK_STATUS.md` 將在本報告更新後同步；最終 branch ref/tree 另做 read-back 核對。
 
 ## Repository state and limitations
 
