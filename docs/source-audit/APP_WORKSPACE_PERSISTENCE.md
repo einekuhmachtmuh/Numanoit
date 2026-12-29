@@ -16,6 +16,17 @@
 
 src/start.js 的 entry table 以動態 import 分派四種入口：editor、body、lab、face。其主要路徑為：
 
+根目錄 HTML entry 已逐檔讀取；六個 HTML 檔並非六套獨立 editor：
+| HTML page | 已核實的入口行為 |
+|---|---|
+| [index.html](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/index.html) / [editor.html](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/editor.html) | 兩者 Git blob SHA 相同；均設定 `data-entry="editor"` 並載入 `src/start.js`。 |
+| [body-preview.html](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/body-preview.html) | 設定 `data-entry="body"`，載入同一 start dispatcher。 |
+| [lab.html](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/lab.html) | 設定 `data-entry="lab"`，載入同一 start dispatcher。 |
+| [face-lab.html](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/face-lab.html) | 設定 `data-entry="face"`，載入同一 start dispatcher。 |
+| [face.html](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/face.html) | 舊 bookmark compatibility redirect；將舊 query 的 tab/region 轉成 editor.html 的 tab/tool/precision/focus，再以 `location.replace` 導向 editor，不直接啟動另一個 face engine。 |
+
+這一層只證明 HTML→entry-key 的 dispatch，不代表每個入口內的 UI event、feature controller、worker 或 persistence caller 已閉合；後續仍須沿 start.js 與各 workflow 下沉。
+
 - editor：start.js → app/editor.js → runtime.js / models.js → shell.js / feature modules → studio/stage.js。
 - body：start.js → main.js，直接建立 Epic body studio，使用 localStorage 的 forma.preview.* 保存 preview state。
 - lab：start.js → lab.js，直接 getEngine / project / calculate，再建立 stage；這是 source-review/lab surface，不等於一般 Editor lifecycle。
