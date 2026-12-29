@@ -20,23 +20,23 @@
 
 ## 3. Repository 與 source baselines
 
-- Numanoit：本輪開始時 main HEAD 為 `6ca75e24c4ca5182d8d1f6985e13be44f2ee93fa`。本輪新增 commits：inventory `68d4e06c0557e4a8d64052afe77a09fd9e7e764e`、Body/Rig pressure kernel audit `89155db4f3595a77ea4a088859564fb77bea5e4b`、Body/Rig status correction `5c051f3a4882cecc2b3bf861acef3b1e15b392d0`、App/Workspace audit `a1a3aef53f7a3066d978350ca7c610bc816e134e`、Hair/Clothing contact caller audit `b2e305c7e5b0db7b07c974580b4a1e78cd088985`、coverage plan `da671eb7c22ade85a568281e35c6e42f1c127e43`。Work log、handoff 和最後 status commit 會接續加入；每次啟動仍須重新查詢 live ref/tree。
+- Numanoit：本輪開始時 main HEAD 為 `6ca75e24c4ca5182d8d1f6985e13be44f2ee93fa`。本輪新增 commits：inventory `68d4e06c0557e4a8d64052afe77a09fd9e7e764e`、Body/Rig pressure kernel audit `89155db4f3595a77ea4a088859564fb77bea5e4b`、Body/Rig status correction `5c051f3a4882cecc2b3bf861acef3b1e15b392d0`、App/Workspace audit `a1a3aef53f7a3066d978350ca7c610bc816e134e`、Hair/Clothing contact caller audit `b2e305c7e5b0db7b07c974580b4a1e78cd088985`、第一輪 coverage plan `da671eb7c22ade85a568281e35c6e42f1c127e43`、preview input/cache inventory `19af9ba45799a7be2c7f2f9dd8c77fc637edf450`、preview producer audit `4272508de227c2585d3f6a13374847778ee43fa7`、更新後 coverage plan `2ee77c864006fa7ebc23dd992fd8fe8742ea8c2c`。Work log、handoff 和最後 status commit 會接續加入；每次啟動仍須重新查詢 live ref/tree。
 - Humanoit：1.4.0，commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`；本輪重新查詢 live main，仍指向同一 commit，未發生 source-pin drift。
 - Original NeDO：`zhojyu/nedo@ef77a7c9738d705e24c7d5644e4ef968ea6f485a`；NeDO-Blender：`Ni-zav/nedo-blender@50feb2ca5fa6e9c20010ca0a78c32f7b3c757720`；NeDO-Metal：`eDeveloperOZ/NeDO-Metal@6322482fb651c9f0c5016c982587b8d3acc442a2`（Humanoit setup pins）。
 - Meta MHR：v1.2.2，commit `137525d1f27011afe65e475b9b3071518d43f954`。
 - Meta Momentum/PyMomentum：v0.1.114，commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
 - Eigen source analysis：5.0.1 tag commit `bc3b39870ecb690a623a3f49149a358b95c5781d`；Momentum CMake accepts 5.0.x, while pinned pixi environment resolves 5.0.1.
-- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。本輪完整讀取 24 個 source blobs 與 5 個 test blobs，涵蓋 committedBody、app dynamics、clothing workspace/session/layers、garment contact descriptors、pressure/load/local-load/refinement kernels、preview/sitting workers、preview job lifetime、motion bake 與對應 regression fixtures。`app/motion.js` 只讀取相關區段，未計入完整讀取。詳細 evidence 分別記於 BODY_RIG_POSE_DYNAMICS.md §17.8.9–17.8.10、HAIR_CLOTHING_AUDIT.md §16.2、APP_WORKSPACE_PERSISTENCE.md §18.3。
-- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 208 個已完整讀取並標 CONTENT_VERIFIED，另 2,730 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
+- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。本輪完整讀取 26 個 source blobs 與 5 個 test blobs，涵蓋 committedBody、app dynamics、clothing workspace/session/layers、garment contact descriptors、pressure/load/local-load/refinement kernels、preview/sitting workers、preview job lifetime、preview input/outfit/store cache identity、motion bake 與對應 regression fixtures。`app/motion.js` 只讀取相關區段，未計入完整讀取。詳細 evidence 分別記於 BODY_RIG_POSE_DYNAMICS.md §17.8.9–17.8.10、HAIR_CLOTHING_AUDIT.md §16.2、APP_WORKSPACE_PERSISTENCE.md §18.3。
+- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 210 個已完整讀取並標 CONTENT_VERIFIED，另 2,728 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
 
 ## 4. Audit coverage（權威狀態見 SOURCE_DECOMPOSITION_PLAN.md §5）
 
 | Workstream | 目前狀態 | 核心缺口 |
 |---|---|---|
-| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；208/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,730 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
+| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；210/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,728 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
 | Application / Editor / Workspace | PARTIAL | 已補讀 clothingWorkspace records/contactLayer、committed detach/restore 與 worker owner slice；完整 app/motion commands、tab/project races、所有 async job/worker edges 仍未閉合 |
 | Body / MHR / Momentum / Epic | PARTIAL | 全部 UI/preset/worker callers、model-data provenance、shape-finish branches、face/GLB loader closure、independent fixtures |
-| Rig / Pose / Motion | PARTIAL | preview/sitting worker 的 solver lifetime 和 sample ordering 已追到；完整 app/motion command/session、preview-input producers、export/GLB、face/loader 和 dynamic indirect callers 仍未閉合 |
+| Rig / Pose / Motion | PARTIAL | preview/sitting worker 的 solver lifetime、sample ordering、previewInput producer 和 physical bake cache identity 已追到；完整 app/motion command/session、export/GLB、face/loader 和 dynamic indirect callers 仍未閉合 |
 | Dynamics | PARTIAL | garment pressure/local-grip 已追到 createPressure/loads/local-loads/refine scalar kernels 與部分 caller branches；全 motion/app command graph、其餘 worker/service edges、參數 provenance、solver stability 與 independent oracle 仍未閉合 |
 | Hair | INITIAL SAMPLE（已新增 §16.3 lower-layer trace） | 完整 guide→groom→render→motion→storage→export→test workflow；多數資料 lineage、cache/schema、全 callers、所有 backend 與 independent oracles 尚未閉合 |
 | Clothing | INITIAL SAMPLE（新增 fitted lifecycle、contact descriptors 與 dynamics bridge） | 完整 pattern/seam/garment/drape/solver/material/persistence workflow、完整數值 kernels/callers/independent fixtures；本輪已把 prepareContacts 的直接 consumers 與 source-of-truth modes 分類，但 indirect UI/worker closure 未完成 |
@@ -66,7 +66,7 @@ NeDO／cloth 已從 Humanoit caller 追到 pinned external sources：Tailored 1/
 
 ## 6. 下一步（依序）
 
-1. 繼續完成 SD-0：目前核實 208/2,938 blobs；逐檔讀取其餘 2,730 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
+1. 繼續完成 SD-0：目前核實 210/2,938 blobs；逐檔讀取其餘 2,728 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
 2. 完成 SD-1 Application/Editor/Workspace 的 commands/events/settings/session/worker/caller closure。
 3. 完成 SD-8 所需 format writer/reader/migration/GLB extension/asset provenance closure。
 4. 依 SOURCE_DECOMPOSITION_PLAN.md 的 work package order 收斂 Hair、Clothing、Head/Face、Rig/Pose/Dynamics、Renderer、Services、Tests/Rights。
