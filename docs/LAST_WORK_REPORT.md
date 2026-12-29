@@ -145,3 +145,18 @@ The worker produces GpuPrepacked and scalp arrays, but sampleFibers(), followMes
 - Existing tests were classified as synthetic integration, scalp asset integration, ABI/AST contracts, Cards output geometry, CLI/filesystem and facial integration. No test was run. Independent oracle backlog includes exhaustive BVH, SIMD/scalar parity, topology truth tables, analytical tensor, hinge transport, exact Dijkstra, barycentric crossing and scalp/root support fixtures.
 - Updated lower-layer route, Hair status row, plan and WORK_STATUS. Humanoit inventory remains 348/2,938 blobs verified, 2,590 unverified; no new Humanoit blobs were read in this AnyHair-only source batch.
 - No build/runtime/benchmark/production implementation occurred. Hair remains PARTIAL; global §8 implementation gate remains CLOSED.
+
+
+---
+
+## Follow-up — AnyHair clump / root / refinement pipeline (2026-12-29)
+
+- Added HAIR_CLOTHING_AUDIT.md §16.5.9 with the c_api solve-stage order, separate structural/motion lock domains, macro-guide/render-fiber synthesis, master-first root fitting, undercoat candidate generators, constrained fiber sampling/compaction, ordinary RootedRefinement order, optional D3D11 envelope acceleration and hair-card strip bypass path.
+- Four large AnyHair translation units were fully fetched and symbol-indexed, but semantic review remains selected-range only: geodesic_and_clumps.cpp, strand_rooting.cpp, strand_root_fitting.cpp, precision_postpass.cpp. Do not interpret file retrieval as complete semantic audit.
+- Confirmed ordinary pipeline: structural locks/clump draft → ahoge/bang/crown edits → master/render rooting and undercoat/refill → fit/comb → sibling recovery → silhouette envelope → sampling repair → reseat/pack → tube clearance/compaction.
+- Confirmed source.strips branch directly builds painted UV lanes and scalp pins; rooted refinement skips volume comb, sibling recovery, silhouette and sampling repair, running clearance/compaction only.
+- Confirmed structural lock, clump grouping, macro guide, render fiber and motion lock IDs are separate index/ownership domains.
+- Confirmed refine_silhouettes may use Windows-only non-Emscripten D3D11 GpuSurfaceAccel for large groom counts, with CPU fallback; it is not the browser WASM solver's required backend.
+- Humanoit inventory remains 348/2,938 CONTENT_VERIFIED; 2,590 blobs unread. No new Humanoit files were read in this AnyHair upstream batch.
+- No build/tests/runtime/benchmark or production implementation occurred. Hair remains PARTIAL; global §8 gate remains CLOSED.
+- Next: finish full semantic audit of the fetched TUs and dependencies; inspect precision_edits.cpp, precision_curve_refiner.cpp, facial_hair.cpp and headers; close Cards/facial API callers; produce independent fitting/compaction/clearance oracles.
