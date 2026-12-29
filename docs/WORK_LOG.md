@@ -768,3 +768,24 @@ This was a documentation read-back and JSON parse, not execution of a Numanoit k
 - Changed documents will be fetched again after writing to verify their content and Git blob SHAs.
 - This was a documentation/source-audit round only. No Humanoit tests were executed; no Numanoit build, runtime, C11, HLSL, Win32, D3D or test implementation was created.
 - SOURCE_DECOMPOSITION_PLAN.md §8 remains CLOSED. Source audit is far from complete; no implementation readiness is claimed.
+
+
+## 2026-12-29 — Epic/Momentum pose kernels, support solvers and test callers
+
+### Pinned sources and files fully read
+- Humanoit `main` remains exactly pinned to 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`; the recursive tree SHA remains `9f87847df26956b0fce3f41dcf651f7eb47c0d71`.
+- Fully read 31 previously NOT_READ_IN_CENSUS blobs and checked their returned blob SHAs against the inventory: `src/posing/{index,legs,clearance,poses,ik,deform,skin,correctives,shoulders,solver-data,decode-solver}.js`; `src/math/mesh.js`; `src/motion/{footsie-solver,foot-tests,footsie}.js`; `src/app/pose-gizmo.js`; `src/posing/{support-lock,contact-pose}.js`; `src/character/{body-tree,student,skin-balance,centered,direct}.js`; `src/body/{rig,index,shape}.js`; `src/epic/{index,package-reader}.js`; and `tests/{posing/ik,posing/solver,motion/footsie-track}.test.mjs`.
+- Also checked the exact Three.js dependency version `0.181.2` and read the corresponding upstream r181 `Vector3`, `Quaternion`, `Matrix4`, and `Euler` implementation at commit `f265b19cceb299184bcc26653ad53452c4349e70`. This is dependency-source analysis, not an additional Humanoit inventory blob.
+
+### Technical findings
+- Expanded `BODY_RIG_POSE_DYNAMICS.md` §17.3–17.7 with the Epic `createPoser` workspace/FK/palette/deform sequence, control-frame vs FK-parent distinction, 12-coefficient affine skinning, CSR row semantics, aliasing, corrective numerical behavior and post-solve correction order.
+- Recorded Epic shape-dependent skinning as its own 54,412-vertex / 342-bone / 243,038-entry model-data contract. The learned path is low-rank encoder/decoder arithmetic; table loading and trained coefficients remain provenance/rights boundaries.
+- Traced three separate leg mechanisms: `prepareLegs` (preset/motion support), `prepareFootLock` (post-skin posed sole-gap correction), and `poseDrag` (interactive authoring IK). Added direct callers for `support-lock`, `contact-pose`, `pose-gizmo`, Footsie and foot-test motion.
+- Read `bindDeform` down to its scalar 3×4 CSR vertex loop; read Momentum `createRig` separately down to scalar quaternion FK, sparse parameter accumulation, 750 pose features, 3,000 ReLU values, 127 affine palette rows and fixed 8-influence skinning.
+- Recorded `createCorrectives` Float32 pivot/fround behavior, `student.js` rank-factor predictor/Jacobian loops, `skin-balance.js` representable quantization, `math/mesh.js` area-weighted normals and CSR neighbor topology.
+- Test source was read for 9 solver tests, 7 Footsie-track tests, and the Epic/Momentum shared IK test suite. Tests were not executed.
+
+### Inventory and validation
+- `SOURCE_FILE_INVENTORY.csv`: 31 exact rows promoted to CONTENT_VERIFIED with their pinned blob SHAs and semantic descriptions. Total coverage is now 86/2,938; 2,852 blobs remain NOT_READ_IN_CENSUS. The Humanoit source audit is still partial.
+- `SOURCE_DECOMPOSITION_PLAN.md` and `WORK_STATUS.md` refreshed to the same 86/2,938 count. Per-file inventory remains stricter than source sampling: only the 31 complete reads above were promoted; `src/motion/frame.js` was only partially inspected and remains NOT_READ_IN_CENSUS.
+- No tests, build, runtime, benchmark, native compiler or renderer were run. No implementation or model assets were added. Global implementation-readiness gate §8 remains CLOSED.
