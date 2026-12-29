@@ -1,7 +1,7 @@
 Numanoit 工作啟動與執行指引
 
 每次工作開始：
-1. 嚴格依序讀取 repository root 的 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md。
+1. 嚴格依序讀取 repository root 的 WORKING_RULES.txt、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md。
 2. 即時確認目前 branch、HEAD、repository tree；舊報告與 WORK_LOG 中的 SHA 只作歷史基準。
 3. 依 DOCUMENT_MAP 任務路由閱讀真正的權威文件；不要無差別重讀所有長篇 specialist files。
 4. 在閱讀 Humanoit、MHR、Momentum 或其他依賴 source 前，先搜尋既有分析：檢查 DOCUMENT_MAP 的 owner 路由，再於指定 specialist file 搜尋同一 source path、symbol、consumer、data field、format 或 algorithm。確認既有分析使用的 commit/version 與本次相同或不同。
@@ -21,7 +21,7 @@ Numanoit 工作啟動與執行指引
 10. WORK_LOG append 歷史；LAST_WORK_REPORT 每輪完整覆寫；WORK_STATUS 只記目前可核實狀態。
 
 權威文件路由：
-- 工程限制、no-MHR-asset、no-compression、證據與資源管理：WORKING_RULES.md。
+- 工程限制、no-MHR-asset、no-compression、證據與資源管理：WORKING_RULES.txt。
 - 文件 owner、權威邊界和任務路由：DOCUMENT_MAP.md。
 - 全 Humanoit tree inventory、跨 feature coverage、work packages 與 global readiness gate：SOURCE_DECOMPOSITION_PLAN.md。
 - Humanoit 下游 source evidence 索引：SOURCE_LOWER_LAYER_AUDIT.md；按主題閱讀 docs/source-audit/BODY_RIG_POSE_DYNAMICS.md、RENDERER_NATIVE_BOUNDARIES.md、FORMAT_STORAGE_CONSUMERS.md、HAIR_CLOTHING_AUDIT.md、APP_WORKSPACE_PERSISTENCE.md。
