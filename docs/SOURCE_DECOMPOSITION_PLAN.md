@@ -162,7 +162,7 @@ The gate does not require reproducing every optional marketing, telemetry, comme
 
 ## 10. Current state
 
-- Humanoit pinned tree census: COMPLETE; path-based inventory ledger CREATED / provisional; content-verified role classification and source/call graph audit: PARTIAL.
+- Humanoit pinned tree census: COMPLETE; first content-verified slice is 23/2,938 blobs and all 159 directory types are verified; remaining file-role/content audit and source/call graph audit: PARTIAL.
 - Application/Editor/Workspace: PARTIAL; entry dispatch, mutable ctx, gesture transaction, undo/redo, autosave/recovery and project storage backends have representative source traces; all event/command callers and races remain open.
 - Body/MHR: PARTIAL; Momentum and Epic engine paths now have additional lower-layer samples, but model-data provenance, all callers and independent fixtures remain open.
 - Rig/Pose/Motion and Dynamics: PARTIAL; scalar/array and numeric solver samples exist, but full workflows are not closed.
@@ -177,7 +177,9 @@ The gate does not require reproducing every optional marketing, telemetry, comme
 - Ledger: [SOURCE_FILE_INVENTORY.csv](SOURCE_FILE_INVENTORY.csv)
 - Rows: 3,097, including all 159 Git tree objects (directories) and 2,938 blobs (files); each row includes path, Git object type/mode/SHA, size where applicable, role candidate, classification basis and content-review status.
 - The current role candidate has been assigned by repository path, filename convention and file extension. It is a first-pass inventory aid, not semantic classification from reading all file contents.
-- All file rows currently carry NOT_READ_IN_CENSUS. Therefore role_candidate does not prove runtime/source-generator/test/asset/license semantics; each in-scope file still needs content review and caller/build/manifest linkage.
-- Current candidate-role counts across all rows: DIRECTORY 159; SOURCE_CANDIDATE 1,449; TEST_SOURCE_OR_FIXTURE 743; SCRIPT_OR_TOOL 389; DOCUMENTATION_OR_LEGAL 96; ASSET_OR_DATA 136; UI_ENTRY_OR_STYLESHEET 75; BUILD_DEPLOYMENT_OR_MANIFEST 21; STRUCTURED_DATA_OR_MANIFEST_PENDING 25; EMPTY_DIRECTORY_MARKER 4. Sum = 3,097. These groups include both file and directory rows as noted; e.g. SCRIPT_OR_TOOL includes its directory entry.
+- Directory rows: all 159/159 tree objects now carry TREE_TYPE_VERIFIED, based on the pinned recursive tree object type; this verifies directory identity only, not descendants' semantic content.
+- Blob rows: 23/2,938 carry CONTENT_VERIFIED after full content reads (8 root policy/legal/project documents, 6 HTML pages, 3 package/build files, and 6 GitHub governance/CI files); the remaining 2,915 blobs remain NOT_READ_IN_CENSUS.
+- The 23 content-reviewed files include the root HTML entry map, package.json/package-lock.json/vite.config.js, CI workflows, contributor policy and asset/license notices. Their semantic findings are recorded in TRANSLATE.md and APP_WORKSPACE_PERSISTENCE.md. Reading these root files does not close their downstream source callers.
+- Current role-candidate counts across all rows: ASSET_OR_DATA 136; BUILD_DEPLOYMENT_OR_MANIFEST 19; DIRECTORY 159; DOCUMENTATION_OR_LEGAL 98; EMPTY_DIRECTORY_MARKER 4; SCRIPT_OR_TOOL 389; SOURCE_CANDIDATE 1,449; STRUCTURED_DATA_OR_MANIFEST_PENDING 25; TEST_SOURCE_OR_FIXTURE 743; UI_ENTRY_OR_STYLESHEET 75. Sum = 3,097. These groups include both file and directory rows as noted.
 - UNKNOWN_PENDING = 0 in this first-pass path/extension assignment. This only means every tree row received a candidate label; it does not mean that every semantic role is known or global gate requirement 1 has passed.
-- SD-0 remains IN PROGRESS: resolve role candidates by reading file contents, identify generated/obsolete/vendor files, map sources to workflows, and establish asset/third-party rights. Never upgrade NOT_READ_IN_CENSUS to reviewed without evidence.
+- SD-0 remains IN PROGRESS: the first root/control-plane content pass is recorded above; next classify the remaining 2,915 blob contents, identify generated/obsolete/vendor files, map sources to workflows, and establish asset/third-party rights. Never upgrade NOT_READ_IN_CENSUS to reviewed without evidence.
