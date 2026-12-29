@@ -2,7 +2,7 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 live main HEAD：`84a7c0c43d4ca3ef9706b2de6e18c9f46e5c6d84`
+本輪開始時 live main HEAD：`548f1855cf2ce42c5a433d297c3dab9feaadb11b`
 本輪開始時 SHA 僅為 baseline；每次啟動仍須重新查詢 GitHub live ref/tree。
 
 ## 1. 一句話狀態
@@ -20,19 +20,19 @@
 
 ## 3. Repository 與 source baselines
 
-- Numanoit：本輪開始時 main HEAD 為 `84a7c0c43d4ca3ef9706b2de6e18c9f46e5c6d84`；Hair audit 新增內容的 source-document commit 為 `d81329934c8d88f8b5c0356de22f416925937dd8`。本狀態頁與本輪 log/report 亦會更新；請勿以本文件代替 live ref 查詢。
+- Numanoit：本輪開始時 main HEAD 為 `548f1855cf2ce42c5a433d297c3dab9feaadb11b`；Hair audit 新增內容的 source-document commit 為 `d81329934c8d88f8b5c0356de22f416925937dd8`。本狀態頁與本輪 log/report 亦會更新；請勿以本文件代替 live ref 查詢。
 - Humanoit：1.4.0，commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`。
 - Meta MHR：v1.2.2，commit `137525d1f27011afe65e475b9b3071518d43f954`。
 - Meta Momentum/PyMomentum：v0.1.114，commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
 - Eigen source analysis：5.0.1 tag commit `bc3b39870ecb690a623a3f49149a358b95c5781d`；Momentum CMake accepts 5.0.x, while pinned pixi environment resolves 5.0.1.
 - Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。
-- `SOURCE_FILE_INVENTORY.csv` 的 3,097 rows 是 path/extension-based role candidates；目前仍有 NOT_READ_IN_CENSUS，不能稱為 content-verified classification。
+- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 23 個已完整讀取並標 CONTENT_VERIFIED，另 2,915 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
 
 ## 4. Audit coverage（權威狀態見 SOURCE_DECOMPOSITION_PLAN.md §5）
 
 | Workstream | 目前狀態 | 核心缺口 |
 |---|---|---|
-| SD-0 tree census | INVENTORY COMPLETE；semantic role verification PARTIAL | 逐檔內容角色、source-to-feature mapping、asset/license |
+| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；23/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,915 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
 | Application / Editor / Workspace | PARTIAL | 所有 UI event/command、MCP permission、switch races、settings、worker edges |
 | Body / MHR / Momentum / Epic | PARTIAL | 完整 callers、model-data provenance、shape-finish branches、independent fixtures |
 | Rig / Pose / Motion | PARTIAL | 全 IK/retarget/clip/export callers 與數值 oracle |
@@ -59,7 +59,7 @@ Hair 於 2026-12-29 新增的 §16.3 只追查 frame transport、Hybrid lock sol
 
 ## 6. 下一步（依序）
 
-1. 完成 SD-0 content-verified file-role classification 和 feature mapping；不可把 CSV role_candidate 升級成已驗證角色。
+1. 繼續完成 SD-0：目前只核實 23/2,938 blobs；逐檔讀取其餘 2,915 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。
 2. 完成 SD-1 Application/Editor/Workspace 的 commands/events/settings/session/worker/caller closure。
 3. 完成 SD-8 所需 format writer/reader/migration/GLB extension/asset provenance closure。
 4. 依 SOURCE_DECOMPOSITION_PLAN.md 的 work package order 收斂 Hair、Clothing、Head/Face、Rig/Pose/Dynamics、Renderer、Services、Tests/Rights。
