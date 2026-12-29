@@ -452,3 +452,61 @@
 
 This was a documentation read-back and JSON parse, not execution of a Numanoit kernel. The fixture manifest still says `implementation_execution: NOT_RUN` and `tolerance_status: PROPOSED_NOT_CALIBRATED`. The final repository ref/tree check and final status sync remain to be recorded after the remaining document updates.
 
+## 2026-12-29 — Humanoit lower-level format audit and Blender interchange plan
+
+### 起始狀態與 pins
+
+- 依序重讀 WORKING_RULES.md、docs/WORK_PROMPT.txt、docs/DOCUMENT_MAP.md、docs/WORK_STATUS.md。
+- Numanoit main 起始 live HEAD：`b662644830900a8b16d6e6e1c20a4884e3a81fe5`；tree SHA：`6354e006a17d0d2c3b5f5a14c545afcf911b93b8`。此 HEAD 的提交只更新 WORK_STATUS，未修改 source。
+- Humanoit 1.4.0 source pin：`b802c2a8429c640fa871c23e3491e76a5778f9f4`；recursive tree 有 3,097 entries，API 回應未 truncated。Tree 完整枚舉不代表逐一閱讀所有 files。
+- Blender 官方 release/manual 與 Khronos glTF extension docs 以 2026-12-29 為查核日。
+
+### Source audit
+
+- Project ZIP：檢查 `src/app/storage.js`、`src/app/project-zip-worker.js`、`src/platform/project-file.js`。確認 project JSON/sidecars/hash-addressed asset、level-1 ZIP、Worker packaging、256 MB compressed limit、350 MB expanded aggregate limit、最多 256 entries 等 source-level constraints。
+- FRMA v1：直接對照 `services/character-body/archive.mjs::encodeBody` 和 `src/epic/archive.js::readArchive`。格式為 JSON descriptor + 4-byte aligned little-endian typed-array slices，再 gzip level 5；屬 binary layout + compression。不是 Numanoit 可直接採用的模型資料。
+- FMR1：對照 `scripts/body/pack.py` 與 `src/body/archive.js`，確認為歷史 private body package，依 WORKING_RULES 排除，不下載、不複製、不建立 parser。
+- State/HAI：`src/state/binary.js` 和 `src/hair-studio/import.js` 是版本化 little-endian/typed-array serialization，不應與 gzip/DEFLATE codec 混稱。
+- Hair L1：`src/hair-studio/locks/codec.js` 使用 stationary/alias/active mask、Int16 displacement 和 raw Float32 escape；source 明確禁止將量化 cache state 回饋 physics，註記位置誤差低於 0.015 mm。
+- Dynamics cache：`src/dynamics/cache.js` 使用 root-relative Int16 position quantization、Float32 joints/rotations、optional refinement mask 及 per-frame DEFLATE blocks；這是 bake/cache path。
+- 另確認 `src/posing/decode-solver.js` Base64→gzip→typed arrays 與 `src/clothing/stocking-pack.js` skip/count/data spans；generator 或資料分布仍待查。
+- 已把 format findings 和 source links 寫入 TRANSLATE.md §15、SOURCE_LOWER_LAYER_AUDIT.md §15；完整方案集中在 FILE_FORMAT_DESIGN.md。
+
+### Blender / Khronos format research
+
+- Blender 5.3.0 官方 release page 顯示初次發布日 2026-11-10，並列為最新 stable；Blender 5.2 為 LTS。
+- Blender 5.3 glTF importer 文件列出 glTF core features、extras/custom properties、animation/shape key/skinning，並將 `KHR_mesh_quantization`、`EXT_meshopt_compression`、`KHR_meshopt_compression` 列入 Import extension list。
+- Khronos `EXT_meshopt_compression` specification 說明其作用於 bufferView，涵蓋 attributes、triangle/index data、morph targets 和 animation inputs/outputs；這是對幾何／動畫資料冗餘有針對性的 codec，不等同 generic ZIP。
+- Blender importer 的列舉未包含 `KHR_draco_mesh_compression`；本輪因此不把 Draco 設為 Blender-first required extension。尚未實際在 Blender app 上測試，文件列表不是 runtime acceptance。
+- 考量 Numanoit 強制 pure C11 runtime，meshopt 只有在 C11 encoder/decoder source、license 和 tests 通過後才可整合；不得直接引入 C++/WASM decoder。初始 Blender output 以 glTF 2 core GLB 為 baseline，quantization 可另設精度 gate。
+
+### Planning decision / proposed boundary
+
+- 分開 Numanoit native project（保存全部 authoring state）與 GLB interchange（Blender 可讀的 mesh/material/rig/morph/animation）。GLB 不會代替完整 `.numanoit` editing project；Blender 使用者可在匯入後另存 `.blend`。
+- 對 native project 先減少 JSON/Base64 的 numeric-array representation overhead、重複 assets 和 derived data，再使用 typed blocks/SoA/CSR、適當 index width 和 per-block compression；不把 ZIP/gzip 套到已壓縮 image/GLB/ZIP。
+- Solver authoritative state 不量化；lossy quantization 只允許在有明確 error budget、cache invalidation 和 readback tests 的 export/cache boundary。
+- ZIP 目前仍可作 native project container baseline；只有實測證明 whole-file loading/central directory/random access 等造成瓶頸，才考慮自有 64-bit chunk container，避免無必要地重造 archive parser。
+- 全部 schema、precision、codec selection 都是 PROPOSED，未凍結。
+
+### Documentation changes
+
+- 新增 `docs/FILE_FORMAT_DESIGN.md`（commit `a021fabaf1fc9107cd5c7599be726e5e9d47f658`）。
+- 更新 `docs/DOCUMENT_MAP.md`，加入 file-format authority 與任務路由（commit `8e2774126b4648d24b1f17e7168c65d37ac868ba`；後續補齊 authority row 的修正 commit `2098a284152dc9fa2db0225929ff309fdcf50d2a`）。
+- 更新 `docs/IMPLEMENT_DETAIL.md`，將 API/ownership contract 與格式 schema 分開（commit `4e250ac882da7cfe8f5a605696fc71b369f3f1e9`）。
+- 更新 `docs/TRANSLATE.md`（commit `e054d36b39c0f03e705af5d8d220299d1e6fad91`）及 `docs/SOURCE_LOWER_LAYER_AUDIT.md`（commit `45b4d6f7303292fbf0eacec61b07c514a23165fd`）。
+- 所有變更限於 documentation；未修改 Numanoit code、Humanoit source 或 assets。
+
+### Verification and limitations
+
+- 已從 GitHub main read-back 新增的 format design 與各文件更新，核對文件路由、source pins 和 section 尾端。
+- 未讀完 Humanoit 的 3,097 entries；所有 hair/cloth/Epic/DNA/IK/conform/GLB extension/project migration consumers 尚未閉合。整體 Humanoit audit 仍 PARTIAL。
+- 未執行 Blender 5.3 import/round-trip、Numanoit C11 build/test、format fuzz/security tests、壓縮率／時間／記憶體 benchmark；沒有任何實測數字。
+- 未下載 MHR/FMR1/private model assets，也未新增任何 runtime dependency。
+- Numanoit 仍沒有 C/HLSL/build/test source；本輪不代表 implementation started。
+
+### 下一步
+
+1. 優先完成 Humanoit downstream N0 consumer graph 與 N1 executable convention tests；不因規劃文件增加就跳過既定 gate。
+2. 依 FILE_FORMAT_DESIGN.md F0 逐一追完所有 archive/binary writer、reader、indirect callers、asset manifest、extensions、migration 和 license。
+3. F0 完成後才凍結 F1 native project/GLB schema；先做 core GLB Blender import fixtures，再測 quantization/meshopt profile。
+4. 未通過 N1/F1 前不建立正式 native codec/reader/writer source，不聲稱完成 parity 或 compression benefit。
