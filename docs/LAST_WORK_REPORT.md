@@ -1,26 +1,29 @@
 # Last Work Report
 
-## 本輪工作
+## 本輪完成
 
-- 依照規定順序讀取四份啟動文件，並重新查詢兩個 repository 的 live baseline。
-- Numanoit 起始 HEAD：`eaadae1d7c60b5b23f7f1e4147e4357b4145be6f`。Humanoit `main` 仍為 pinned 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`；recursive tree 為 3,097 entries（159 directories、2,938 blobs），沒有 source-pin drift。
-- 在 `WORKING_RULES.txt` 和 `docs/WORK_PROMPT.txt` 明確加入語言彈性：繁體中文為預設而非強制；大量 source audit、call-graph tracing、algorithm/API decomposition 可優先用英文，保留原始 identifiers 和 source terms，避免為了雙語而重複文件。
-- 完整讀取 Humanoit `src/start.js`（pinned blob `7a3579257cc9d43bc250c8929949372761031d31`）。它是 editor/body/lab/face 共用 startup dispatcher，負責 entry-specific setup 和 local/web readiness gate，並非數值核心。沿用既有 `APP_WORKSPACE_PERSISTENCE.md` §18.1 分析，不重複增寫相同內容。
-- 將 `src/start.js` 加入 `SOURCE_FILE_INVENTORY.csv` 的 CONTENT_VERIFIED；目前 55/2,938 blobs verified，2,883 remain NOT_READ_IN_CENSUS。
-- 在 `SOURCE_DECOMPOSITION_PLAN.md` 加入 SD-0 bounded-batch 執行政策，並加強每個模組的 peel-down evidence chain：從 user entry / wrapper / orchestration 一直追到 scalar、array、memory operations，或明確標記 opaque external boundary；補充數值、ownership/lifetime、CPU/GPU 與 asynchronous path 的必要證據欄位。
+- 已先讀取 `WORKING_RULES.txt`，並按啟動順序檢查工作提示、文件地圖、工作狀態與既有 source audit。
+- 在 `WORKING_RULES.txt` 與 `docs/WORK_PROMPT.txt` 加入語言彈性：繁體中文為預設但非強制；大型 source audit、call-graph tracing、algorithm/API decomposition 可優先使用英文，保留原始 identifiers / API names / source terms，不為語言一致重複製作雙語文件。
+- Humanoit source pin 未漂移：1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`，recursive tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`，共 3,097 entries、2,938 blobs。
+- 在前一輪完整讀取 `src/start.js` 的基礎上，本輪又完整讀取 31 個 Body/Pose/Rig/Motion source/test blobs，核對每個 blob SHA，並更新 inventory。總計 86/2,938 blobs CONTENT_VERIFIED；2,852 remain NOT_READ_IN_CENSUS。
+- 深化 `BODY_RIG_POSE_DYNAMICS.md` §17.3–17.7：Epic createPoser 的 local/control-frame → FK → 3×4 affine palette → CSR deformation → foot lock/clearance/relief/grounding；shape-dependent skin weights 與低秩 predictor；三種不同的 leg solver；poseDrag callers；Footsie motion chain；Momentum scalar rig；Three.js r181 的數學邊界。
+- 把各 source/test 的角色、SHA 與本輪查核結果寫回 `SOURCE_FILE_INVENTORY.csv`；同步 `SOURCE_DECOMPOSITION_PLAN.md`、`WORK_STATUS.md`、`WORK_LOG.md` 及本交接報告。
 
-## 本輪判斷
+## 主要技術判斷
 
-- 既有 Application audit 的四種 entry route 已有 §18.1 source evidence；本輪沒有將同一分析另開新章。
-- 單看 `src/start.js` 不代表任何 body/geometry kernel 已完成追溯；後續需依 Option B workflow 從真正的 feature consumer 繼續下沉。
-- 目前最主要的工程阻塞仍是 SD-0 2,883 個未讀 blobs，以及各功能的 caller/data/test/license graph 缺口；不能以 55 個 verified blobs 推論整體完成。
+- Epic `createPoser` 與 Momentum `createRig` 是兩套不同 solver/data contract。Epic 使用 CSR sparse skinning，shape-dependent table 最大保留 12 influences；Momentum rig 使用 127 joints 與 fixed 8 influences。不得合併其 schema。
+- `bindDeform` 的 innermost vertex loop 已是 scalar arithmetic；真正需要拆除的是 FK 前段的 per-joint Three.js object graph，並保持 column-major matrix、parent*local order、nonuniform-scale shear、aliasing 和 precision。
+- `prepareLegs`（stance/motion support）、`prepareFootLock`（post-skin sole correction）與 `poseDrag`（interactive IK）是三個不同演算法；Footsie 又有獨立的 capture/support/re-solve/contact flow。
+- Three.js `0.181.2` 的部分 primitives 已追到原始 arithmetic 及零向量、antiparallel、Euler singularity 等分支；仍需做獨立 fixtures 和全 caller closure。
 
-## 驗證與限制
+## 尚未完成／限制
 
-- 變更僅限工作規則、工作提示、source audit plan、inventory、status、log 與 handoff 文件。
-- No tests/build/runtime were run. No production C11/HLSL/Win32/D3D implementation was created.
-- `SOURCE_DECOMPOSITION_PLAN.md` §8 global implementation-readiness gate remains CLOSED.
+- 86/2,938 只佔 2.93%；尚有 2,852 blobs 未逐檔讀取，Humanoit 全 repository audit 沒有完成。
+- 本輪只讀了 `src/motion/frame.js` 的部分內容，因此 inventory 仍維持 NOT_READ_IN_CENSUS；不得把局部 caller trace 冒充完整 read。
+- Tests were inspected but not executed. No build/runtime/benchmark/native compilation was performed.
+- Model tables, binary assets and generated solver coefficients still need producer/provenance/license review. No Humanoit model assets were downloaded.
+- `SOURCE_DECOMPOSITION_PLAN.md` §8 remains CLOSED. No production C11/HLSL/Win32/D3D/runtime implementation was started.
 
 ## 下一步
 
-繼續 SD-0，以 pinned Humanoit tree 的 bounded directory batches 逐檔完成 content-verified classification；優先處理 Option B 所需的 entry/source/worker/data paths，再把每條必要 workflow 的 callers、underlying primitives、writer/readers、tests 和 rights 收斂到既有 specialist owners。只有 §8 全部條件通過後才開始 production implementation。
+繼續 SD-0 bounded batches，逐檔讀完剩餘 blobs；Body/Pose 下一批優先補齊 `frame.js` 完整流程、所有 motion clip/worker callers、solver-data producers、generated tables 與 independent numerical fixtures。然後回到整體 Humanoit audit，完成 Hair、Clothing、Head/Face、Renderer、App/Workspace、Storage/Formats、Services、Tests/Rights 的全 caller/data/asset graph。只有 §8 全部要求通過後才開始 production implementation。
