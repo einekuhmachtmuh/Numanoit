@@ -209,8 +209,8 @@ Three.js source references (r181):
 | Humanoit dependency / source | Observed role | Native treatment |
 |---|---|---|
 | Three.js 0.181.2 | renderer, mesh containers, camera/math, materials | Do not link/port Three.js. Rebuild a narrow D3D11 draw pipeline and C array math. Upstream source is ES modules/classes, not a C runtime library. |
-| fflate@0.8.4 | zipSync/unzipSync for .humanoit; package source src/index.ts | Do not port TypeScript implementation. Evaluate zlib for gzip/raw DEFLATE and implement a bounded ZIP32 container layer that understands central-directory/local-header consistency. |
-| zlib 1.3.1 | not used by Humanoit as npm package; native replacement candidate | Candidate for gzip (.fmr), raw DEFLATE streams in ZIP, CRC/adler functions. Use upstream C source; pin release commit; compile source into Numanoit build. No binary runtime dependency. |
+| fflate@0.8.4 | zipSync/unzipSync for .humanoit; package source src/index.ts | Do not port. Numanoit has no archive/compression runtime. If legacy conversion is approved, an independent offline script may call user-installed 7-Zip for standard ZIP extraction, followed by separate semantic schema conversion. |
+| zlib 1.3.1 | not used by Humanoit as npm package; historically inspected as a possible replacement | **Rejected by the no-compression decision.** Do not vendor, compile, link, or expose zlib in Numanoit. Its prior source/license inspection is historical evidence only. |
 | yyjson | native replacement candidate for FMR/project JSON manifests | C89 parser/writer with one header and one C source. Use read-only immutable DOM or token walk; explicitly reject duplicate schema keys, unexpected fields, extreme nesting and non-finite numbers at application layer. |
 | cgltf 1.15 | native replacement candidate, not a Humanoit package dependency | C99 single-header glTF 2.0/GLB parser and validator; use for import/accessor decoding only after validating extensions/buffers. It does not provide a complete exporter; writer remains a separate module. |
 | three-mesh-bvh@0.9.5 | picking, nearest surface/contact/overlap consumers | Not required for the first static draw. Later implement C BVH or compare a C library; keep brute-force reference for correctness. Do not port the JS class tree. |
@@ -222,13 +222,13 @@ Three.js source references (r181):
 ### 6.1 Verified upstream source records
 
 - [fflate package.json](https://github.com/101arrowz/fflate/blob/cdd3dcc97a2441145b8195fdf11119e9275e95c4/package.json) states version 0.8.4 and MIT; [src/index.ts](https://github.com/101arrowz/fflate/blob/cdd3dcc97a2441145b8195fdf11119e9275e95c4/src/index.ts) is TypeScript. Upstream commit: cdd3dcc97a2441145b8195fdf11119e9275e95c4 (2026-12-07).
-- [zlib 1.3.1 zlib.h](https://github.com/madler/zlib/blob/v1.3.1/zlib.h) describes gzip and raw DEFLATE support; [inflate.c](https://github.com/madler/zlib/blob/v1.3.1/inflate.c); [LICENSE](https://github.com/madler/zlib/blob/v1.3.1/LICENSE). Tag commit: 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf (2024-01-22). zlib license is its own permissive license, not MIT.
+- [zlib 1.3.1 source/header/license](https://github.com/madler/zlib/tree/v1.3.1) was inspected in an earlier research round to assess a then-considered codec replacement. That proposal is withdrawn: source/license evidence is retained for history only; zlib is not an approved Numanoit dependency.
 - [yyjson README](https://github.com/ibireme/yyjson/blob/40bb8a76e6bcd9f0635bb05b467e5eb783efc3cc/README.md), [yyjson.h](https://github.com/ibireme/yyjson/blob/40bb8a76e6bcd9f0635bb05b467e5eb783efc3cc/src/yyjson.h), [yyjson.c](https://github.com/ibireme/yyjson/blob/40bb8a76e6bcd9f0635bb05b467e5eb783efc3cc/src/yyjson.c), [LICENSE](https://github.com/ibireme/yyjson/blob/40bb8a76e6bcd9f0635bb05b467e5eb783efc3cc/LICENSE). README describes ANSI C / C89; source commit 40bb8a76e6bcd9f0635bb05b467e5eb783efc3cc (2026-12-24), MIT.
 - [cgltf.h](https://github.com/jkuhlmann/cgltf/blob/85cd62382dfea638278962690cf515023f33ed00/cgltf.h) declares version 1.15 and C99 single-file implementation; [LICENSE](https://github.com/jkuhlmann/cgltf/blob/85cd62382dfea638278962690cf515023f33ed00/LICENSE). Commit 85cd62382dfea638278962690cf515023f33ed00 (2026-02-02), MIT.
-- [miniz.h](https://github.com/richgel999/miniz/blob/347653fb1b4dec254f71cebe3b6ca40fdaeab458/miniz.h) describes DEFLATE/ZIP, and explicitly notes no gzip header support in the zlib-style API. It is therefore not selected as the direct FMR gzip replacement. This does not assert that a custom gzip wrapper is impossible; it avoids adding a custom format wrapper when zlib already supports gzip.
+- [miniz.h](https://github.com/richgel999/miniz/blob/347653fb1b4dec254f71cebe3b6ca40fdaeab458/miniz.h) was inspected in the earlier codec-research stage. Its ZIP/DEFLATE API details are retained only as historical source evidence; no miniz/DEFLATE implementation is permitted in Numanoit under the current no-compression decision.
 - [Three.js r181 source](https://github.com/mrdoob/three.js/tree/r181), release commit f265b19cceb299184bcc26653ad53452c4349e70; Humanoit lockfile resolves Three 0.181.2.
 
-All candidate C libraries remain **not vendored / not built / not linked**. Before adoption: pin exact source, retain license and notices, inspect compile-time configuration, audit allocator callbacks and integer types, compile under UCRT64 C11, run their relevant test suites, inspect PE imports, and check security advisories. zlib/yyjson/cgltf are recommendations based on inspected public source—not yet approved dependency lock.
+yyjson/cgltf remain unapproved candidates pending exact consumer, license, language/API and validation review. zlib is rejected and must not be reconsidered as a Numanoit runtime dependency under the current no-compression decision. Any future external converter is a separate tool and does not alter the Numanoit runtime dependency policy.
 
 ## 7. C module breakdown for the first implementation
 
@@ -241,10 +241,10 @@ All candidate C libraries remain **not vendored / not built / not linked**. Befo
 | nm_math.c/.h | vector/quaternion/matrix, finite-safe normalize, transforms | no heap object per vector |
 | nm_mesh.c/.h | mesh arrays, topology, UV seam mapping, normals, bounds, validation | no D3D resource ownership |
 | nm_json.c/.h | yyjson boundary and schema validation helpers | no arbitrary JS parsing/eval |
-| nm_compress.c/.h | zlib gzip/raw DEFLATE wrappers, strict output limits | no archive path extraction |
+| nm_project_raw.c/.h | raw native project block validation, bounded offsets/counts, schema checks, SHA-256 identity and atomic file replacement | no archive parsing or compression/decompression |
 | nm_model_profile.c/.h | validate/read Numanoit-owned versioned profile arrays; no MHR NPZ/FMR1 parsing | no project ZIP handling |
 | nm_body_eval.c/.h | parameter mapping, morph, FK, generic corrective, variable-influence LBS and body finish kernels | no renderer API calls |
-| nm_project_zip.c/.h | ZIP central directory, limits, entry lookup, CRC/DEFLATE, project schema bridge | no generic extract-to-filesystem |
+| Legacy converter (separate offline tool, not a Numanoit module) | external 7-Zip invocation for standard archive extraction, then semantic schema transformation and independent validation | not linked into or launched by the Numanoit editor/runtime |
 | nm_project.c/.h | application project state, versioning, asset hashes, atomic save/open | no model solver implementation |
 | nm_gltf_import.c/.h | cgltf wrapper + supported GLB subset | no promise of full glTF extension coverage |
 
@@ -288,7 +288,7 @@ Before porting full assets, create owned deterministic fixtures:
 6. Skinning: identity palette and one/two/eight nonzero influences; verify all eight are evaluated and output is finite.
 7. Solver end-to-end: fixed controls/pose produce expected bounds, positions, normals and joint locations. Compare with a pinned JS-generated golden fixture only if the exact input model data is licensed and available; otherwise use independently specified synthetic data and label it as algorithm smoke coverage, not Humanoit parity.
 8. Renderer: static indexed triangle; resize/recreate; shader bytecode/layout failure; resource partial-init unwind; device removed/reset; shutdown with outstanding CPU upload completion.
-9. Persistence: .humanoit adversarial archives, duplicate entries, traversal paths, CRC mismatch, ratio/size limits, unsupported extensions, SHA mismatch, atomic-save interruption and project reopen.
+9. Persistence: raw native project malformed/truncated blocks, duplicate block IDs, overlapping/out-of-range offsets, alignment, count/size overflow, schema version, SHA mismatch, atomic-save interruption and project reopen. If a separate legacy converter is approved, test its 7-Zip extraction limits, traversal/duplicate paths, process failures, cleanup and semantic schema validation outside Numanoit.
 10. Debug and Release: same invalid-input cases must reject the same data; only diagnostic detail may differ.
 
 No golden output, timing or performance number is asserted until tests are created and run.
@@ -297,9 +297,9 @@ No golden output, timing or performance number is asserted until tests are creat
 
 - Humanoit public Git tree does not track its generated `momentum.fmr`; its historical packer depends on local MHR NPZ arrays. Under the current user direction this is not a Numanoit blocker: do not download those assets and do not port the FMR parser/packer. Exact MHR model output parity is outside the no-asset scope.
 - Whether Option B's first Body/Face milestone uses Momentum as the only initial engine or must also load Epic-format projects remains a separate scope/compatibility decision. This audit recommends Momentum as the first algorithm source, not a claim of Epic parity.
-- .humanoit read-only import vs native format-only policy is still not explicitly selected by the user. Option B selection alone does not resolve this.
-- Exact ZIP feature subset, ZIP64/data-descriptor support, extension policy and legacy schema migration require fixture inventory before code.
-- zlib/yyjson/cgltf are inspected candidates only; no vendoring or compile tests exist.
+- Numanoit does not directly import/export .humanoit. If legacy conversion is later explicitly approved, it will be a separate offline script using user-installed 7-Zip for standard ZIP extraction and a separate schema converter; no direct ZIP reader belongs in the editor.
+- Legacy converter coverage (supported .humanoit schema versions, sidecars, attachments and migration) remains an optional, separate decision; it is not a Numanoit ZIP/DEFLATE implementation requirement.
+- yyjson/cgltf are inspected, unapproved candidates; zlib was considered historically but is now explicitly rejected by the no-compression policy.
 - Three.js GLSL pass inventory is incomplete; the composite fabric shader and feature materials require separate passes and ABI review.
 - No native implementation, build script, C/HLSL source, fixture, build, unit test, Windows runtime test, PE audit or performance benchmark was executed in this task.
 
