@@ -1156,3 +1156,39 @@ All test files above were read but not executed. No passing test result is claim
 - Hair 全 workflow 仍未 source-traced；guide/follower producer、brush/lock picker/import、full editor/panel lifecycle、remaining workers/shaders/readers/format migrations、third-party internals/rights 和 independent numerical oracles 仍阻擋 implementation。
 - SOURCE_DECOMPOSITION_PLAN.md §8 global implementation-readiness gate 仍 CLOSED。
 
+
+
+## 2026-12-29 — Hair authoring / picking / import / AnyHair native source peel-down
+
+### Baselines
+- Numanoit live main at task start: `46a01d540caa839dd518c964d90253a2887bb90a`; Humanoit 1.4.0 remains pinned at `b802c2a8429c640fa871c23e3491e76a5778f9f4`.
+- Humanoit recursive tree remains 3,097 entries / 159 directories / 2,938 blobs; tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`.
+- AnyHair source pin from Humanoit NOTICE: `baitouwuya/any-hair@77e1a58f20c695d42f1124364e97740c1180e09f`.
+
+### Newly full-read Humanoit blobs (27; exact SHAs in SOURCE_FILE_INVENTORY.csv)
+- Runtime source (20): `src/studio/figure.js`, Hair `panel.js`, `author.js`, `brush.js`, `flow.js`, `flow-map.js`, `lock-picker.js`, `create.js`, `curves.js`, `import.js`, `line-field.js`, `locks/cluster.js`, `scissors.js`, portrait `surface.js` / `scalp.js`, `surface-flow.js`, `mesh-solve.js`, `safe-hair.js`, `service.js`, and `public/hair-solver/solver-worker.js`.
+- Script: `scripts/fit/author-hair.mjs`.
+- Tests read but not run: `author.test.mjs`, `create.test.mjs`, `cut-brush.test.mjs`, `lock-picker.test.mjs`.
+- Full legal/notice reads: `public/hair-solver/LICENSE`, `NOTICE.txt`.
+- `public/licenses/Native-Web.txt` is 1,920 lines and the returned body was truncated; it remains NOT_READ_IN_CENSUS and is not part of the 27 promotions.
+
+### Source findings
+1. Full figure/panel reads confirm composition root and closure-owned UI/state orchestration; panel includes WeakMap/context lookup, callbacks, AbortController and dynamic imports. Decomposition must separate UI adapter, document/job state, numeric arrays and resource lifetimes.
+2. Full author/curves reads establish recipe→guide/follower typed-array path, 24-station geometry and guide/follower spatial linking. Line-field direction is estimated from a symmetric tangent tensor and smoothed; lock clustering combines descriptors, hard seams and motion response probes.
+3. Brush/scissors/picker split into pointer/camera/depth adapters, tile/spatial candidate search and exact geometric tests/edit commands.
+4. Three creation routes differ: guide/follower authoring; local surface-flow on scalp UV/chart; AnyHair mesh-to-groom Worker. SAFE-Hair is a separate service output adapter/registration path.
+5. Humanoit NOTICE identifies AnyHair v1.3.0 upstream revision and worker/loader modifications. Followed that pin to C API, WASM adapter, internal records and selected native C++ ranges. Pipeline mapped to source mesh analysis → flow/features → geodesic → directed-flow correction → tracing → structural locks → clump synthesis → rooting/refinement → pack/free.
+6. Upstream ID domains (vertex/face/half-edge/component/feature/curve/lock/structural lock/scalp face) share 32-bit representation but must not be conflated. C API borrowed input and owned output lifetimes also differ.
+7. AnyHair C++ review used selected ranges/declarations, not complete end-to-end reviews. Tests/oracles have not run.
+
+### Inventory and documentation
+- Promoted 27 exact-SHA-verified blobs; count changed from 293 to 320 / 2,938; 2,618 remain unread; 159/159 directories verified.
+- 20 newly classified RUNTIME_SOURCE, one SCRIPT_OR_TOOL, four TEST_SOURCE_OR_FIXTURE, and two DOCUMENTATION_OR_LEGAL. Public worker and LICENSE roles were corrected from path-derived labels.
+- Extended HAIR_CLOTHING_AUDIT.md §16.5; refreshed SOURCE_DECOMPOSITION_PLAN.md and WORK_STATUS.md; updated SOURCE_LOWER_LAYER_AUDIT.md route; replaced LAST_WORK_REPORT.md.
+- No Numanoit implementation source added.
+
+### Validation / limits
+- Every one of the 27 promoted paths was compared with its inventory blob SHA before changing review status.
+- Four test files were read but not executed. No build/runtime/compiler/benchmark/parity/oracle was run.
+- AnyHair third-party legal, toolchain, dependency and rights review remains pending. Native-Web.txt is not complete.
+- Global implementation gate §8 remains CLOSED; no production C11/HLSL/Win32/D3D/runtime/build/test work began.

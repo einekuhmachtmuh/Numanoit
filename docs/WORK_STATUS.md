@@ -2,8 +2,8 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 live main HEAD：`675b51f4419ec33f8f40f50059de84e82ccfa920`
-- 本輪 workflow-first prompt、Hair lock source audit 與 inventory 更新 commit：`623c0b575a8475bcc4054f254c053295085b2c10`。
+本輪開始時 live main HEAD：`46a01d540caa839dd518c964d90253a2887bb90a`
+- 本輪開始前最後一個 audit/handoff commit：`623c0b575a8475bcc4054f254c053295085b2c10`。
 本輪開始時 SHA 僅為 baseline；每次啟動仍須重新查詢 GitHub live ref/tree。
 
 ## 1. 一句話狀態
@@ -28,19 +28,19 @@
 - Meta MHR：v1.2.2，commit `137525d1f27011afe65e475b9b3071518d43f954`。
 - Meta Momentum/PyMomentum：v0.1.114，commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
 - Eigen source analysis：5.0.1 tag commit `bc3b39870ecb690a623a3f49149a358b95c5781d`；Momentum CMake accepts 5.0.x, while pinned pixi environment resolves 5.0.1.
-- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。前一輪完整讀取 26 個 source blobs 與 5 個 test blobs，涵蓋 garment contact/workspace/pressure/preview workers 及對應 regression fixtures。本輪再完整讀取並核對 67 個 source/test blobs：motion facade 與 editor/UI/project/keyboard callers；Creator sequences/routines/preview cache；face performance/depth；prompt/Companion/voice service；hair lock frame/live/solver/contact/friction/scalp、game LOD/cards/rig/GLB、portrait UHP1 bake/player 及其 test source。`editor.js`（1,079 行）以及 shell/dialog、project、settings、panels、foot tests、automation callers均已完整讀取。所有 promoted rows 均在完整讀檔及核對 Humanoit pinned blob SHA 後才更新清冊。測試原始碼僅閱讀，未執行。詳細 evidence 見 BODY_RIG_POSE_DYNAMICS.md §§17.8.11–17.8.12、HAIR_CLOTHING_AUDIT.md §§16.3–16.4、APP_WORKSPACE_PERSISTENCE.md §18.3。
-- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 293 個已完整讀取並標 CONTENT_VERIFIED，另 2,645 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
+- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。前一輪完整讀取 26 個 source blobs 與 5 個 test blobs，涵蓋 garment contact/workspace/pressure/preview workers 及對應 regression fixtures。前幾輪已完整讀取 26 個 source + 5 個 test、67 個 source/test 與 16 個 Hair lock/session/cache/worker source/test blobs。本輪再完整讀取並核對 27 個 Humanoit blobs：20 runtime source、1 script、4 Hair test sources、AnyHair LICENSE 與 NOTICE。範圍包含完整 `figure.js` / `panel.js`、authoring/curves/flow/cluster、brush/scissors/lock-picker、import、local surface-flow、SAFE-Hair、worker 與 portrait scalp/surface。另追讀 AnyHair v1.3.0 固定 upstream revision 的 C API、WASM adapter、核心 native source selected ranges。`Native-Web.txt`（1,920 行）工具回傳遭截斷，未升級驗證。所有 27 個 promoted rows 均先核對 pinned blob SHA。測試原始碼僅閱讀，未執行。詳細 evidence 見 HAIR_CLOTHING_AUDIT.md §16.5。
+- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 320 個已完整讀取並標 CONTENT_VERIFIED，另 2,618 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
 
 ## 4. Audit coverage（權威狀態見 SOURCE_DECOMPOSITION_PLAN.md §5）
 
 | Workstream | 目前狀態 | 核心缺口 |
 |---|---|---|
-| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；293/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,645 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
+| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；320/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,618 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
 | Application / Editor / Workspace | PARTIAL | 已完整讀取 editor.js、shell/dialog keyboard dispatch、preview toolbar、settings/session、projects、parts、foot tests、automation controls；仍需其他 panels/tools/MCP callers、全部 project races、async error/cancel/late-result 與 worker/service edges |
 | Body / MHR / Momentum / Epic | PARTIAL | 已增加 face performance/depth registration 與 voice channel trace；仍缺 model/DNA mapping provenance、GLTF/FBX loader internals、全 caller/worker coverage、model-data provenance 和 independent fixtures |
 | Rig / Pose / Motion | PARTIAL | 已完整讀取 app motion facade、editor/UI/settings/project/keyboard callers、procedural/sequence/preview cache、face/depth/voice/prompt/Companion paths、contact history/bake；仍缺 GLTF/FBX/MediaPipe/ONNX runtime internals、所有 dynamic/indirect callers、worker failure branches、format writers/readers、rights 和 independent oracle matrix |
 | Dynamics | PARTIAL | garment pressure/local-grip 已追到 createPressure/loads/local-loads/refine scalar kernels 與部分 caller branches；全 motion/app command graph、其餘 worker/service edges、參數 provenance、solver stability 與 independent oracle 仍未閉合 |
-| Hair | PARTIAL（lock preparation/session/cache/worker/build bounded branch 已 full-read；solver/game/portrait 子分支已有先前分析） | 完整 guide/follower authoring、brush/lock-picker/import producers 與 callers、panel/editor 全生命週期、其他 worker/shader/backend、reader/schema migration、third-party source/rights 與 executable numerical oracles |
+| Hair | PARTIAL（新增 authoring/curves/flow/cluster、brush/scissors/picker、import、local surface-flow、SAFE-Hair、panel/figure 與 AnyHair native selected ranges；lock session/cache 已前輪 full-read） | 完整 producer/caller graph、panel/editor lifecycle、shader/GPU consumers、reader/schema migration、完整 AnyHair native internals/threading/error paths、third-party toolchain/rights 與 executable numerical oracles |
 | Clothing | INITIAL SAMPLE（新增 fitted lifecycle、contact descriptors 與 dynamics bridge） | 完整 pattern/seam/garment/drape/solver/material/persistence workflow、完整數值 kernels/callers/independent fixtures；本輪已把 prepareContacts 的直接 consumers 與 source-of-truth modes 分類，但 indirect UI/worker closure 未完成 |
 | Head / Face / Portrait / Skin | INITIAL SAMPLE | 完整 sculpt、landmark、material、texture、animation graph |
 | Conform / Scan / Auto-align | INITIAL SAMPLE | fitting solvers、worker/data/provider graph |
@@ -49,7 +49,7 @@
 | Automation / Services / Companion / MCP | INITIAL SAMPLE | tool schemas、auth/session、service protocols、external executables |
 | Scripts / Tests / Assets / Rights | INITIAL SAMPLE | 全檔案分類、independent test/oracle mapping、asset provenance |
 
-Hair 於 2026-12-29 新增 §16.3–§16.4：完整讀取部分 lock frame/live adapter、60 Hz reduced lock solver、120 Hz dense XPBD、contact/friction/scalp fields、game LOD/cards/reduced rig/portrait UHP1 player 與 test sources。Hair 目前僅對這個子分支標 PARTIAL，並非全 Hair workflow 完成。兩個 solver 的 timestep 分別為 1/60 與 1/120，演算法和自由度不同，不得合併推論。列出的 tests 僅讀取，未執行。
+Hair 於 2026-12-29 的 §16.3–§16.5 累積 source samples：§16.3–§16.4 包含 lock frame/live adapter、60 Hz reduced lock solver、120 Hz dense XPBD、contact/friction/scalp fields、game LOD/cards/reduced rig/portrait UHP1 player；§16.5 新增 authoring/guide-follower、curves/flow/cluster、brush/scissors/picker/import、local surface-flow、SAFE-Hair service、panel/figure 與 AnyHair native selected ranges。Hair 仍為 PARTIAL，並非全 Hair workflow 完成。兩個 solver 的 timestep 分別為 1/60 與 1/120，演算法和自由度不同，不得合併推論。新列 tests 僅讀取，未執行。
 
 Companion/MCP 已新增 source-boundary sample：讀取 HTTP server/pairing/native probes、browser client、projects adapter/service、MCP bridge、release/build/update/unpack 及平台 launcher/setup。HTTP bearer pairing 與 MCP WebSocket challenge/proof 是不同協定；Companion Projects 是 adapter，filesystem service 位於 services/projects.mjs。Companion/MCP 仍屬 INITIAL SAMPLE／optional integration plane；tests 僅讀未執行，所有 tool/caller/permission/right parity 尚未閉合。
 
@@ -68,10 +68,10 @@ NeDO／cloth 已從 Humanoit caller 追到 pinned external sources：Tailored 1/
 
 ## 6. 下一步（依序）
 
-1. 繼續完成 SD-0：目前核實 293/2,938 blobs；逐檔讀取其餘 2,645 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
+1. 繼續完成 SD-0：目前核實 320/2,938 blobs；逐檔讀取其餘 2,618 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
 2. 繼續 SD-1：雖已完整讀取主要 motion/editor callers，仍須掃描其他 panels/tools/MCP、event references、dynamic imports，並閉合 async worker/service cancel/error/late-result 與 project/tab race。
 3. 完成 SD-8 所需 format writer/reader/migration/GLB extension/asset provenance closure。
-4. 依 SD-3 完成 Hair 尚未閉合的 guide/follower producer、brush/lock-picker、authoring/import 與 trim 的完整 caller graph，繼續追 shader/render consumers、其餘 worker 和 reader/schema migration；本輪已 source-trace 的 lock session/cache/generation worker 不需重複盤點。再完成 SD-4 Clothing pattern/seam/garment/drape/backend，之後依 SD-2/5/6/7/8/9/10 收斂其他 workstreams。
+4. 依 SD-3 繼續 Hair：先閉合本輪已讀的 figure/panel/author/brush/picker/import/curves/flow/cluster/surface-flow/SAFE-Hair 三條產生路徑之 direct/indirect callers；再追 shader/D3D/GPU consumers、format readers/writers/migrations 與全部 AnyHair native translation units、helpers、SIMD/threading/error semantics 和 independent tests。不要重複盤點已 source-read 的 lock session/cache/generation worker。再完成 SD-4 Clothing pattern/seam/garment/drape/backend，之後依 SD-2/5/6/7/8/9/10 收斂其他 workstreams。
 5. Motion/Body/Dynamics 已新增內建 PBIK、外部骨架路徑、toe/foot rigs、toe contact、capture wrapper、Footsie solver 與 XPBD 的低階 source sample；lower-leg、兩條 calf tissue paths、plantar 8-patch/11-chamber contact、kneel contact 與 dynamics engine leg ordering 已讀至 source-level kernels。但 `createFootCapture` 尚未找到 production caller，toe/manual-foot/viewport refinement、face/GLB loader、workers 與全部 direct/indirect callers 仍未閉合，不可提升至 SOURCE-TRACED。
 6. 僅在 SOURCE_DECOMPOSITION_PLAN.md §8 全部要求通過後，才開始 production implementation。
 
@@ -82,4 +82,4 @@ NeDO／cloth 已從 Humanoit caller 追到 pinned external sources：Tailored 1/
 - 全 repository coverage/gate：[SOURCE_DECOMPOSITION_PLAN.md](SOURCE_DECOMPOSITION_PLAN.md)。
 - 歷史與本輪研究過程：[WORK_LOG.md](WORK_LOG.md)；最近交接：[LAST_WORK_REPORT.md](LAST_WORK_REPORT.md)。
 
-本輪補充：Humanoit lock preparation 分支新增 16 個完整 source/test reads，inventory 現為 293/2,938 CONTENT_VERIFIED、2,645 未讀；Hair 仍為 PARTIAL，兩個新 test files 只讀未執行。相關技術證據見 HAIR_CLOTHING_AUDIT.md §16.4.7。
+本輪補充：Humanoit Hair authoring/geometry/picking/import/local generation/SAFE-Hair/panel/figure 分支新增 27 個完整 blob reads（20 runtime source、1 script、4 tests、LICENSE、NOTICE），inventory 現為 320/2,938 CONTENT_VERIFIED、2,618 未讀；AnyHair v1.3.0 native upstream 已追至 selected C++/C ABI ranges，尚非完整 audit。Tests 只讀未執行，Native-Web.txt 未完整讀取。Hair 與 global gate 仍為 PARTIAL/CLOSED。相關證據見 HAIR_CLOTHING_AUDIT.md §16.5。

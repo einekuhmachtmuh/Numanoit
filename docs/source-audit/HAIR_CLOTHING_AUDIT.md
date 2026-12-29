@@ -319,4 +319,122 @@ Source links（均固定 Humanoit 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5
 - [session tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-session.test.mjs)
 - [prepare/cache tests](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/tests/hair-studio/lock-prepare.test.mjs)
 
-本節只把 lock preparation/session/cache/worker 的 bounded branch 提升至 source-read verified；Hair 全 workflow 仍為 PARTIAL。尚未閉合的項目包括 guide/follower source producers、brush/lock picker/authoring/import 完整呼叫鏈、panel/editor lifecycle 的全 caller graph、所有 worker/shader/backend 分支、storage/reader/schema migrations、third-party internals/rights，以及可執行 tests 與獨立 numerical oracles。panel.js、figure.js 本輪僅讀取相關片段，未提升 inventory 狀態。
+§16.4.7 記錄的是 lock preparation/session/cache/worker bounded branch；本輪 §16.5 補入 guide/follower authoring、brush/picker/import、local surface generation、SAFE-Hair 與 AnyHair worker/upstream solver samples。Hair 全 workflow 仍為 PARTIAL。仍未閉合的項目包括所有 producer/caller graph、完整 panel/editor lifecycle、shader/D3D consumers、其餘 worker/backend、storage/reader/schema migrations、AnyHair 完整內部單元與 tests、第三方依賴/toolchain/rights，以及 independent numerical oracles。§16.5 已完整讀取 panel.js、figure.js；這不代表所有 caller 已追完。
+
+
+### 16.5 Hair authoring、guide/follower generation、picking 與 AnyHair native boundary
+
+本節沿 §16.4.7 之後尚未閉合的 Hair producer 路徑繼續追讀。Humanoit 基準固定為 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`。本輪完整讀取並核對 inventory blob SHA 的 Humanoit blobs 共 27 個：20 個 runtime source、1 個 script、4 個 test source、2 個 legal/notice files。每個 path 與 SHA 已寫入 `SOURCE_FILE_INVENTORY.csv`。`public/licenses/Native-Web.txt` 有 1,920 行，本輪回傳遭截斷，沒有升級為 CONTENT_VERIFIED，仍為 NOT_READ_IN_CENSUS。
+
+#### 16.5.1 已完整讀取的 Humanoit source
+
+**Composition / editor / authoring**
+- `src/studio/figure.js`（`dba5ebc972a86d2feea5cf6e353d7ce0d63470fa`）：完整讀取；`createFigure` 是 composition root，建立並連接 body/portrait/studio/wardrobe/renderer 等 subsystem。它不是應移植的單一 domain object。
+- `src/hair-studio/panel.js`（`86ab60b1ef13e6c61a4e1f0430e5bebe2cf2f3d8`）：完整 585 行；包含 event routing、context lookup、`WeakMap` per-context state、closure、`AbortController` watcher cleanup、dynamic import 與 UI dispatch。拆解時分離 view adapter、edit command、document reference、job/cancel state 和 disposable resources。
+- `src/hair-studio/author.js`（`e192c4730823b8b0de17f7a4a7f1a17caa370f88`）：recipe parsing/interpolation 與 guide/follower typed-array production；輸出已是連續 numeric buffers，不應重建 object-per-point graph。
+- `src/hair-studio/create.js`（`e702de82b40f9c7d1c1fc06a32ad81df7ab0ac50`）：portrait/SAFE-Hair/Meshy/Companion/service orchestration 與 persistence；external operation adapters 不等於 hair geometry solver。
+
+**Geometry / flow / selection / edit**
+- `src/hair-studio/curves.js`（`5f5adfc96cf87867bcce7d15e0e96e38d83bb59a`）：完整 884 行；guide styling、follower construction、curve linking 與 spatial link-grid。資料契約包括 24 stations、72 position scalars/curve、480 guides、20,000 followers。link grid 使用局部 covariance/direction estimation 與鄰域候選，不是 object identity 或單純全域 nearest-neighbour。
+- `src/hair-studio/line-field.js`（`1f766eff8f718c6795294e4595d9acc0ce0adeb8`）：`alignFlow` 將 curve tangent 組成 symmetric tensor field，估計方向後做 spline/tridiagonal smoothing；是獨立 numeric kernel。
+- `src/hair-studio/flow.js`（`085e1787a17c0f276fb09a2da4c749f84237be71`）及 `flow-map.js`（`1c04fca11b5fd413184224bb21f496fe34988a7d`）：flow/guide selection、root hold 與 image/UV field mapping；UI/texture representation 要與 scalar field 分離。
+- `src/hair-studio/locks/cluster.js`（`314ec4160755e4feada1650dd0034b4577214f5d`）：curve descriptors、hard seams、spatial partitions、farthest-point/two-means 類分割與 representative refinement。`motionFeatures` 會用 dynamics probes 比較形狀響應；不能將整個 lock clustering 誤寫成 vanilla k-means。
+- `src/hair-studio/brush.js`（`ff0bf1cb25ed50d3b4b0a88ddf59cd5bb22308e6`）、`scissors.js`（`0933603cfc38b55bd8ebe4cab05f46d4062108bd`）及 `lock-picker.js`（`9ab82c6d2324967e1ca1284f3799e056af1644f2`）：pointer/event state、screen-space projection、depth/occlusion、segment/tile filtering、curve intersection、selection 與 edit/undo。需區分 input adapter、camera projection、depth query、candidate enumeration、exact geometric kernel、edit transaction；不把 DOM/pointer 或 Three.js object 當作數值核心。
+- `src/hair-studio/import.js`（`b60c60f726d1aaaaafe04bf4acacdfc5def7b71a`）：OBJ/GLB 與多代 HAI groom import/validation/conversion，並路由到 local surface 或 AnyHair solver。Reader、validation、data conversion 和 solver dispatch 是不同責任。
+- `src/portrait/surface.js`（`24f4ffd6d3fd9e89017b6070b3982e487099137c`）及 `src/portrait/scalp.js`（`21572acace6cda97ece7daa244a158479951e7a7`）：portrait surface basis/geometry adapter、scalp distance field、triangle barycentric rasterization、bilinear sampling 與 hairline/chart data。需把 `Surface` object wrapper 與 scalar/array operations 分離。
+- `src/hair-studio/surface-flow.js`（`d53866ccd387615da84abd7cb76ea413a5d88708`）：local surface-driven strand generation；UV chart、scalp coverage、height/flow field、root sampling 後直接生成 strand paths。這不是 AnyHair mesh-to-groom solver。
+
+**External service / worker boundary**
+- `src/hair-studio/mesh-solve.js`（`3475679a912ebe81b61cf78495490212fb280b16`）與 `public/hair-solver/solver-worker.js`（`d0980ea43f7bdfe92f623b40deffd8916f643ac2`）：Worker message/error/timeout/cancel、WASM memory/input/output transfer 與 solver invocation。Worker protocol、buffer ownership、WASM ABI 和 native algorithm 要分開描述。
+- `src/hair-studio/safe-hair.js`（`dbfc7f28f28aeba58faa1b927de3ff4ba6c2c5a8`）及 `service.js`（`2511a220a04e1acb292f0d6479824e83ad81fb9d`）：SAFE-Hair response parsing/registration、scalp fitting/collision validation 與 Companion service adapter。它們消費服務輸出，不是 local authoring kernel。
+- `scripts/fit/author-hair.mjs`（`3502b3209778b3a62148c761eb8bd2cd847d6822`）：fit/authoring script，會產生 archive output。Numanoit no-compression/no-archive-codec 決策不因此改變，不引入 ZIP implementation。
+
+#### 16.5.2 必須分開的三條生成路徑
+
+1. **Recipe/guide/follower path**：`author.js` / `curves.js` 建立可編輯 guide/follower flat arrays；`style`、`children`、`linkFibers`、`linkGrid` 是資料轉換與幾何 kernel。
+2. **Local surface-flow path**：`surface-flow.js` 依 portrait scalp chart、coverage、field 與 sampling 產生 strand data；`portrait/scalp.js` 提供 surface/scalp primitives。
+3. **Mesh-to-groom worker path**：`mesh-solve.js` 把 mesh/config 交給 worker，透過 WASM C ABI 執行 AnyHair。SAFE-Hair 是另一條 external service result adapter，不可與這條 native solver path 混作同一演算法。
+
+三條路徑的輸入、ownership、演算法、失敗語意及 external dependencies 不同；未來 module map 必須分開標註。
+
+#### 16.5.3 AnyHair native source pin 與 ABI
+
+Humanoit `public/hair-solver/NOTICE.txt`（`a4cd0ff9c2f3c29b93c810ed198f8001df20d1be`）把 solver 指向 [baitouwuya/any-hair @ `77e1a58f20c695d42f1124364e97740c1180e09f`](https://github.com/baitouwuya/any-hair/tree/77e1a58f20c695d42f1124364e97740c1180e09f)，標示 Mesh-to-groom solver v1.3.0、Apache License 2.0。Notice 說明 Humanoit 修改 `solver-worker.js` 與 32-bit `mesh_to_groom.js` loader；WASM files 和 64-bit loader 標示為 unmodified。Humanoit `public/hair-solver/LICENSE`（`01411704697d0578b09391ac5549ff74e531201d`）為完整 Apache 2.0 license text。此為來源/notice evidence，不代表 third-party legal review 已完成。
+
+已追讀 AnyHair 固定 revision 的下列 source entry/ranges（只代表讀取區段，不代表巨大 translation units 全檔已完成 audit）：
+- `native/include/mesh_to_groom_c_api.h`（`012b822d77aa79a09f14fa54d3b398046e74539c`）：packed C ABI、ABI version 101、input mesh/config/output records、borrowed input lifetime 與 `mtg_free_groom` owner release。
+- `native/src/wasm_api.cpp`（`9bfdc56e8571ff91afeb8a8f9fd50e63204cc590`）：WASM linear-memory allocation/copy、C API call 與 GPU packing adapter。
+- `native/src/c_api.cpp`（`ba70e5d332963ade4e53e4538f475620cfca6c00`）：`mtg_solve_groom_ex` 到 `solve`、analysis/prepare/refine/bake/free 呼叫邊界。
+- `native/src/groom_internal.hpp`（`6b012029c6385b79d412d2486526bc8b8daf1d18`）：internal data model/type declarations。
+- `native/src/spatial_and_manifold.cpp`（`ce80be7f81920715fb5f17ff5c8da1e978a82ed1`）、`flow_and_features.cpp`（`88016383d0d9fdf33a6da4d00beea36350a9bb89`）、`geodesic_and_clumps.cpp`（`f359f646a45a8f89879e864d94cb022ffb884c2e`）：source mesh analysis、flow/features、geodesic、streamline tracing、structural lock 與 clump synthesis selected ranges。
+- `native/src/strand_rooting.cpp`（`9fac5f3406263651cda5ee114c4649e2ee9fd3b5`）、`precision_internal.hpp`（`ed528ebad99929e85f5fbe2d2dd9b53de20c8cb0`）、`precision_edits.cpp`（`bfe110d5a7f5dba8bbecbe9c7bc46ec0b22222a9`）、`precision_curve_refiner.cpp`（`1bd9db806de8b6e6a3d147c1721fed7b1902b999`）、`precision_postpass.cpp`（`0f6b05f07cce4d7465036da2fe679e4215b9850`）：rooting、edit/tube support、curve refinement 與 postpass selected declarations/ranges。
+- `build_wasm.py`（`9bd836b3c451407b5f2cd935d762757830f819e1`）：build source list 與 Emscripten flags；C++20、WASM threads/SIMD、32/64-bit variants。Compiler version 未由此 pin。
+
+#### 16.5.4 Solver call graph 與資料模型
+
+已從 C API entry 和 selected native ranges 建立主線；每個 function 內部仍須逐檔逐函式補齊：
+
+```text
+mtg_solve_groom_ex
+  -> mtg::solve / solve_draft
+    -> validate_options / validate_mesh
+    -> analyze_structure
+      -> analyze_source
+        -> rough_frame / canonical_mesh / measure_faces
+        -> BVH + manifold topology
+        -> front-axis / cranial fit / face classification
+        -> scalp / exterior surface cloud
+    -> prepare_groom
+      -> build_flow_and_features
+      -> solve_geodesic
+      -> rectify_directed_flow
+      -> trace_geodesic_paths
+      -> build_structural_locks
+    -> refine_draft
+      -> synthesize_clumps
+      -> open_ahoge_tips / snap_bang_rim / bridge_crown_gaps
+      -> root_groom
+      -> refine_rooted_curves
+    -> bake_and_pack
+  -> mtg_free_groom
+```
+
+目前直接確認的低層計算包括：
+- `analyze_source`：canonical frame、face measurement、BVH、half-edge twins、connected components、exterior/cavity/mannequin/accessory classification、head/scalp fitting。
+- `build_flow_and_features`：updo/raised-stem detection、initial flow、piece description、feature segmentation、seed emission、island linking。
+- `solve_geodesic`：positive-cost priority-queue flood；triangle-centre distances、flow coherence/alignment、feature penalties 與 explicit route links 決定 traversal cost；unreachable components 另走 supported scalp/core connection。
+- `rectify_directed_flow`：spatial cell contraction、area-weighted direction/potential aggregation、neighbour gradient、normal-aware tangent transport 與 fixed-pass smoothing。
+- `trace_geodesic_paths`：area-stratified seeds、forward/back integration、feature-specific path limits、visibility/coverage checks 與 bounded refill。
+- `build_structural_locks`：lane preparation、posterior undercoat、raised rails、scalp routes、representative/eligible lock selection。
+- `synthesize_clumps`：依 render budget/lane area allocation 建立 guide/render curves，配置 layer/depth/width/tip/density/flyaway parameters。
+- `root_groom`、`refine_rooted_curves`：master-stream fitting、render batches、follicle/coverage、undercoat refill、supported tube clearance、sibling recovery、silhouette/sampling refinement、reseat/pack。已讀部分尚不足以重建全部 numerical contract。
+
+AnyHair internal headers 有多個語意獨立的 32-bit ID domains：vertex、face、half-edge、component、feature、curve、lock、structural lock、scalp face。它們不可因 representation 同為 int32 而混用。內部 records 分別保存 borrowed mesh view、owned canonical mesh、BVH、manifold topology、surface cloud、source analysis、flow/feature field、geodesic field、trace set、structural locks、groom draft 和 final output。
+
+將來如以 C11 重建，候選的去物件化方向是明確分離：
+- borrowed input view：pointer + count + documented lifetime；
+- owned intermediate：pointer + count + capacity + owner/release；
+- stable index domains：各自 typedef/validated range，不共享未標記 integer；
+- worker boundary：message schema、cancel token、generation ID、transfer/ownership states；
+- numerical kernels：只收明確 arrays/config/output buffers，不隱藏於 scene/entity object；
+- renderer/GPU packing：獨立 consumer adapter，不把 AnyHair WebGPU pack layout 誤當 D3D11 contract。
+
+以上是 source-derived decomposition direction，不是正式 C11 API 設計，也未證明 parity；全域 gate 通過前不可實作。
+
+#### 16.5.5 Tests、rights 與尚未完成事項
+
+完整讀取但未執行：
+- `tests/hair-studio/author.test.mjs`（`b38ef72b6f2bf5a4847a745266b62577692a20a2`）：authoring recipe/array assertions。
+- `tests/hair-studio/create.test.mjs`（`b29a82b0222b2aea14779f117d7590fb571de318`）：browser/localStorage/external service create/poll/cancel/resume。
+- `tests/hair-studio/cut-brush.test.mjs`（`122d6139023885beca6d26291af4d1bad17655b8`）：synthetic brush/cut behavior。
+- `tests/hair-studio/lock-picker.test.mjs`（`0fd147f0b778041bf8d83b1852eaf2b381c078a8`）：mocked projection/depth/occlusion/picking。
+
+Remaining Hair closure:
+1. 完整追完 authoring/import/preset/scalp producers、brush/picker/scissors callers、panel/figure/editor caller graph 與每個 command 的 state owner。
+2. 追完 local surface-flow、AnyHair 與 SAFE-Hair 的 downstream renderer/shader/worker/backend/format consumers，含 GPU buffer layouts。
+3. HAI formats、GLB/Alembic import、portrait/project storage、migration、export readers/writers 的 schema/validation/round-trip closure；不把 ZIP/archive implementation 帶入 Numanoit。
+4. AnyHair native units 目前只有 selected ranges；尚需完整 source、helpers、SIMD/scalar alternatives、threading、WASM memory/exception/error paths、C API allocation/free 與 independent test oracles。
+5. 對照 bundled WASM/toolchain、AnyHair source/build scripts、linked dependencies、licenses/NOTICE 與 asset/model provenance；`Native-Web.txt` 本輪未完整讀取，不可視為 rights audit 完成。
+6. 為 numeric kernels 建立獨立可手算 fixture / oracle；目前 Humanoit tests 僅讀取，未執行。
+
+本節提升的是 27 個指定 Humanoit blobs 的 content verification 與 Hair 局部 source trace，不是 Hair SOURCE-TRACED，也不是整個 Humanoit audit 完成。Global implementation-readiness gate 仍 CLOSED。
