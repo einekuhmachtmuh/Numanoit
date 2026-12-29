@@ -86,7 +86,7 @@
 | Dynamics | bodyMomentum/centredMomentum, normalSupport, groundSupport, support-audit composition, selected ankle mechanics | PARTIAL |
 | Conform/Scan/Auto-align | selected projection/control consumers | INITIAL SAMPLE |
 | Studio/Renderer/Shaders | stage.js, figure.js and fabric/Three scene assembly samples | INITIAL SAMPLE |
-| Platform/Storage/Formats | ZIP project writer/reader, IndexedDB/file APIs, FRMA/state/HAI format samples | PARTIAL |
+| Platform/Storage/Formats | ZIP project reader/writer, browser/Companion/local stores, Creator binary cursor and gzip source samples | PARTIAL |
 | Automation/Services/Companion/MCP | tree/docs/manifests and selected protocol/service samples | INITIAL SAMPLE |
 | Scripts/Tests/Assets/Rights | tree census plus selected examples | INITIAL SAMPLE |
 
