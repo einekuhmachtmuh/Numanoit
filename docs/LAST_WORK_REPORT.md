@@ -1,115 +1,119 @@
 # Last Work Report — 2026-12-29
 
-## Objective and boundary
+## Round objective and boundary
 
-Continue the existing source-first plan. This round deepened the foot/toe capture, geometry and contact chain, then traced the shared BVH into fitted clothing interaction, fitted garment ownership, knit damage cache lifetime and dynamics contact patch generation.
+Continue source-first decomposition by tracing the garment-to-body contact path below the object/factory layer: contact descriptor production, pressure/local-load kernels, mesh refinement, editor workspace ownership, preview/sitting worker lifetime, and preview input/cache identity.
 
-This was source research and documentation only. It did not begin Numanoit implementation.
+This was source research and documentation only. No Numanoit implementation was started.
 
-## Verified repository baselines
+## Verified baselines
 
-- Numanoit `main` at round start: `5d41d5e1ebb99c93054655fb21461284bf3e75ac`.
-- Humanoit live `main` still equals pinned 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`; no source-pin drift.
-- Humanoit recursive tree: 3,097 entries, 159 directories, 2,938 blobs; tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`; not truncated.
-- Required Numanoit startup order followed: `WORKING_RULES.txt` → `docs/WORK_PROMPT.txt` → `docs/DOCUMENT_MAP.md` → `docs/WORK_STATUS.md`.
-- Current Numanoit live HEAD after this round's documentation writes must be re-queried at the next startup; do not use the round-start SHA as a current ref.
-- Inventory: 179/2,938 blobs CONTENT_VERIFIED; 2,759 remain NOT_READ_IN_CENSUS; all 159 directories TREE_TYPE_VERIFIED.
+- Numanoit main at round start: 6ca75e24c4ca5182d8d1f6985e13be44f2ee93fa.
+- Humanoit live main remained at pinned 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4; no source-pin drift.
+- Humanoit recursive tree: 3,097 entries, 159 directories, 2,938 blobs; tree SHA 9f87847df26956b0fce3f41dcf651f7eb47c0d71; response not truncated.
+- Required startup order was followed: WORKING_RULES.txt, docs/WORK_PROMPT.txt, docs/DOCUMENT_MAP.md, docs/WORK_STATUS.md, latest handoff.
+- Inventory after this round: 210/2,938 blobs CONTENT_VERIFIED; 2,728 remain NOT_READ_IN_CENSUS; all 159 directories remain TREE_TYPE_VERIFIED.
 
-## Newly fully read source and test blobs
+## Newly full-read source blobs: 26
 
-Thirteen source files were newly read in full with exact SHA verification against the pinned Humanoit inventory:
+App/workspace/review:
+- src/app/committed-body.js
+- src/app/dynamics.js
+- src/app/preview-bake.js
+- src/automation/review-outfit.js
+- src/clothing/garment-tests.js
+- src/clothing/layers.js
+- src/clothing/library-prepare.js
+- src/clothing/workspace.js
 
-- Extremities: `src/extremities/capture.js`, `foot-shape-controls.js`, `index.js`, `nails.js`, `smoothing.js`, `toe-contact.js`, `toe-refinement.js`.
-- Clothing/contact: `src/clothing/cloth-contact.js`, `fitted-grip.js`, `fitted.js`, `fitted-patch.js`, `knit-surface.js`, `contact.js`.
+Pressure/geometry:
+- src/dynamics/bake.js
+- src/dynamics/contact.js
+- src/dynamics/loads.js
+- src/dynamics/local-loads.js
+- src/dynamics/pressure.js
+- src/dynamics/probe-volume.js
+- src/dynamics/refine.js
+- src/dynamics/traction.js
 
-Eight test files were newly read in full and SHA-checked:
+Preview/sitting/cache:
+- src/motion/preview-decode.js
+- src/motion/preview-jobs.js
+- src/motion/preview-outfit.js
+- src/motion/preview-section.js
+- src/motion/preview-store.js
+- src/motion/preview-worker.js
+- src/motion/section-worker.js
+- src/motion/sitting-section.js
+- src/motion/sitting-stream.js
 
-- `tests/extremities/foot-rig.test.mjs`
-- `tests/extremities/nail-seat.test.mjs`
-- `tests/extremities/smoothing.test.mjs`
-- `tests/extremities/tip-contact.test.mjs`
-- `tests/extremities/toe-contact.test.mjs`
-- `tests/extremities/toe-gather.test.mjs`
-- `tests/extremities/toe-refinement.test.mjs`
-- `tests/clothing/fitted-grip.test.mjs`
+Rig/export:
+- src/rig/garments.js
 
-Previously verified files including `foot-rig.js`, `folds.js`, `pads.js`, `footsie-solver.js`, `relax.js`, `foot-contact.js` and the related lower-leg/plantar sources were reread for dependency/caller context and were not double-counted.
+Already verified, re-read for context but not counted again:
+- src/motion/preview-input.js (was already CONTENT_VERIFIED)
+- src/dynamics/engine.js (was already CONTENT_VERIFIED)
 
-## Findings: Foot/toe subsystem
+## Newly full-read test blobs: 5
 
-### Keep three toe constraints separate
+- tests/app/committed-body.test.mjs
+- tests/clothing/contact.test.mjs
+- tests/clothing/stocking-session.test.mjs
+- tests/extremities/foot-fields.test.mjs
+- tests/platform/foot-contact.test.mjs
 
-1. `pads.js::createToeContact` corrects little-toe/ring-toe skin sample gaps along the posed ball transverse axis, with bounded travel.
-2. `foot-rig.js::separate` solves adjacent toe-chain gather/separation offsets under a shared travel budget using alternating pair sweeps.
-3. `toe-contact.js::createToeSurfaceContact` performs adjacent toe-patch triangle contact, barycentric/inverse-mobility correction, support-area-weighted bulge return and bounded reprojection.
+All test files were read but not executed. No passing test result is claimed.
 
-These have different inputs, scales, output arrays and call timing; they are not one interchangeable solver.
+## Lower-layer findings
 
-### Capture and motion
+### Contact descriptor and solver split
 
-- `capture.js::createFootCapture` composes poser, digit-angle, folds and foot-contact adapters and retains a last frame. Pinned code search found only the foot-rig test as direct consumer; no production consumer was established. Do not conflate this helper with seated or Footsie capture dispatch.
-- `footsie-solver.js` is a separate motion support route: reconstruct captured toe channels, apply locks/spring, derive ankle/ball/CoP/pole goals, solve support with shared pelvis, evaluate the folded/skinned surface, seat heel/ankle, solve again and apply pad contact.
-- `foot-rig.js` prebinds joint/sample/ray/edge/shaft data and per-frame combines spring, toe turn/gather, web fill, fold relaxation, grounding and contact.
+- contact.js::prepareContacts returns process-local descriptors, not a reusable Contact object: band/waist descriptors, tear-opening patches, grip displacement patches, activeSources, contactAt, contactTime and elastic-edge callbacks.
+- The live editor may supply a workspace layer through layerFor; when no layer is available, authored committed damageBake marks provide a fallback. Grip pins/handles and test-session state remain runtime-local and are not persisted in project data.
+- createDynamics().garments is a clothing-only solve. It applies pressure/local fields to source skin positions without stance, IK, skinning or leg tissue stages. createDynamics.step runs the pressure stage after the relevant body/leg/sole deformation. reset clears motion and pressure history; clearGarments resets only garment/load recovery.
 
-### Nail, smoothing and viewport patch
+### Pressure fields and local scalar kernels
 
-- `nails.js` maps millimetre nail-bed records and last-phalanx frame data into a per-vertex Float32 mask.
-- `smoothing.js` accounts for edge-diagonal moment changes, digit displacement smoothing, flexor spring links and material-normal reconstruction.
-- `toe-refinement.js` is viewport-only. It creates a separate patch and does not modify authoritative simulation/export/pressure/welded-ID buffers. It uses local toe-region colliders, shared BVH queries and posed plate bounds. Identified consumers: `studio/figure.js` and `app/digit-thumbnail.js`.
+- createPressure first builds garment fields, then appends cuff, ring, probe and support-plane fields. It forms a mask and weights, optionally builds a local conforming patch, reconstructs midpoint positions/normals, applies fields to original and parent-generated points, and finishes the patch back into the frame.
+- loads.js::createLoadFields maintains per-garment/per-side response arrays, edge bindings and contactTime-driven recovery. Time reversal resets this response history. Band indentation uses a capped exponential response, subject to side, material coordinate, elastic edge, contact and stacking constraints.
+- local-loads.js::createLocalLoads maintains a separate grip-state Map, footprint WeakMap, anchor reference and rise/drag scratch. Tear patches move skin along the normal using Float32-rounded rise; grip patches apply displacement vectors through a damped spring with up to 240 Hz substeps and an 8 mm cap. Multiple grips share one travel budget per sample; released state persists until recovery settles.
+- The local-load spring moves body skin samples. fitted-grip.js moves garment stitches. These are separate physical paths with different source coordinates, state owners and collision constraints.
+- refine.js is a specialized contact-patch geometry kernel: shared-edge midpoint reuse, stable base-vertex prefix, parent-pair topology, one/two-level conforming split, tangent-plane midpoint reconstruction, local normal refresh and coarse/refined normal blending. It is not an opaque Three.js subdivision call.
+- traction.js computes pressure-map values using triangle cross-product area weighting and Float64 accumulators.
+- The native data contract must distinguish immutable body topology, per-frame masks, temporary patch parent tables, per-garment recovery arrays and per-grip spring state.
 
-## Findings: Shared triangle BVH and fitted clothing
+### Runtime and caller ownership
 
-### BVH primitive
+- Live editor app/dynamics.js obtains layerFor through clothingWorkspace.contactLayer(id). The workspace gates this interface during publication/moving preview, checks contactCurrent and switches the appropriate committed/draft damage session. contactTime is motion time in milliseconds or performance.now().
+- Ordinary preview bake creates a separate Dynamics instance and garment-instance Map per section. Sample ordering is prepareContacts → sim.step → update garment layer; therefore the body pressure solve sees the preceding layer state for that sample. Ordinary section workers terminate after the section finishes.
+- Sitting/take streaming reuses persistent section-worker lanes. Each lane keeps a sittingSection closure with its Dynamics instance and garment records across interval jobs. This lifetime differs from regular preview sections. Full-take publication terminates lanes.
+- Committed publication/review uses layerFor=undefined. committedBody, reviewOutfit, motion committedTools and library-prepare use committed damageBake/fit data rather than live draft pin/grip buffers. committedBody performs a detached createDynamics().garments pass without mutating authored model arrays.
+- clothingWorkspace owns garment runtime records in a closure-private Map. Hide/clear/dispose stops interactions and releases instances. committed(fn) detaches runtime layers, recomputes the committed body/layers, then restores original live records.
+- previewJobs separates a worker job from the client connection. An unready cancelled job aborts and terminates its worker; a ready job may be parked in a bounded idle pool. previewBake.detach invalidates generation and releases the client.
 
-`cloth-contact.js` is a cross-subsystem geometry primitive, not a clothing-private adapter.
+### Preview worker input and cache identity
 
-- Typed-array tree storage includes triangle order, AABBs, centroids, child links and bounds. Build splits along the longest axis, uses up to six triangles per leaf, and falls back to median split for weak progress/deep trees.
-- `closest` is branch-and-bound nearest triangle, using AABB ordering and triangle Voronoi/barycentric calculation. Query result fields are mutable on the tree object, so a query context is not reentrant.
-- `encloses` performs projected z-axis surface crossing checks; `sweep` traverses segment/triangle candidates and returns travel fraction plus slide support.
-- Tree refit/cache ownership is separate from geometry math. Traversal scratch uses a fixed 64-entry stack. These capacities, cache invalidation and caller-owned query result requirements need explicit native contracts.
+- previewInput constructs explicit body/model/state/item records; it does not serialize the full editor ctx, workspace Map or live garment runtime. Sitting/Footsie add sliced skin influence arrays, dynamic soles and plantar/foot inputs; ordinary routines add only relevant motion toe/pad/leg controls.
+- previewOutfit/motionOutfit filter presentation-only garment fields but retain cut, pins/elastic pressure, physical region settings and committed damageBake needed for physical layout/contact. Transient viewport grip/pin handles are not worker input.
+- previewBodyKey signs template/routine/engine/physics/filtered outfit/cuff/body version plus SHA-256 digests of relevant body geometry and pose arrays. Hair tracks use a separate key and are stored separately from base body samples. IndexedDB cache revision/layout/generation checks guard stale tracks and atomic generation replacement.
 
-### Fitted grip and garment lifecycle
+## Documentation and inventory updates
 
-- `fitted-grip.js` computes barycentric picks, connected stitch influence, timed pull/release spring, tear shake and swept clearance. Its spring uses up to 240 Hz substeps; clearance uses BVH sweep, up to three slide corrections and a final closest-point query.
-- `fitted.js::createFitted` is the runtime owner for shell/mesh/frame, pointer handles/pins, knit session, renderer resources and lifecycle. Public pull/release/pin/slide/tear/repair/reset/dispose methods control the interaction. Rebuild may remap persistent handles/pins and re-run grip preparation. `stopInteraction` cancels held state, clears handles/pins and releases the grip collider; session changes, reset, disposal and hidden-layer routes use this stop path.
-- `fitted-patch.js` welds render-face IDs through `baseVertex` and delegates adjacency to `math/mesh.js::topology`. Its connected-patch distance solver is FIFO queue-based edge relaxation with `Math.fround`, not priority-queue Dijkstra.
-- `knit-surface.js` owns damage test/session marks, preview/committed state, tears, repair proxy and cache release. `releaseTools` releases both damage chart and stitch adjacency graph; graph lifetime is tied to shell/damage session.
-- `fitted-grip.test.mjs` (322 lines) contains 14 source-level regression cases covering seam barycentric pick, tear/opening behavior, timed hold/hysteresis, update-rate invariance, 240 Hz spring at 60/120/240 Hz presentation, gather plane, shake/release, material-point follow, sweep/slide clearance, collider caching/invalidation and sparse BVH refit. Fixtures are synthetic. The test was not executed.
-
-### Cross-subsystem dynamics bridge
-
-- `contact.js::prepareContacts` reads each fitted layer's `gripContacts()` and turns active held/pinned grips into dynamic patch records: center, side, radius, vector, support region and attached-contact callback.
-- Pinned code search found `prepareContacts` consumers in `app/committed-body.js`, `motion/preview-section.js`, `motion/sitting-section.js`, `clothing/library-prepare.js` and `app/dynamics.js`; they feed `createDynamics().garments(...)`.
-- The currently evidenced chain is pointer/edit owner → grip spring/weights → garment vertex displacement → shared BVH sweep/closest → gripContacts → prepareContacts patches → dynamics garment stage. This proves fitted grip influences body/cloth contact inputs, not only rendered garment vertices.
-- This chain's complete producer/consumer/stage ordering across all preview, sitting, export and worker branches remains unclosed.
-
-## Documentation and commits
-
-- Inventory promotion: `6463d3a1446615c5810dc6203e53404715dd412d` (five additional rows, cumulative 179).
-- Hair/Clothing specialist fitted lifecycle/contact update: `269b159e44dda31f8dbd4c7ff65cdd70e8a5b8e8`.
-- Global plan coverage update: `f1e50fb9f2f12ab265c28fb69bd0306d915740de`.
-- Work status refresh: `fade9a4817267e5a3fc690b0f81ab61eb0de59ec`.
-- Append-only work log: `135d366a26a6a67d256b6444f3d425a17b640314`.
-- First part of this round and earlier foot/toe docs are also recorded in the preceding WORK_LOG entries and specialist audit files.
-
-Updated specialist locations:
-- `docs/source-audit/BODY_RIG_POSE_DYNAMICS.md` §§17.8.4, 17.8.9–17.8.10.
-- `docs/source-audit/HAIR_CLOTHING_AUDIT.md` §16.2.
-- Coverage/gate: `docs/SOURCE_DECOMPOSITION_PLAN.md`.
-- Current handoff: `docs/WORK_STATUS.md`.
+- Inventory update: 29 rows promoted overall this round (26 source blobs and five tests across the main and follow-up reads; the preview outfit/store pair was added after the first count), ending at 210/2,938 CONTENT_VERIFIED; 2,728 remain NOT_READ_IN_CENSUS.
+- BODY_RIG_POSE_DYNAMICS.md §§17.8.9–17.8.10 now contains pressure/local-load kernels, caller/workflow modes and preview input/cache boundary.
+- APP_WORKSPACE_PERSISTENCE.md §§18.3 and 18.8 now records live garment runtime ownership, contactLayer gating, committed detach/restore and related test-source evidence.
+- HAIR_CLOTHING_AUDIT.md §16.2 now records prepareContacts descriptors, direct consumers, live versus committed sources and the Body specialist cross-reference.
+- SOURCE_DECOMPOSITION_PLAN.md and WORK_STATUS.md were updated to 210/2,938. Application/Workspace remains PARTIAL; Body/Rig/Dynamics remains PARTIAL; Hair/Clothing remains INITIAL SAMPLE; global implementation gate remains CLOSED.
 
 ## Not completed / evidence limits
 
-- No Humanoit tests were executed. Full source reads and test assertions are not a test pass.
-- `tests/platform/foot-contact.test.mjs`, `tests/extremities/foot-fields.test.mjs` and broader test fixtures remain to be read.
-- `workspace.js`, `rig/garments.js`, and several source callers were fetched or searched only by excerpts; they were not promoted to CONTENT_VERIFIED.
-- Dynamic/indirect caller closure, worker cancellation/late-result ownership, preview/sitting/export stage ordering, model-data provenance, asset/third-party rights and independent numeric/visual oracle remain incomplete.
-- The `createFootCapture` production consumer remains unproven.
-- Whole Humanoit audit is still far from complete: 2,759 blobs remain NOT_READ_IN_CENSUS. Body/Rig/Dynamics remain PARTIAL; Hair/Clothing remain INITIAL SAMPLE.
-- No Humanoit assets/binaries were downloaded or copied.
+- app/motion.js was only read in selected ranges around committedTools, solveContacts, bakeMotion and routine lifecycle. It is not a full-file verified source and was not promoted in the inventory.
+- Direct consumers were mapped, but all indirect/dynamic imports, UI command/session paths, async cancellation/late-result/error paths, preview/export branches and worker races are not yet exhaustive.
+- 2,728 blobs remain NOT_READ_IN_CENSUS. Semantic role verification, generated/vendor/obsolete classification, all asset provenance and rights, and independent numeric/visual oracles remain open.
+- No tests were executed. No compiler, build, runtime, benchmark or implementation was performed. No Humanoit assets/binaries were copied or downloaded.
 
 ## Required next step
 
-Continue bounded source audit only. Next close the dynamic-contact caller and stage chain: fully read `app/committed-body.js`, `motion/preview-section.js`, `motion/sitting-section.js`, `app/dynamics.js`, the relevant Dynamics Engine garment stage, then inspect worker/session/cancel ownership and the complete `workspace.js` lifecycle. Read and inventory the outstanding foot-contact / foot-fields test sources. Continue remaining SD-0 tree batches and update only full-read, SHA-matched inventory rows.
+Continue source audit only. Fully read app/motion.js, then close its command/session callers into committedTools, solveContacts and bakeMotion. Follow remaining motion preview input/cache/export callers and worker error/cancel paths. Then continue bounded SD-0 batches and promote only full-read, SHA-matched blobs.
 
-The global implementation-readiness gate in `SOURCE_DECOMPOSITION_PLAN.md` §8 remains **CLOSED**. No Numanoit C11, HLSL, Win32, D3D, runtime, build or executable test implementation was created.
+The global implementation-readiness gate in SOURCE_DECOMPOSITION_PLAN.md §8 remains CLOSED. Do not start Numanoit production C11, HLSL, Win32, D3D, runtime, build or executable test implementation until every §8 requirement passes.
