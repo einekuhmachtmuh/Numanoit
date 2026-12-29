@@ -48,7 +48,7 @@
 | Humanoit body downstream feature／call graph／legacy data | SOURCE_LOWER_LAYER_AUDIT.md | 完整 app entry points、indirect callers、asset/schema owners、tests |
 | Native C11 body kernels、OOP 剝除、SoA/CSR、workspace、profile | NATIVE_REIMPLEMENTATION_PLAN.md、IMPLEMENT_DETAIL.md | MHR_SOURCE_TRACE_PLAN.md、SOURCE_LOWER_LAYER_AUDIT.md、NAMING_CONVENTIONS.md |
 | Win32/D3D11.1 renderer、shader、GPU optimization | IMPLEMENT_PLAN.md、IMPLEMENT_DETAIL.md、TRANSLATE.md | Microsoft official API docs、Silk native references、shader/build/tests |
-| Project/archive/GLB/OBJ/file format/migration | IMPLEMENT_DETAIL.md、IMPLEMENT_PLAN.md | TRANSLATE.md、實際 parser/writer、security fixtures、license |
+| Project/archive/GLB/OBJ/file format/migration | FILE_FORMAT_DESIGN.md、IMPLEMENT_DETAIL.md、IMPLEMENT_PLAN.md | TRANSLATE.md、SOURCE_LOWER_LAYER_AUDIT.md、實際 parser/writer、security fixtures、Blender importer、license |
 | Third-party library、compiler、build、PE import、package | TRANSLATE.md | upstream pinned source/version/license、build graph、PE audit |
 | New/changed C/HLSL public symbols | NAMING_CONVENTIONS.md、IMPLEMENT_DETAIL.md | source/header、all callers/callees、tests/build inputs |
 | Test、benchmark、runtime acceptance | WORKING_RULES.md、IMPLEMENT_PLAN.md | reference fixtures、IMPLEMENT_DETAIL.md、硬體／driver／build evidence |
