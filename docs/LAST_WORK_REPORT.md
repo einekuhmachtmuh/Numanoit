@@ -2,118 +2,88 @@
 
 ## Round objective and boundary
 
-Continue source-first decomposition by tracing the garment-to-body contact path below the object/factory layer: contact descriptor production, pressure/local-load kernels, mesh refinement, editor workspace ownership, preview/sitting worker lifetime, and preview input/cache identity.
+Continue the source-first Humanoit decomposition by reading the complete application motion facade and its immediate source branches, then separate procedural sampling, external skeleton adaptation, Creator sequence pairing, worker preview/cache rendering, contact analysis, body bake, voice/performance and their distinct cancellation/session lifetimes.
 
-This was source research and documentation only. No Numanoit implementation was started.
+This round performed source research and documentation only. No Numanoit implementation was started.
 
 ## Verified baselines
 
-- Numanoit main at round start: 6ca75e24c4ca5182d8d1f6985e13be44f2ee93fa.
-- Humanoit live main remained at pinned 1.4.0 commit b802c2a8429c640fa871c23e3491e76a5778f9f4; no source-pin drift.
-- Humanoit recursive tree: 3,097 entries, 159 directories, 2,938 blobs; tree SHA 9f87847df26956b0fce3f41dcf651f7eb47c0d71; response not truncated.
-- Required startup order was followed: WORKING_RULES.txt, docs/WORK_PROMPT.txt, docs/DOCUMENT_MAP.md, docs/WORK_STATUS.md, latest handoff.
-- Inventory after this round: 210/2,938 blobs CONTENT_VERIFIED; 2,728 remain NOT_READ_IN_CENSUS; all 159 directories remain TREE_TYPE_VERIFIED.
+- Numanoit `main` at task start: `22f5ea7644772bbec5676acbe702d37d454a9cab`.
+- Humanoit live `main` remains pinned at 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`; the pinned source did not drift.
+- Humanoit recursive tree: 3,097 entries, 159 directories, 2,938 blobs; tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`; response not truncated.
+- Required startup sequence was followed, beginning with `WORKING_RULES.txt`, then `docs/WORK_PROMPT.txt`, `docs/DOCUMENT_MAP.md`, `docs/WORK_STATUS.md`, live refs and the latest handoff.
+- Inventory at this round's end: 217/2,938 blobs CONTENT_VERIFIED; 2,721 remain NOT_READ_IN_CENSUS; all 159 directory objects remain TREE_TYPE_VERIFIED.
+- The global gate in `SOURCE_DECOMPOSITION_PLAN.md §8` remains CLOSED.
 
-## Newly full-read source blobs: 26
+## Newly full-read source blobs: 7
 
-App/workspace/review:
-- src/app/committed-body.js
-- src/app/dynamics.js
-- src/app/preview-bake.js
-- src/automation/review-outfit.js
-- src/clothing/garment-tests.js
-- src/clothing/layers.js
-- src/clothing/library-prepare.js
-- src/clothing/workspace.js
+All seven full reads matched the exact pinned Humanoit blob SHA and the corresponding inventory row before promotion:
 
-Pressure/geometry:
-- src/dynamics/bake.js
-- src/dynamics/contact.js
-- src/dynamics/loads.js
-- src/dynamics/local-loads.js
-- src/dynamics/pressure.js
-- src/dynamics/probe-volume.js
-- src/dynamics/refine.js
-- src/dynamics/traction.js
+| Path | Pinned blob SHA | Scope |
+|---|---|---|
+| `src/app/motion.js` | `c6310e1d72137597f2e4533a6b28ba8c93e75bc3` | Full 860-line motion facade, source dispatch, playback/capture/analysis/bake/export lifecycle |
+| `src/app/sequence-panel.js` | `6a85b192afd3e406a159319ee93993ea0e106d54` | Creator body/face sequence controller and import UI |
+| `src/app/voice-panel.js` | `2662056426cb7b737e0bd263e422ade75770ed47` | Voice/performance attachment workflow, Companion audio bake and export |
+| `src/motion/preview-cache.js` | `30456b3108d80fda6e5b033985e5090ed546e9c7` | Worker sample receiver, render buffers, local/streamed playback and seek adapter |
+| `src/motion/routines.js` | `61e6fb563873eb589f9c7b09b725dd974b6ff336` | Five-second procedural routine composition |
+| `src/motion/sequences.js` | `38b7023324f47ed6e54f4fed409b1740307eb46a` | Body/face sequence pairing and CSV parser/interpolator |
+| `src/motion/voice.js` | `a39e68b2f959e6cea27e94b8d58b62e9d7476782` | UHV1 packet validation, audio metadata and face-channel decoding |
 
-Preview/sitting/cache:
-- src/motion/preview-decode.js
-- src/motion/preview-jobs.js
-- src/motion/preview-outfit.js
-- src/motion/preview-section.js
-- src/motion/preview-store.js
-- src/motion/preview-worker.js
-- src/motion/section-worker.js
-- src/motion/sitting-section.js
-- src/motion/sitting-stream.js
+Supporting files re-read or cross-checked but not counted as new promotions because they were already CONTENT_VERIFIED: `src/motion/clip.js`, `src/motion/external.js`, `src/app/preview-bake.js`, and `src/dynamics/bake.js`.
 
-Rig/export:
-- src/rig/garments.js
+## Source findings
 
-Already verified, re-read for context but not counted again:
-- src/motion/preview-input.js (was already CONTENT_VERIFIED)
-- src/dynamics/engine.js (was already CONTENT_VERIFIED)
+### 1. Motion facade and explicit state ownership
 
-## Newly full-read test blobs: 5
+`motionPlayback(ctx)` is an application coordinator, not the motion algorithm. It aggregates clip selection/loading, playback controls, playhead/RAF, player ownership, capture, contact analysis, assistant review, dynamic preview jobs, baking, project snapshot/export and UI synchronization.
 
-- tests/app/committed-body.test.mjs
-- tests/clothing/contact.test.mjs
-- tests/clothing/stocking-session.test.mjs
-- tests/extremities/foot-fields.test.mjs
-- tests/platform/foot-contact.test.mjs
+Its closure combines state with different lifetimes: selected clip and track mode; player/ready/loading/enabled; time/rendered/direction/speed; task generation and RAF/waiting handles; capture AbortController; contact-analysis identity; review token; still/export suspension count; and a separate previewBake controller. A native design should not reproduce these as one generic per-character object. State records and owners must be separated by playback session, source clip, capture session, analysis history, preview job, decoded frame and export transaction.
 
-All test files were read but not executed. No passing test result is claimed.
+### 2. Distinct source branches
 
-## Lower-layer findings
+- **Built-in procedural motion:** `motion/clip.js` samples an absolute time into raw face channels and joint rotation/translation/scale arrays. Body and face clocks differ (30 Hz and 60 Hz). `motion/routines.js` layers a five-second stance curve, expression cues, pre-sampled eye track and loop crossfade over Idle. These are deterministic procedural samplers, not a common keyframe decoder.
+- **External GLB/FBX:** `motion/external.js::readMotion` dynamically loads GLTFLoader or FBXLoader, restricts external URIs to self-contained blob/data resources, maps source skeleton names through aliases, obtains available bind/rest data, evaluates absolute time through AnimationMixer and converts source skeleton transforms to fitted body joint frames. Optional foot placement is an additional branch. Loader/parser/AnimationMixer internals remain an external opaque boundary; the external animation route is not the built-in procedural sampler.
+- **Creator sequence:** `app/sequence-panel.js` owns temporary body/face selection and custom imports. `motion/sequences.js::sequencePair` pairs body and face by seconds without stretching one to the other's clock. Body supplies skeletal channels; face supplies raw channels. Face CSV validates row count, time monotonicity, unique/known channels and [0,1] range; stores Float32 values and Float64 times; then binary-searches and linearly interpolates. The UI's Live Link option is disabled and is not an implemented integration.
+- **Worker preview/take:** `app/preview-bake.js` owns worker/cache job requests. Preview workers produce body/face/garment samples; `motion/preview-cache.js::openPreview` is the main/render-side adapter that maintains Three.js geometry and BufferAttribute identity, receives transferable buffers, buffers local/streamed frames, schedules prefetch, handles seeks and exact review frames. Its `dynamicPose` is a display fallback to the last decoded model during playback, not a physical solver.
+- **Contact analysis:** UI contact solve gets committed tool descriptors and calls `dynamics/bake.js::solveContacts`. It saves a dynamics/cage checkpoint before each native source tick, steps the solver and records loads, pad loads and touch counts for deterministic history restore.
+- **Body bake:** `bakeMotion` samples original source ticks even when output FPS differs. Fractional output samples temporarily evaluate and restore dynamics/physics state before frame capture and packing. This is a baked body surface track, not the same artifact as contact-analysis history.
+- **Voice/performance:** Optional Companion audio processing downsamples/downmixes to mono Float32 16 kHz, submits a local service request, validates UHV1 output and stores it with source audio as a project attachment. `motion/voice.js` reads 50 Hz face channels. Video/performance capture is a separate path through faceCapture/performance-take. Service and decoder closure remain open. Voice export imports fflate for ZIP; this must remain outside Numanoit's explicitly excluded compression/archive scope.
+- **Prompted motion:** `promptPanel` inserts generated clips into the facade's local clip registry. Provider/service path and `motion/prompted.js` were not fully traced this round; classify it as an external optional integration until its dependencies and rights are verified.
 
-### Contact descriptor and solver split
+### 3. Cancellation and lifetime boundaries
 
-- contact.js::prepareContacts returns process-local descriptors, not a reusable Contact object: band/waist descriptors, tear-opening patches, grip displacement patches, activeSources, contactAt, contactTime and elastic-edge callbacks.
-- The live editor may supply a workspace layer through layerFor; when no layer is available, authored committed damageBake marks provide a fallback. Grip pins/handles and test-session state remain runtime-local and are not persisted in project data.
-- createDynamics().garments is a clothing-only solve. It applies pressure/local fields to source skin positions without stance, IK, skinning or leg tissue stages. createDynamics.step runs the pressure stage after the relevant body/leg/sole deformation. reset clears motion and pressure history; clearGarments resets only garment/load recovery.
+- Playback clip loads use a task generation; stale async loads cannot replace a later selection. Audio callbacks compare the active audio identity. Stop aborts capture, advances the task generation, clears audio handlers/blob URL, stops preview and disposes player. A late take delivered after playback is disabled is disposed.
+- PreviewBake/previewJobs have a separate worker/client lifecycle. Previously verified behavior: unready cancel aborts and terminates the worker; a ready job may be retained in a bounded idle pool; generation invalidation prevents stale results from being accepted. This is not the same token as the UI clip-load generation.
+- Contact analysis validity depends on clip selection, planted state, settings/tools and model identity. It is not automatically equivalent to the current visible playhead.
+- Assistant garment review borrows the standing decoder only while idle, uses an independent token and 10-minute deadline, requests exact review frames and tears down in finally.
+- Live capture has its own AbortController and is stopped when the page becomes hidden. It is not governed by the ordinary clip task generation.
+- `still(fn)` is a temporary publication/export boundary: it suspends motion, can hide dynamics, delegates to `clothing.committed` and restores in finally. It is not an ordinary pause and does not make runtime objects part of the project snapshot.
 
-### Pressure fields and local scalar kernels
+### 4. Caller evidence and remaining uncertainty
 
-- createPressure first builds garment fields, then appends cuff, ring, probe and support-plane fields. It forms a mask and weights, optionally builds a local conforming patch, reconstructs midpoint positions/normals, applies fields to original and parent-generated points, and finishes the patch back into the frame.
-- loads.js::createLoadFields maintains per-garment/per-side response arrays, edge bindings and contactTime-driven recovery. Time reversal resets this response history. Band indentation uses a capped exponential response, subject to side, material coordinate, elastic edge, contact and stacking constraints.
-- local-loads.js::createLocalLoads maintains a separate grip-state Map, footprint WeakMap, anchor reference and rise/drag scratch. Tear patches move skin along the normal using Float32-rounded rise; grip patches apply displacement vectors through a damped spring with up to 240 Hz substeps and an 8 mm cap. Multiple grips share one travel budget per sample; released state persists until recovery settles.
-- The local-load spring moves body skin samples. fitted-grip.js moves garment stitches. These are separate physical paths with different source coordinates, state owners and collision constraints.
-- refine.js is a specialized contact-patch geometry kernel: shared-edge midpoint reuse, stable base-vertex prefix, parent-pair topology, one/two-level conforming split, tangent-plane midpoint reconstruction, local normal refresh and coarse/refined normal blending. It is not an opaque Three.js subdivision call.
-- traction.js computes pressure-map values using triangle cross-product area weighting and Float64 accumulators.
-- The native data contract must distinguish immutable body topology, per-frame masks, temporary patch parent tables, per-garment recovery arrays and per-grip spring state.
+Indexed callers include editor initialization/project replacement/tab and URL startup; preview toolbar and Space key; sequence, pose and foot-test panels; playback settings; project save/session restore; clothing garment-test control; automation outfit review; export/dialog still snapshots; and hair package consumption of gameHairClip. Dynamics, foot-lift, rigging, hair grooming, lips, gaze, clothing and fitting modules also use motion state as interlock/refresh predicates.
 
-### Runtime and caller ownership
-
-- Live editor app/dynamics.js obtains layerFor through clothingWorkspace.contactLayer(id). The workspace gates this interface during publication/moving preview, checks contactCurrent and switches the appropriate committed/draft damage session. contactTime is motion time in milliseconds or performance.now().
-- Ordinary preview bake creates a separate Dynamics instance and garment-instance Map per section. Sample ordering is prepareContacts → sim.step → update garment layer; therefore the body pressure solve sees the preceding layer state for that sample. Ordinary section workers terminate after the section finishes.
-- Sitting/take streaming reuses persistent section-worker lanes. Each lane keeps a sittingSection closure with its Dynamics instance and garment records across interval jobs. This lifetime differs from regular preview sections. Full-take publication terminates lanes.
-- Committed publication/review uses layerFor=undefined. committedBody, reviewOutfit, motion committedTools and library-prepare use committed damageBake/fit data rather than live draft pin/grip buffers. committedBody performs a detached createDynamics().garments pass without mutating authored model arrays.
-- clothingWorkspace owns garment runtime records in a closure-private Map. Hide/clear/dispose stops interactions and releases instances. committed(fn) detaches runtime layers, recomputes the committed body/layers, then restores original live records.
-- previewJobs separates a worker job from the client connection. An unready cancelled job aborts and terminates its worker; a ready job may be parked in a bounded idle pool. previewBake.detach invalidates generation and releases the client.
-
-### Preview worker input and cache identity
-
-- previewInput constructs explicit body/model/state/item records; it does not serialize the full editor ctx, workspace Map or live garment runtime. Sitting/Footsie add sliced skin influence arrays, dynamic soles and plantar/foot inputs; ordinary routines add only relevant motion toe/pad/leg controls.
-- previewOutfit/motionOutfit filter presentation-only garment fields but retain cut, pins/elastic pressure, physical region settings and committed damageBake needed for physical layout/contact. Transient viewport grip/pin handles are not worker input.
-- previewBodyKey signs template/routine/engine/physics/filtered outfit/cuff/body version plus SHA-256 digests of relevant body geometry and pose arrays. Hair tracks use a separate key and are stored separately from base body samples. IndexedDB cache revision/layout/generation checks guard stale tracks and atomic generation replacement.
+This is not a complete call graph. `src/app/editor.js` was fetched but only selected ranges were read: controller construction, project stop/resume/reset, projectClip dispatch, tab switching, draw/refresh and URL startup. The full 1,079-line file remains unread and NOT_READ_IN_CENSUS. `projects.js`, `preview-toolbar.js`, `settings/session.js`, `parts.js`, `foot-tests.js`, `automation/controls.js` and other caller files were read only in selected excerpts or code search and were not promoted. Dynamic imports, event delegation, all late-result/error paths, full export readers/writers and all project races remain open.
 
 ## Documentation and inventory updates
 
-- Inventory update: 31 rows promoted overall this round (26 source blobs and five tests across the main and follow-up reads; the preview outfit/store pair was added after the first count), ending at 210/2,938 CONTENT_VERIFIED; 2,728 remain NOT_READ_IN_CENSUS.
-- BODY_RIG_POSE_DYNAMICS.md §§17.8.9–17.8.10 now contains pressure/local-load kernels, caller/workflow modes and preview input/cache boundary.
-- APP_WORKSPACE_PERSISTENCE.md §§18.3 and 18.8 now records live garment runtime ownership, contactLayer gating, committed detach/restore and related test-source evidence.
-- HAIR_CLOTHING_AUDIT.md §16.2 now records prepareContacts descriptors, direct consumers, live versus committed sources and the Body specialist cross-reference.
-- SOURCE_DECOMPOSITION_PLAN.md and WORK_STATUS.md were updated to 210/2,938. Application/Workspace remains PARTIAL; Body/Rig/Dynamics remains PARTIAL; Hair/Clothing remains INITIAL SAMPLE; global implementation gate remains CLOSED.
+- Promoted seven inventory rows after full reads and exact SHA checks; inventory now 217/2,938 CONTENT_VERIFIED, with 2,721 unread blobs and 159/159 directories TREE_TYPE_VERIFIED.
+- Added `BODY_RIG_POSE_DYNAMICS.md §17.8.11`: facade decomposition, distinct source branches, caller evidence, job/session lifetime separation and native de-objectification implications.
+- Added an editor-owned motion lifecycle cross-reference in `APP_WORKSPACE_PERSISTENCE.md §18.3`.
+- Updated `SOURCE_DECOMPOSITION_PLAN.md` coverage language/counts and `WORK_STATUS.md` next steps. Rig/Pose/Motion, Application/Editor/Workspace and Body/Dynamics remain PARTIAL. No workstream was marked SOURCE-TRACED or ACCEPTED.
+- Relevant commits in this round: inventory `adc83954faf6420df12c2962b40af901c88e884b`; Body/Rig specialist `82317d310648cde7ae2e6aa7122e1e42f5388490`; App/Workspace cross-reference `1650b395b1f7a27bfd87085fbfdeeb7724838fcb`; plan `ad92f1a7df8828c0ced535f79350fe589cd7fad3`; work log `18f33a12cf62eb0c0717b127e8141be391ee24ef`; status `2140aa1ba3ef4de505d2143cb2051943ee4ca52f`.
 
-## Not completed / evidence limits
+## Validation and limits
 
-- app/motion.js was only read in selected ranges around committedTools, solveContacts, bakeMotion and routine lifecycle. It is not a full-file verified source and was not promoted in the inventory.
-- Direct consumers were mapped, but all indirect/dynamic imports, UI command/session paths, async cancellation/late-result/error paths, preview/export branches and worker races are not yet exhaustive.
-- 2,728 blobs remain NOT_READ_IN_CENSUS. Semantic role verification, generated/vendor/obsolete classification, all asset provenance and rights, and independent numeric/visual oracles remain open.
-- No tests were executed. No compiler, build, runtime, benchmark or implementation was performed. No Humanoit assets/binaries were copied or downloaded.
+- No Humanoit tests were executed; reading tests from earlier rounds remains source inspection only.
+- No Numanoit compiler/build/runtime/benchmark or executable test was run; no implementation was created.
+- No Humanoit model assets, assets or binaries were downloaded or copied.
+- 2,721 blobs remain uninspected. The global §8 gate cannot pass until all files have evidence-backed roles, all required workflows and call graphs are mapped, all computational stages/data contracts and dependencies/rights are accounted for, schemas/tests/oracles are closed and each native feature has a decision contract.
 
 ## Required next step
 
-Continue source audit only. Fully read app/motion.js, then close its command/session callers into committedTools, solveContacts and bakeMotion. Follow remaining motion preview input/cache/export callers and worker error/cancel paths. Then continue bounded SD-0 batches and promote only full-read, SHA-matched blobs.
-
-The global implementation-readiness gate in SOURCE_DECOMPOSITION_PLAN.md §8 remains CLOSED. Do not start Numanoit production C11, HLSL, Win32, D3D, runtime, build or executable test implementation until every §8 requirement passes.
+1. Fully read `src/app/editor.js` (1,079 lines) and trace all project replacement, tab/subtab, URL dispatch, draw/refresh, startup and event paths that call or inspect ctx.motion.
+2. Fully read caller modules already identified: `preview-toolbar.js`, `settings/session.js`, `projects.js`, `parts.js`, `foot-tests.js`, `automation/controls.js`, and export/hair package paths; follow all indirect callback and async lifecycle edges.
+3. Continue into `prompted.js`, `performance-take.js`, `face-capture.js`, Companion voice service, Three.js loader semantics and preview error/cancel/late-result branches.
+4. Continue bounded SD-0 batches: 2,721 blobs remain NOT_READ_IN_CENSUS. Only promote fully read, exact-SHA-matched content.
+5. Keep the §8 implementation gate CLOSED. Do not start Numanoit production C11, HLSL, Win32, D3D, runtime, build or executable-test implementation before every gate requirement passes.
