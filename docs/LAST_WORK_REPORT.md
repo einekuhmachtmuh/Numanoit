@@ -2,30 +2,25 @@
 
 ## 本輪工作
 
-- 依照啟動順序閱讀 `WORKING_RULES.txt`、`docs/WORK_PROMPT.txt`、`docs/DOCUMENT_MAP.md`、`docs/WORK_STATUS.md`；先查既有 source audit owner，未建立重複 specialist 文件。
-- 在 `WORKING_RULES.txt` 的 SOURCE READING AND REUSE 加入 cross-source semantic-overlap 規則：沿 exact callers 比較 inputs/outputs、units、coordinate spaces、precision、state/lifetimes、failure behavior，再決定 consolidate kernel、separate module/backend 或 exclude。Commit：`65df621c1e6ad0ee6882c0e83f903bbc9ccc93ad`。
-- 深入讀取 Humanoit 1.4.0 Companion/MCP control plane、browser client、projects adapter、filesystem service、release/update/build/install/platform launchers，並補上 source-boundary analysis。Commit：`be22d794b86648dca72ad9c8eb48732ae69d8f0b`。
-- 由 `services/cloth-bake.mjs` 沿 child process、tailored/pattern garment scripts、portable/CUDA/Metal/Apple optimizer adapters，追到 original NeDO、NeDO-Blender、NeDO-Metal 的 network、solver、collision/DAT、C99/Warp/Metal kernels 與 selected test sources。相關拆解加入 `TRANSLATE.md` §13.4.1。Commit：`e5f009e50d63bc800f3b235cf24c0de45b28554c`。
-- 對 7 個 Humanoit cloth service/backend/setup files 完整閱讀後，更新 `SOURCE_FILE_INVENTORY.csv`。連同前一輪 Companion/community entries，目前 54/2,938 blob contents 已標 CONTENT_VERIFIED，另 2,884 仍 NOT_READ_IN_CENSUS。Inventory commits：`3935b6f09c84904cd64df6781ad7b2b1160864c9`、`865b01ce95441ce1afd315df511aed3af60276af`。
-- 同步 `SOURCE_DECOMPOSITION_PLAN.md`、`WORK_STATUS.md`、append-only `WORK_LOG.md`。Coverage count commit：`523b4059c4e190b1a529b5a917bcff6e371feba1`；status commit：`6d83b9fc9e58a78792a3ce0e06735110583fefbc`；log commit：`548985de6b4db4e6c95124735c01259936e58d2f`。
+- 依照規定順序讀取四份啟動文件，並重新查詢兩個 repository 的 live baseline。
+- Numanoit 起始 HEAD：`eaadae1d7c60b5b23f7f1e4147e4357b4145be6f`。Humanoit `main` 仍為 pinned 1.4.0 commit `b802c2a8429c640fa871c23e3491e76a5778f9f4`；recursive tree 為 3,097 entries（159 directories、2,938 blobs），沒有 source-pin drift。
+- 在 `WORKING_RULES.txt` 和 `docs/WORK_PROMPT.txt` 明確加入語言彈性：繁體中文為預設而非強制；大量 source audit、call-graph tracing、algorithm/API decomposition 可優先用英文，保留原始 identifiers 和 source terms，避免為了雙語而重複文件。
+- 完整讀取 Humanoit `src/start.js`（pinned blob `7a3579257cc9d43bc250c8929949372761031d31`）。它是 editor/body/lab/face 共用 startup dispatcher，負責 entry-specific setup 和 local/web readiness gate，並非數值核心。沿用既有 `APP_WORKSPACE_PERSISTENCE.md` §18.1 分析，不重複增寫相同內容。
+- 將 `src/start.js` 加入 `SOURCE_FILE_INVENTORY.csv` 的 CONTENT_VERIFIED；目前 55/2,938 blobs verified，2,883 remain NOT_READ_IN_CENSUS。
+- 在 `SOURCE_DECOMPOSITION_PLAN.md` 加入 SD-0 bounded-batch 執行政策，並加強每個模組的 peel-down evidence chain：從 user entry / wrapper / orchestration 一直追到 scalar、array、memory operations，或明確標記 opaque external boundary；補充數值、ownership/lifetime、CPU/GPU 與 asynchronous path 的必要證據欄位。
 
-## 核心去重／模組化結論
+## 本輪判斷
 
-- Humanoit Companion HTTP bearer pairing 與 MCP WebSocket challenge/proof 是不同 transport/security/lifecycle contracts；不合併成單一 auth/session protocol。
-- Browser Companion Projects 是 adapter；filesystem/path/revision/atomic-write owner 是 `services/projects.mjs`；browser directory backend 的 semantics 又不同。
-- NeDO learned optimizer 在 PyTorch、NumPy、C99、MLX/Metal 和 optional CUDA 中有多份 backend implementation。對 Numanoit 應定義單一數學 contract/reference 和 C11 baseline；未來 backend 透過 parity tests 替換，不保留數份 solver policy。
-- NeDO-Blender C99/NumPy selected kernels 具有明確 source parity tests；NeDO-Metal Warp/Metal collision/DAT 與 NeDO-Blender hash/BVH paths 有功能重疊但資料結構、候選排序、buffer growth、refresh 和數值契約不同，不能直接合併。
-- Humanoit portable garment backend 明確混合 NeDO-Metal Warp broadphase/forces/truncate 與 NeDO-Blender network/weights/C99 native bridge；Metal、CUDA、portable 不是同一 solver 的簡單 device switch。
-- General cloth/tet、tailored 1/120 與 pattern 1/300 solver 的 state/constraints/material/time-step/post-process 不同，維持分立 solver policy；只抽出經 caller 與數值契約證明等價的底層 primitive。
-- NeDO-Blender project license 為 GPL-3.0-or-later；original NeDO 和 NeDO-Metal 為 Apache-2.0。GPL implementation 不作為可直接搬入 Numanoit 的來源；仍須完成 Numanoit license compatibility/attribution review。
+- 既有 Application audit 的四種 entry route 已有 §18.1 source evidence；本輪沒有將同一分析另開新章。
+- 單看 `src/start.js` 不代表任何 body/geometry kernel 已完成追溯；後續需依 Option B workflow 從真正的 feature consumer 繼續下沉。
+- 目前最主要的工程阻塞仍是 SD-0 2,883 個未讀 blobs，以及各功能的 caller/data/test/license graph 缺口；不能以 55 個 verified blobs 推論整體完成。
 
-## 現況與限制
+## 驗證與限制
 
-- SD-0：54/2,938 blobs CONTENT_VERIFIED；2,884 remain NOT_READ_IN_CENSUS；159/159 directories TREE_TYPE_VERIFIED。尚未完成。
-- Companion/MCP、Clothing/NeDO 和 Hair 皆仍為 INITIAL SAMPLE；Body/MHR/Momentum/Epic、Rig/Pose/Dynamics、Renderer/Storage 等完整 workflows 也仍未閉合。
-- Tests were inspected as source only; none were executed. No Numanoit tests/builds were run. No model weights, sample garment/body/motion assets or binary assets downloaded.
-- No production C11/HLSL/Win32/D3D/runtime/build/test implementation started. `SOURCE_DECOMPOSITION_PLAN.md` §8 global implementation-readiness gate remains CLOSED.
+- 變更僅限工作規則、工作提示、source audit plan、inventory、status、log 與 handoff 文件。
+- No tests/build/runtime were run. No production C11/HLSL/Win32/D3D implementation was created.
+- `SOURCE_DECOMPOSITION_PLAN.md` §8 global implementation-readiness gate remains CLOSED.
 
 ## 下一步
 
-依既有順序繼續 SD-0，逐檔讀取餘下 2,884 blobs 並連結 source→feature→caller→consumer→test→rights；其後依工作包閉合 SD-1 Application/Editor/Workspace 與 SD-8 format/storage，繼續完成 Hair、Clothing/NeDO、Body/MHR、Rig/Pose/Dynamics、Renderer、Services 和 test/license graph。每遇到重複功能，先證明數學與資料契約等價，再決定共用 primitive 或保留獨立 backend。只有 §8 全部要求通過後才開始正式移植。
+繼續 SD-0，以 pinned Humanoit tree 的 bounded directory batches 逐檔完成 content-verified classification；優先處理 Option B 所需的 entry/source/worker/data paths，再把每條必要 workflow 的 callers、underlying primitives、writer/readers、tests 和 rights 收斂到既有 specialist owners。只有 §8 全部條件通過後才開始 production implementation。
