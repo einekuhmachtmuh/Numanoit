@@ -1135,3 +1135,74 @@ Pinned source links:
 - [facial solver declaration](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/facial_hair.hpp)
 - [facial WASM adapter](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/wasm_api.cpp)
 - [Humanoit portrait facial fibers](https://github.com/azakhary/humanoit/blob/b802c2a8429c640fa871c23e3491e76a5778f9f4/src/portrait/facial-fibers.js)
+
+#### 16.5.10.6 CurveRefiner method semantics、source-support predicates 與可去物件化的資料模型
+
+本節將前述「受約束 fitting」再向下拆到資料表、scalar geometry helpers 與實際 caller。Source 固定為 AnyHair v1.3.0 commit 77e1a58f20c695d42f1124364e97740c1180e09f；以下不是把 C++ method 名稱機械改成 C 函式名稱，而是辨認其輸入狀態、scratch ownership、幾何條件與可驗證的更新規則。
+
+**Caller 與生命週期。** precision_postpass.cpp 的 RootedRefinement::fit 階段，以 batch 為單位建立一個 CurveRefiner，於 batch 內逐條曲線重用其 scratch，輸出到該 batch 自己的 packed point/span/join arrays。recover_siblings 的 parallel range worker 各自建立 CurveRefiner 與 proposal vector，讀取已完成的 fitted paths，再寫入各自 curve row 的 extra result。fit_and_comb 會對局部 trial 呼叫 resume_bending；recover_siblings 呼叫 recover；尾端 sampling recovery 可重新呼叫 run，而 resolve_sampling 另外呼叫 sampling_fault / finish_sampling。因此應將「單曲線演算法狀態」與「batch/worker/output ownership」分開；CurveRefiner 本身不是全域服務，也不是每個 Hair strand 的永久 domain object。
+
+**資料模型與狀態攤平。**
+
+| 現有欄位／型別 | 實際語意 | Native 設計時應保留的資料責任 |
+|---|---|---|
+| SourceAnalysis、GeodesicField、mm | 只讀 source geometry、support/query 索引、geodesic progress、canonical millimetre scale | immutable source-context + 明確單位，不複製到每條 curve |
+| ArcStations::distance | 對 DraftPoint path 累加相鄰 Euclidean chord 的弧長表 | float array + count；只由指定 path 版本建立，修改 path 後必須重建 |
+| authored | 修改前的固定路徑快照；limit_motion、位移 envelope、return support 以它為基準 | 不可變 position/sample/radius/depth/stream_u slice |
+| work、proposal、comb、comb_target、measure、bending、diagonal、lower、second、return_reach | 局部可修改站點、Jacobi proposal、flow heading、目標偏移、物理弧長/曲率 metric、linear-system bands 與回返支撐距離 | caller-owned scratch arrays；每個欄位記錄 capacity、有效長度、單位及初始化範圍 |
+| controls、sites、incoming | emitted control sequence、work-site index、每 endpoint 的 12 種 predecessor chord 候選 | packed index/control arrays；DP 狀態以明確索引存取 |
+| DraftPoint | position/outward/support(face+barycentric)/radius/volume_depth/stream_u 的複合記錄 | 可保留 AoS input/output ABI；計算熱區可拆 SoA，不可丟失 support identity 與 stream mapping |
+| preserve_return_support | 是否計算並驗證 authored return-contact envelope | per-solve flag，明確由 ribbon/braid/updo policy 決定 |
+
+這些欄位顯示 CurveRefiner class 主要是「持有 immutable references + 暫存陣列 + 一組有序 operation」。不需要在 C11 中模擬 C++ class、method dispatch 或 per-strand heap object。可行的設計方向是：一份共享唯讀 SourceGeometryContext；一筆明確 CurveInput/CurveOutput span；一個可重用 CurveWorkspace（各陣列以 caller-supplied memory 或單次 arena 配置）；每個 operation 以 context、input slice、workspace、output slice 作為顯式參數。這只是資料責任提案，容量、對齊、溢位與 allocation failure contract 尚未簽核，不能直接視為 implementation spec。
+
+**輸入重取樣與主流程。**
+
+1. run 將 scalp gather end clamp 到 [1, path_count-2]，依 path 的累積 Euclidean arclength 重取樣：prefix 基準間距 5.5 mm；suffix 基準 pitch 在 3.58/4.5 mm 間選擇，取決於外部弧長相對 skull radius。首尾 DraftPoint 保留原值。stem-routed、braid、updo coil 等分支不共用所有 return-trim 規則；非 ribbon 且非 braid/updo coil 才執行 repeated-stroke removal。
+2. authored=work 建立本輪 fitting 的 immutable lane。非 ribbon、無 braid 且非 updo 的路徑另外建立 return-support reach。若有 crown direction，先將 direction/normal 沿 stream_u 插值，整合每個連續 crown run 的 heading correction，再扣除平均 drift，讓局部 run 旋轉而不整段平移；每個 correction 需先經 parting/cavity/exterior support 檢查。
+3. 六輪 Jacobi proposal 以相鄰 chord 長度權重混合 midpoint，使用 bend density 與 distal/interior allowance 計算 excess；較嚴重的 bend 會引入兩格鄰點的修正。每個候選先經 authored-lane displacement 與 normal-distance clamp，再要求 return support、barrier、parting 與 exterior support 均成立，最後按 alternating parity 更新，避免同一輪兩側邊同時使用未接受的位置。
+4. relax_elastic、fit_bends 之後，系統建立 physical length/turn metric；crown、distal lock、一般 strand 使用不同 bend/pitch 權重。prefix count 至少 2 且不超過 max_gather_controls=8；外部 suffix 最少滿足 24 mm chord ceiling 的基本數量，整體受 max_curve_controls=56 限制。這個 56 是中途 fitter 的 control cap，不是最終 packed output 一律不超過 56 的保證。
+5. station selection 先嘗試一般 DP lattice，必要時再走 tight-budget 變體；之後還有 chord certification、插回 witness station、control relaxation、residual repair。非 ribbon 再進行 residual bend fairness 和 part launch roll；最後再做 coupled emitted-bend relaxation 與 chord redistribution。輸出端固定 stream_u 首值 0、末值 1，並由尾向頭用 nextafter(next,0) 強制嚴格遞增。stream_u 是沿 authored/master path 的參數，不等於 control index，也不能在刪點後單純重設成等距 index。
+
+**核心幾何 fitting helpers。**
+
+- fit_bends 只處理 non-ribbon 路徑。它以 turn per physical span 找局部高彎曲視窗，從半徑/視窗候選中建構 cubic-like span；候選必須同時滿足 endpoint/tangent 方向、最大位移、距 authored polyline 的 lateral envelope、normal displacement、component support、parting/cavity/barrier 與 bend peak 限制。它是在 lane envelope 內重建角點，不是自由 spline fitting。
+- relax_elastic 將高於 interior/distal bend-density threshold 的區段轉成 positional correction。三個座標共用同一個 pentadiagonal system factorization；root 與 tip 是固定邊界。更新採 alternating parity，並逐點檢查 displacement、part/cavity、barrier、same-component exterior support、normal reach 與 return support。此處的 matrix bandwidth 來自二階差分耦合，並非任意 dense solver。
+- choose_stations 在有序 station lattice 上做動態規劃。候選 edge 最多跨 12 個 source stations，需滿足 root/exterior 不同的 chord 下限/上限、arc length、line deviation、barrier；cost 包含 pitch deviation、geometric deviation、curvature/cosine penalty 與 distal curl 未有 exterior witness 的 penalty。每個 DP state 保存前一個 endpoint、chord count、prefix count；backtrack 得出 sites。tight-budget 是獨立的 cost/threshold 變體，不是等價的簡單減少 sample 數。
+- relax_controls 對 DP 結果做多輪 alternating local correction，修正 turn cap 與短弧多重彎曲；解算梯度只涉及局部相鄰控制點，line search 依序縮小步長，並以 segment length、barrier、parting、source support、authored motion envelope 作可行性檢查。
+- redistribute_residual_chords 與 redistribute_long_strand 是兩個不同的修復器：前者在局部視窗內重新配置 arc stations，必要時從直線段借 control budget；後者只有發現 chord 超過 26 mm 時才對 suffix 做較全域的 arc/angle-density redistribution。兩者都必須保留 root/gather/tip 語意和 geometric support，不能合併成 uniform resample。
+- round_supported_corners 使用 CircularSpan 的有限半徑圓弧替換可容納的尖角；radius 由轉角與兩側可用 chord 決定，候選半徑需滿足 minimum radius、segment length、control/gather budget、barrier、parting 及局部 exterior witness。不可行時保留原角，不會無條件切角。
+- roll_part_launch 是 part seam 專用入口修復：從 seam tangent/slope 建構 lift arch，以 20 probes 的 length/turn metric 取 4–8 個 stations；必須在 scalp 上方、沿指定 bank 單調離開 part，通過 exterior edit support 與 cavity barrier，並保留/重接既有 stream mapping。其條件不適用於一般 strand 或 ribbon。
+- recover 在原 residual score 大於 1 時最多跑兩輪 local repair：supported-corner rounding → recovery-mode fair residual bends → chord redistribution → long-strand redistribution → emitted-bend relaxation。候選只有在 score 有實質改善，且正向與反向都留在原始 lane envelope、外部 chord [2,26] mm、barrier/support 有效時才被接受。之後仍不合格才呼叫 filter_residual 與最多兩輪 expand_bending_span。
+- filter_residual 沿弧長對 polyline 的 velocity-change 做有限支撐 cubic smoothing；兩端以 odd reflection 固定端點行為，prefix bend 低時可完全保護 scalp prefix。不同 kernel width、target turn、spacing 逐一生成候選，再以雙向 lane envelope、surface support、part/cavity/barrier 和 residual score 淘汰。
+- expand_bending_span 依局部 bend activity 判斷在哪些 chord 插點，只有在 control cap 已滿時才嘗試從幾乎直線且可直接 bridge 的 span 刪點騰空間；新控制仍需通過位移、chord、parting 與 residual 改善條件。
+- relax_emitted_bends 將所有位置先轉成 mm 數值，建立局部三維約束 least-squares system，half-band=14；目標包含單點轉角、2/3-turn 短窗與 chord range。用四級 line search，並做 chord projection；recover 模式可 slide contact，若整體步長無法改善，才退化為逐控制點的 projected motion fallback。只有最後位移達 0.001 mm 的控制才寫回。
+
+**Residual 判定不是單一「平滑度」分數。** curve_residual 取多個違規比例的 maximum：exterior chord 超過 26 mm、低於約 2 mm、turning angle 超過約 0.734 rad、短距離 2/3-turn 累積角超標；physical mode 再加入 interior/distal 的 turn-per-mm cap。score ≤1 只代表這些離散幾何條件符合，不代表 source appearance、render quality 或整條 grooming workflow 已達 parity。
+
+**底層 support/query primitive。**
+
+- Vec3f 是三個 float 的 POD；dot 是三項乘加，cross 是三維 determinant，length=sqrt(dot(v,v))，unit 用 max(length(v),1e-20) 防止除零，mix=a+(b-a)t；turning 用 atan2(length(cross(p,q)),dot(p,q))，不經 acos。ArcStations 只累加相鄰點 Euclidean chord；不是理想曲線積分。
+- has_exterior_within 最終進入 has_within：先測 BVH AABB 到 query point 的 squared distance，再走 binary BVH 或 BVH4；leaf 逐三角形取得 closest barycentric weights/closest point，最後比較 distance² 與 reach²。BVH4 有 SSE2/NEON 路徑；查詢也保留 scalar fallback。這是「是否有符合 filter 的外部 triangle 在半徑內」，不等價於 ray visibility 或 solid containment。
+- nearest_exterior 使用相同 BVH nearest traversal，回傳 closest SurfaceHit，normal 取 face cross normalization；SurfaceFilter 可限制 component、feature、normal dot。source_span_supported 在 span midpoint 要有同一 component 的 exterior witness；span 長度超過 2*reach 時，再要求 quarter/three-quarter witness。exterior_edit_supported 則檢查 endpoint 和 midpoint，span 大於 9 mm 時再檢查兩個 quarter points；crown/distal zones 會切換到更嚴格的 point support test。
+- crosses_cavity 將 segment 正規化後交給 cavity barrier BVH 的 ray-any-hit；crosses_part 先看 parting signed-distance 是否變號，再確認交點位於 part curve。CurveRefiner::barrier_clear 另外拒絕 open-head edit blocked endpoint；fit_span 再加上 exterior_edit_supported。return_supported 是獨立的 return-shell proximity check，不能用一般 barrier_clear 代替。
+
+**數值邊界與分流。** mm 是 canonical millimetre scalar，不是無因次 local unit；主要 exterior chord 通常被限制於約 2–26 mm，內部 gather prefix 有較短的合法段，root launch 有獨立 clearance。ribbon 會收緊 motion/lane limits，並跳過多個一般 strand bend fit；braid/updo/undercoat/keep-authored paths 也在 postpass 有 bypass 或不同 trim policy。part seam、distal lock、return hook、cavity、open explicit head 都是獨立可行性條件，不能揉成一個泛用 collision flag。
+
+**測試與未閉合邊界。** AnyHair pinned tree 有 tests/test_front_auto_bvh4.py（BVH4 front-axis/open-head/crown query regressions）、tests/test_groom_contracts.py（architecture/ABI/field-ownership contracts）、tests/test_v010_unified_cpp.py（host/integration contracts），但已讀檔中沒有直接呼叫 CurveRefiner 或建立其演算法 oracle 的 dedicated unit test；這只表示目前檢查過的 test surface 未見專用測試，不能推論 repository 不存在任何間接 integration coverage。native/CMakeLists.txt 將 precision_edits/curve_refiner/postpass 編入 C++20 shared library；pinned .github/workflows/ci.yml 的已讀工作只列 web type/test 與 Python/MCP/Groom contract jobs，不能據此宣稱本輪有完成 native build。測試檔與 CI 僅讀取，沒有執行。
+
+| Newly inspected pinned file | Blob SHA | Scope |
+|---|---|---|
+| native/src/spatial_and_manifold.cpp | ce80be7f81920715fb5f17ff5c8da1e978a82ed1 | BVH/BVH4 point-near, nearest, ray-any-hit, segment support primitives |
+| native/src/groom_internal.hpp | 6b012029c6385b79d412d2486526bc8b8daf1d18 | POD vector and SourceAnalysis/mesh/BVH ownership contracts |
+| native/src/precision_postpass.cpp | 0f6b05f07cce4d7465036daa2fe679e4215b9850 | RootedRefinement callers, batch/worker instance lifetime, run/recover/resume/sampling call sites |
+| native/CMakeLists.txt | d680f8004b330faea78671bc5d6e32d85b55e9ae | C++20 desktop shared-library source membership |
+| tests/test_front_auto_bvh4.py | 9d50baa4a83c255dbdd3132b93e7e66812c1d182 | BVH4/open-head/crown regression test surface; not CurveRefiner unit oracle |
+| tests/test_groom_contracts.py | 676012c3476dd82958fa12a751c3cd39f94f2da7 | architecture / ABI / field ownership contracts |
+| tests/test_v010_unified_cpp.py | f8e787a9ddf261f419cc287cf4235f52ddf10e26 | host/integration contract source; no direct CurveRefiner symbol found |
+| .github/workflows/ci.yml | cd357821b40a7af6d49a167a2fe5c7c23f811b98 | pinned CI job definitions; read-only inspection |
+
+Pinned source links: [precision_curve_refiner.cpp](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_curve_refiner.cpp), [precision_internal.hpp](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_internal.hpp), [precision_edits.cpp](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_edits.cpp), [spatial_and_manifold.cpp](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/spatial_and_manifold.cpp), [groom_internal.hpp](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/groom_internal.hpp), [precision_postpass.cpp](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/src/precision_postpass.cpp), [native CMake source list](https://github.com/baitouwuya/any-hair/blob/77e1a58f20c695d42f1124364e97740c1180e09f/native/CMakeLists.txt).
+
+**本輪結論與尚待完成事項。** CurveRefiner 的核心演算法鏈、scratch-state、主要 local/global repair、source-support guard 與 postpass caller 已由 selected ranges 擴展到 method-level semantics；但不能標記整份 Hair source closure 完成。仍需逐一 closure precision_edits 的所有 fallback/trim branches、precision_postpass 其他 stage/exception/allocation/thread edges、各 source file 的 scalar/SIMD parity、facial/Cards exports and consumers、Humanoit 實際 UI→native→renderer/persistence 的完整 direct/indirect call graph，並以自製 reference oracle 驗證 degenerate vectors、duplicate stations、near-zero chords、closed/open surfaces、multiple sheets、part seam、ribbon、return hook、control-cap saturation、non-monotone stream_u 與 line-search fallback。No native implementation or tests have been run; Hair remains PARTIAL and global §8 remains CLOSED.
+
