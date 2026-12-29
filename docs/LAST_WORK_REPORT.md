@@ -1,63 +1,34 @@
 # Last Work Report
 
-## 本輪結論
+## 本輪目標與結果
 
-本輪完成 Humanoit Editor / Workspace / Persistence 的第一輪跨檔案下沉，寫入 SOURCE_LOWER_LAYER_AUDIT.md §18。主要成果不是宣稱整個 app 已 audit 完，而是把目前可見的狀態與生命週期拆成可獨立核查的 transaction、workspace、history、autosave/recovery、project schema、platform backend 和 binary cursor。
+依使用者指定順序閱讀 `WORKING_RULES.md`、`docs/WORK_PROMPT.txt`、`docs/DOCUMENT_MAP.md`、`docs/WORK_STATUS.md`，再檢查其餘 docs 的文件職責、段落成果、source evidence 與交叉引用。
 
-另修正 MHR specialist plan 與全 repository implementation gate 的衝突：MHR weights 不需成為 source-independent 工作的前置條件，但全 Humanoit audit gate 通過前，所有 Numanoit production implementation 仍然禁止。
+本輪核心結果：
+- 把「讀 Humanoit/MHR/依賴原始碼前先查既有分析」及「其他文件／段落新增也要遵守先查 owner、優先擴充原章節、不重複建檔」納入 WORKING_RULES.md、WORK_PROMPT.txt、DOCUMENT_MAP.md。
+- 將原本約 80 KB 的 SOURCE_LOWER_LAYER_AUDIT.md 改為穩定索引；既有 §1–§18 分析沒有丟棄，而是按功能邊界拆入五份 specialist files，並保留原章節編號供 WORK_LOG 對照。
+- 將 WORK_STATUS.md 收斂為目前狀態頁；歷史研究留在 append-only WORK_LOG.md，最近交接由本檔負責。
+- README、SOURCE_DECOMPOSITION_PLAN、IMPLEMENT_PLAN、NATIVE_REIMPLEMENTATION_PLAN、TRANSLATE 等入口與引用已同步至新路由。
 
-## Source baseline
+## Source audit 文件分工
 
-- Numanoit main baseline before this documentation round: 0846f387dd8ed758ef46d2030ed3136b5be4d1f7
-- Numanoit tree SHA: bc018491a5e84e545bf87845bfdce4467d68b308
-- Humanoit pin: azakhary/humanoit@b802c2a8429c640fa871c23e3491e76a5778f9f4
-- Humanoit source tree: 3,097 entries / 159 directories / 2,938 blobs; recursive tree not truncated.
-- Humanoit commit message: Release Humanoit 1.4.0; date 2026-12-27. GitHub release-by-tag query did not return a 1.4.0 Release object, so no Releases page is claimed.
+| 文件 | 範圍 |
+|---|---|
+| SOURCE_LOWER_LAYER_AUDIT.md | 索引、權威邊界、section map、維護規則 |
+| source-audit/BODY_RIG_POSE_DYNAMICS.md | 舊 §1–4、§12–14、§17 |
+| source-audit/RENDERER_NATIVE_BOUNDARIES.md | 舊 §5–11 |
+| source-audit/FORMAT_STORAGE_CONSUMERS.md | 舊 §15；FILE_FORMAT_DESIGN 仍擁有 native schema 決策 |
+| source-audit/HAIR_CLOTHING_AUDIT.md | 舊 §16；仍是 INITIAL SAMPLE |
+| source-audit/APP_WORKSPACE_PERSISTENCE.md | 舊 §18；仍是 PARTIAL |
 
-## New source findings
+## 重要保留的狀態與限制
 
-- src/start.js dispatches editor/body/lab/face into separate dynamic entry routes.
-- app/editor.js uses a large mutable ctx record and closure-bound factories (bindRuntime, projectWorkspace, editorSession, bindDialogs and feature workspaces), not one simple Editor class hierarchy.
-- Gesture edits are transaction-like: pending checkpoint, drag preview, commit/abort; undo is capped at 90 and new commit clears redo. snapshots.js provides structural sharing and typed-array-aware equality; reset.js defines tab-specific state projections.
-- projects.js parks workspace/document/history/origin/selection context. This does not prove each parked workspace owns a separate renderer.
-- project-autosave.js is a ticket/deadline/cancellation state machine coupled to Assistant pairing and permissions: 3 s minimum delay, 10 s completion cooldown, 20 s maximum delay, 500 ms busy retry. This is not generic autosave semantics.
-- .humanoit uses ZIP + JSON documents + SHA-256-addressed attachments + thumbnail. Creator binary body/face state, gzip preset source, skin table and HAI/FRMA/FMR formats are separate data boundaries.
-- Browser File System Access, Companion and local Vite project service share an interface but have different permission, locking, revision and atomic-write semantics.
-- Native de-objectification candidates now distinguish editor state, workspace sessions, engine cache/workspace, renderer resources, transaction/history, autosave tickets, file IO adapters and bounded byte cursors.
+- Humanoit 1.4.0 source pin 仍是 `b802c2a8429c640fa871c23e3491e76a5778f9f4`；3,097 tree entries 已枚舉，不代表逐檔內容分類或全 caller graph 完成。
+- Application/Workspace、Body/Rig/Pose/Dynamics、Format/Storage 仍是 PARTIAL；Hair/Clothing、Renderer 等仍依 SOURCE_DECOMPOSITION_PLAN.md coverage register 標示。
+- SOURCE_DECOMPOSITION_PLAN.md §8 global implementation-readiness gate 仍關閉。Numanoit production C11/HLSL/runtime/build/test implementation 不得開始。
+- 本輪沒有修改 Humanoit source、Numanoit source、HLSL、build scripts、test source 或 assets；沒有取得 MHR/private model assets。
+- 沒有執行 C build、numeric tests、Windows/D3D runtime、PE audit、Blender round-trip、7-Zip conversion 或 benchmark。
 
-Details and pinned links: SOURCE_LOWER_LAYER_AUDIT.md §18.
+## 下一步
 
-## Current coverage
-
-| Area | Status | Remaining |
-|---|---|---|
-| SD-0 tree census | COMPLETE | All blob contents/roles and file-to-feature mappings remain incomplete |
-| Application / Editor / Workspace | PARTIAL | All event/command/MCP callers, permissions, settings, session races and worker/service closure |
-| Platform / Storage / Formats | PARTIAL | Every schema, writer/reader/migration, asset producer/consumer, GLB extension and OS edge case |
-| Body/MHR, Rig/Pose, Dynamics | PARTIAL | All callers, provenance and independent fixture closure |
-| Hair / Clothing | INITIAL SAMPLE | Complete authoring/render/persistence/export/test paths |
-| Other feature groups | INITIAL SAMPLE / PARTIAL | Full source inventory and workflow closure |
-
-The 3,097-row SOURCE_FILE_INVENTORY.csv remains path-based; rows have not been promoted to content-verified roles. It is not a completed SD-0 audit.
-
-## Tests and limitations
-
-- Inspected selected app, platform, Companion, binary-state and migration test files/test names.
-- No test was executed; no test pass is claimed.
-- Some Humanoit tests depend on local/private Epic model assets and are not Numanoit acceptance fixtures.
-- No Humanoit/MHR private model assets were downloaded.
-- No Numanoit C11/HLSL/runtime/build/test implementation, 7-Zip converter, UCRT64 build, Windows/D3D runtime, Blender executable test or benchmark was performed.
-- Numanoit no-compression policy remains unchanged.
-
-## Files updated this round
-
-- SOURCE_LOWER_LAYER_AUDIT.md — added §18.
-- MHR_SOURCE_TRACE_PLAN.md — aligned N0/N1 wording with global hard gate.
-- SOURCE_DECOMPOSITION_PLAN.md — registered Application/Editor/Workspace source coverage and remaining closure.
-- WORK_LOG.md — appended this research entry.
-- WORK_STATUS.md — updated below.
-- LAST_WORK_REPORT.md — refreshed handover.
-
-## Next work
-
-Keep the global hard gate closed. Continue in the planned order: finish SD-0 content-verified role classification and feature mapping; then complete the full SD-1 app entry/UI/command/gesture/settings/session trace, and SD-8 schema/storage/format closure. Do not start production C11/HLSL/runtime/build/test work before SOURCE_DECOMPOSITION_PLAN.md §8 passes.
+依 SD-0、SD-1、SD-8 等既定 work package 繼續 source audit。任何新 source reading 先搜尋相應 specialist file，只有新 revision、新 consumer、證據缺口或矛盾才補寫；不得再次把同一主題拆成重複段落。
