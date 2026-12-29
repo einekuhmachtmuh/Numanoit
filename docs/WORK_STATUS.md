@@ -2,7 +2,7 @@
 
 更新日期：2026-12-29
 工作 branch：main
-本輪開始時 live main HEAD：`6aa344939fdba555bb50f5de1a76b3c5b80286df`。
+本輪開始時 live main HEAD：`cfe3028a11b63a52135cda2cdbc25a696c29c682`。
 - 該 HEAD 的最新 audit 更新為 Route CurveRefiner and facial API decomposition；本輪後續文件 commits 另見本檔及 Git history。
 本輪開始時 SHA 僅為 baseline；每次啟動仍須重新查詢 GitHub live ref/tree。
 
@@ -29,20 +29,21 @@
 - Meta MHR：v1.2.2，commit `137525d1f27011afe65e475b9b3071518d43f954`。
 - Meta Momentum/PyMomentum：v0.1.114，commit `d4583d9c8cc29a4d2754a9b42962d5aa2bff3ff6`。
 - Eigen source analysis：5.0.1 tag commit `bc3b39870ecb690a623a3f49149a358b95c5781d`；Momentum CMake accepts 5.0.x, while pinned pixi environment resolves 5.0.1.
-- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。前期已完整讀取多批 source/test；本輪已完整讀取並核對 pinned blob SHA 的主 strands renderer 18 個 runtime + 7 個 tests，以及 AnyHair consumer follow-up 的 import.js、mesh-solve.js、flow.js、curves.js、types.ts、alembicExport.ts、solver-worker.js、Native-Web.txt（1,920 lines）、web-assets.txt、mesh-solve.test.mjs 等。AnyHair c_api.cpp / wasm_api.cpp 已取得全檔與 function index，但僅 selected ranges 完整語義檢視；native solver translation units 尚未逐檔讀完。Tests 僅讀未執行。詳細 evidence 見 HAIR_CLOTHING_AUDIT.md §§16.5.6–16.5.7。
-- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 348 個已完整讀取並標 CONTENT_VERIFIED，另 2,590 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
+- Humanoit recursive tree census：3,097 entries（159 directories、2,938 blobs），未截斷；tree SHA `9f87847df26956b0fce3f41dcf651f7eb47c0d71`。
+- 本輪 Humanoit Clothing batch（Humanoit 1.4.0 @ `b802c2a8429c640fa871c23e3491e76a5778f9f4`）完整讀取並核對 12 個 runtime blobs：`definitions.js`、`couture.js`、`jacket-builder.js`、`cloth-sheet.js`、`couture-cut.js`、`suspended-sheet.js`、`shawl-solve.js`、`support-field.js`、`pattern-fit.js`、`cloth-bending.js`、`fold-contact.js`、`wrap-inertia.js`；另有 3 個 tests：`cloth-sheet.test.mjs`、`couture.test.mjs`、`panel-seams.test.mjs`。詳細 SHA 與語義見 HAIR_CLOTHING_AUDIT.md §16.2.1。前期已完整讀取多批 source/test；本輪已完整讀取並核對 pinned blob SHA 的主 strands renderer 18 個 runtime + 7 個 tests，以及 AnyHair consumer follow-up 的 import.js、mesh-solve.js、flow.js、curves.js、types.ts、alembicExport.ts、solver-worker.js、Native-Web.txt（1,920 lines）、web-assets.txt、mesh-solve.test.mjs 等。AnyHair c_api.cpp / wasm_api.cpp 已取得全檔與 function index，但僅 selected ranges 完整語義檢視；native solver translation units 尚未逐檔讀完。Tests 僅讀未執行。詳細 evidence 見 HAIR_CLOTHING_AUDIT.md §§16.5.6–16.5.7。
+- `SOURCE_FILE_INVENTORY.csv` 共 3,097 rows：159 個 directory object 已標 TREE_TYPE_VERIFIED；2,938 個 blobs 中 363 個已完整讀取並標 CONTENT_VERIFIED，另 2,575 個仍為 NOT_READ_IN_CENSUS。整份 inventory 尚未完成 content-verified classification。
 
 ## 4. Audit coverage（權威狀態見 SOURCE_DECOMPOSITION_PLAN.md §5）
 
 | Workstream | 目前狀態 | 核心缺口 |
 |---|---|---|
-| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；348/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,590 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
+| SD-0 tree census | INVENTORY COMPLETE；159/159 directories TREE_TYPE_VERIFIED；363/2,938 blobs CONTENT_VERIFIED；semantic role verification PARTIAL | 其餘 2,575 blobs 的內容角色、source-to-feature mapping、generated/vendor classification、asset/license |
 | Application / Editor / Workspace | PARTIAL | 已完整讀取 editor.js、shell/dialog keyboard dispatch、preview toolbar、settings/session、projects、parts、foot tests、automation controls；仍需其他 panels/tools/MCP callers、全部 project races、async error/cancel/late-result 與 worker/service edges |
 | Body / MHR / Momentum / Epic | PARTIAL | 已增加 face performance/depth registration 與 voice channel trace；仍缺 model/DNA mapping provenance、GLTF/FBX loader internals、全 caller/worker coverage、model-data provenance 和 independent fixtures |
 | Rig / Pose / Motion | PARTIAL | 已完整讀取 app motion facade、editor/UI/settings/project/keyboard callers、procedural/sequence/preview cache、face/depth/voice/prompt/Companion paths、contact history/bake；仍缺 GLTF/FBX/MediaPipe/ONNX runtime internals、所有 dynamic/indirect callers、worker failure branches、format writers/readers、rights 和 independent oracle matrix |
 | Dynamics | PARTIAL | garment pressure/local-grip 已追到 createPressure/loads/local-loads/refine scalar kernels 與部分 caller branches；全 motion/app command graph、其餘 worker/service edges、參數 provenance、solver stability 與 independent oracle 仍未閉合 |
 | Hair | PARTIAL（authoring/lock/renderer/import、AnyHair mesh-solve→WASM ABI→native stage、geometry/Flow/geodesic、structural lock/clump/root fitting/undercoat/RootedRefinement、pre-root precision edits、CurveRefiner core method-level decomposition、source-support/BVH primitives；AnyHair facial solver 和 Humanoit portrait facial-fiber 為分離路徑） | precision_edits/precision_postpass 全 function/branch closure、其他 native TUs 的 SIMD/thread/error/allocation/exception closure、facial/Cards exports and consumers、全部 Humanoit callers、shader/material/pass/D3D upload、persistent schema readers/writers/migrations、toolchain/linkage/rights、independent numerical/visual oracles |
-| Clothing | INITIAL SAMPLE（新增 fitted lifecycle、contact descriptors 與 dynamics bridge） | 完整 pattern/seam/garment/drape/solver/material/persistence workflow、完整數值 kernels/callers/independent fixtures；本輪已把 prepareContacts 的直接 consumers 與 source-of-truth modes 分類，但 indirect UI/worker closure 未完成 |
+| Clothing | INITIAL SAMPLE（新增 Couture geometry/runtime owner、sheet solver 三分流、support/self-contact/wrap inertia；10 個相關 test sources 已讀未執行） | 其他 tailored/loose/fitted/NeDO workflows、完整 pattern/garment callers、materials/shaders/render stages、wardrobe writers/readers/migrations、worker error/cancel 和 independent numerical oracles |
 | Head / Face / Portrait / Skin | INITIAL SAMPLE | 完整 sculpt、landmark、material、texture、animation graph |
 | Conform / Scan / Auto-align | INITIAL SAMPLE | fitting solvers、worker/data/provider graph |
 | Studio / Renderer / Shaders | INITIAL SAMPLE | 所有 GLSL materials/passes、texture/light/shadow/SSS dependencies |
@@ -69,10 +70,10 @@ NeDO／cloth 已從 Humanoit caller 追到 pinned external sources：Tailored 1/
 
 ## 6. 下一步（依序）
 
-1. 繼續完成 SD-0：目前 348/2,938 blobs 已 CONTENT_VERIFIED；逐檔讀取其餘 2,590 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
+1. 繼續完成 SD-0：目前 363/2,938 blobs 已 CONTENT_VERIFIED；逐檔讀取其餘 2,575 blobs 並建立 feature/source/test/asset/license mapping，不可把 role_candidate 當成已驗證角色。依 SOURCE_DECOMPOSITION_PLAN.md §6 的 bounded-batch policy 執行，每批讀回核對後才更新 CSV。
 2. 繼續 SD-1：雖已完整讀取主要 motion/editor callers，仍須掃描其他 panels/tools/MCP、event references、dynamic imports，並閉合 async worker/service cancel/error/late-result 與 project/tab race。
 3. 完成 SD-8 所需 format writer/reader/migration/GLB extension/asset provenance closure。
-4. 依 SD-3 繼續 Hair：§16.5.10.6 已將 CurveRefiner 的主要 run/recover/resume、fit_bends、relax_elastic、choose_stations、relax_controls、residual repairs、part-launch/corner repair、source-support predicates、BVH/BVH4 closest-point/ray queries與 RootedRefinement caller/worker lifecycle 拆到 method-level；不得重複做同一批 helper 的概述。下一批先閉合 precision_edits.cpp 全部候選/回退/裁切分支及 precision_postpass.cpp 其餘 stage，再按 source graph 完成 geodesic_and_clumps.cpp、strand_rooting.cpp、strand_root_fitting.cpp、facial_hair.cpp/headers 與 C/WASM/Card exports/consumers；特別追查 scalar/SIMD parity、thread scheduling、buffer allocation/reuse/overflow、exception/error/cleanup。同步定義 CurveRefiner 的獨立數值 fixtures（degenerate vectors、duplicate stations、near-zero chords、closed/open sheet、part seam、return hook、ribbon、control-cap saturation、line-search fallback）並補測試；另閉合 Humanoit UI/editor/scene/export/package callers、shader/material/pass/D3D transfer、HAI/GLB/project/library/portrait/runtime readers/writers/migrations。Humanoit 其餘 2,590 blobs 的 SD-0 content verification 仍是全域 gate 缺口，Hair upstream source audit 不可替代該工作；之後依 SD-4/SD-2/5/6/7/8/9/10 完成其餘 workstreams。
+4. 依 SD-3 繼續 Hair：§16.5.10.6 已將 CurveRefiner 的主要 run/recover/resume、fit_bends、relax_elastic、choose_stations、relax_controls、residual repairs、part-launch/corner repair、source-support predicates、BVH/BVH4 closest-point/ray queries與 RootedRefinement caller/worker lifecycle 拆到 method-level；不得重複做同一批 helper 的概述。下一批先閉合 precision_edits.cpp 全部候選/回退/裁切分支及 precision_postpass.cpp 其餘 stage，再按 source graph 完成 geodesic_and_clumps.cpp、strand_rooting.cpp、strand_root_fitting.cpp、facial_hair.cpp/headers 與 C/WASM/Card exports/consumers；特別追查 scalar/SIMD parity、thread scheduling、buffer allocation/reuse/overflow、exception/error/cleanup。同步定義 CurveRefiner 的獨立數值 fixtures（degenerate vectors、duplicate stations、near-zero chords、closed/open sheet、part seam、return hook、ribbon、control-cap saturation、line-search fallback）並補測試；另閉合 Humanoit UI/editor/scene/export/package callers、shader/material/pass/D3D transfer、HAI/GLB/project/library/portrait/runtime readers/writers/migrations。Humanoit 其餘 2,575 blobs 的 SD-0 content verification 仍是全域 gate 缺口，Hair upstream source audit 不可替代該工作；之後依 SD-4/SD-2/5/6/7/8/9/10 完成其餘 workstreams。
 5. Motion/Body/Dynamics 已新增內建 PBIK、外部骨架路徑、toe/foot rigs、toe contact、capture wrapper、Footsie solver 與 XPBD 的低階 source sample；lower-leg、兩條 calf tissue paths、plantar 8-patch/11-chamber contact、kneel contact 與 dynamics engine leg ordering 已讀至 source-level kernels。但 `createFootCapture` 尚未找到 production caller，toe/manual-foot/viewport refinement、face/GLB loader、workers 與全部 direct/indirect callers 仍未閉合，不可提升至 SOURCE-TRACED。
 6. 僅在 SOURCE_DECOMPOSITION_PLAN.md §8 全部要求通過後，才開始 production implementation。
 
@@ -83,4 +84,7 @@ NeDO／cloth 已從 Humanoit caller 追到 pinned external sources：Tailored 1/
 - 全 repository coverage/gate：[SOURCE_DECOMPOSITION_PLAN.md](SOURCE_DECOMPOSITION_PLAN.md)。
 - 歷史與本輪研究過程：[WORK_LOG.md](WORK_LOG.md)；最近交接：[LAST_WORK_REPORT.md](LAST_WORK_REPORT.md)。
 
-本輪補充：除前述 renderer/AnyHair consumer source batches 外，新增 AnyHair pinned precision_curve_refiner.cpp、precision_internal.hpp、precision_edits.cpp、precision_postpass.cpp、spatial_and_manifold.cpp、groom_internal.hpp、native/CMakeLists.txt、CI workflow 與相關 test source 的 method-level source review；新證據集中於 HAIR_CLOTHING_AUDIT.md §16.5.10.6。這些是 upstream source reads，不新增 Humanoit inventory rows。Humanoit inventory 仍為 348/2,938 CONTENT_VERIFIED、2,590 NOT_READ_IN_CENSUS。測試只讀未執行；沒有 build/runtime/benchmark 或 Numanoit production implementation。Hair remains PARTIAL；global §8 gate remains CLOSED。
+本輪補充：除前述 renderer/AnyHair consumer source batches 外，新增 AnyHair pinned precision_curve_refiner.cpp、precision_internal.hpp、precision_edits.cpp、precision_postpass.cpp、spatial_and_manifold.cpp、groom_internal.hpp、native/CMakeLists.txt、CI workflow 與相關 test source 的 method-level source review；新證據集中於 HAIR_CLOTHING_AUDIT.md §16.5.10.6。這些是 upstream source reads，不新增 Humanoit inventory rows。Humanoit inventory 仍為 363/2,938 CONTENT_VERIFIED、2,575 NOT_READ_IN_CENSUS。測試只讀未執行；沒有 build/runtime/benchmark 或 Numanoit production implementation。Hair remains PARTIAL；global §8 gate remains CLOSED。
+
+
+本輪 Clothing Couture source trace 僅涵蓋 selected path；Clothing workstream 保持 INITIAL SAMPLE，沒有因局部深入而提升狀態。沒有執行 tests/build/runtime/benchmark；global §8 implementation gate 仍 CLOSED。
