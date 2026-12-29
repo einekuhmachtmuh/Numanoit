@@ -239,6 +239,20 @@ Numanoit policy:
 
 **MCP／Companion 的 parity 不在第一個可執行版本內。** 但若最終聲稱完整取代 Humanoit，則需另立功能 gate、威脅模型與相容協定文件。
 
+### 6.1 Companion source boundary（Humanoit 1.4.0 pinned source）
+
+Companion 不是單一 native feature，也不是 geometry solver。其主要責任分層如下：
+
+- `companion/main.mjs` 組裝 service；`server.mjs` 提供 loopback HTTP route、Host/Origin 驗證、bearer grant、request/concurrency limits 與 dispatch；`pairing.mjs` 管理 one-use approval、origin-bound token、session、persistence/revocation；`native.mjs` 才建立 NeDO／speech subprocess command 與 capability probes。
+- `src/platform/web/companion.js` 是 browser-side connection/client：負責 approval popup、grant persistence、capability/update negotiation、route allowlist、disconnect 與 request cancellation。它不是 server implementation。
+- `src/platform/web/companion-projects.js` 是 ProjectStore adapter；它將 list/read/save/hairstyle requests 送到 Companion。實際 filesystem policy、revision conflict、temporary file、atomic publish 與 path checks 位於既有 `services/projects.mjs`。這是遠端 adapter 與既有 project service 的分層，不是兩套可任意合併的 persistence kernel；Browser directory backend 的 permission/locking semantics 也不同。
+- `mcp/bridge.mjs` 是另一條 MCP WebSocket control plane：使用 nonce/challenge/proof、request IDs、schema validation、timeouts、cancel 與不重播已送出的 commands。它與 Companion HTTP bearer-token pairing 使用不同 transport、trust boundary 和 lifecycle；不可只因都在 localhost 就合併成同一 auth/session protocol。
+- `companion/build.mjs`、`cli-build.mjs`、`runtimes.mjs`、Windows/macOS build/launcher/setup files 是 build、distribution 或 optional installation tools；`update.mjs`／`unpack.mjs` 是 Companion release update path。其 ZIP/fflate operations 不屬 Numanoit data kernel，亦不改變本文件的 no-compression policy。
+
+**移植分類：** 第一個 Numanoit executable 不移植 Companion/MCP parity，也不引入 Node/Python subprocess service。若後續確定要支援同等功能，先分別定義 local HTTP／WebSocket protocol、threat model、permissions、process/job lifetime 與 Windows APIs；只有在 input/output、error、lifetime 和 security contracts 完全相同時才抽共用底層 primitive。NeDO／speech solver 的數值實作另依其 pinned source、callers、tests 和 rights 追查，不能以 Companion capability probe 當成演算法驗證。
+
+Selected test-source review（未執行）顯示 coverage 分層：`server.test.mjs` 檢查 HTTP origins/grants/routes/limits；`reconnect.test.mjs` 檢查 browser grant 與 reconnect/no-replay 行為；`projects.test.mjs` 檢查 adapter 到 project service 的 save/reopen/conflict；`native.test.mjs` 檢查 probe/job 使用相同 interpreter/environment；`self-update.test.mjs`、`package.test.mjs`、platform build tests 檢查 release hashes、path safety 和 package architecture。這些是測試定義的 source inspection，不是執行結果，也不構成 Numanoit implementation parity。
+
 ## 7. License／asset redistribution gate
 
 Humanoit 的 LICENSES.md 明確區分 original code 與 models/data/artwork/media/third-party material。該 repo 的主要 code license 為 MIT，但不能把此授權擴大解讀成所有內容都可再散布。
